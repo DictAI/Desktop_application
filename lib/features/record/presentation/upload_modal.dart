@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/error/app_exception.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/glass_widgets.dart';
+import '../../../core/shell/system_notice.dart';
 import '../../../shared/providers/providers.dart';
 import '../../auth/presentation/auth_notifier.dart';
 import '../data/dto/upload_options.dart';
@@ -59,9 +61,19 @@ class _UploadModalState extends ConsumerState<UploadModal> {
       _invalidated = true;
       _selection = null;
       _selecting = false;
-      _selectionError = 'Сессия изменилась. Откройте окно отправки заново.';
+      _selectionError = null;
     });
     unawaited(previous?.discard());
+    _reportError('Your session changed. Reopen the upload window.');
+  }
+
+  void _reportError(String message) {
+    final notices = SystemNoticeHost.of(context);
+    if (notices != null) {
+      notices.show(message);
+    } else {
+      setState(() => _selectionError = message);
+    }
   }
 
   Future<void> _choose({File? dropped}) async {
@@ -92,11 +104,11 @@ class _UploadModalState extends ConsumerState<UploadModal> {
       setState(() => _selection = selection);
     } on AppException catch (error) {
       if (_current(generation)) {
-        setState(() => _selectionError = error.message);
+        _reportError(error.message);
       }
     } on Exception {
       if (_current(generation)) {
-        setState(() => _selectionError = 'Не удалось выбрать аудиофайл.');
+        _reportError('Could not select an audio file.');
       }
     } finally {
       if (mounted && generation == _selectionGeneration) {
@@ -160,150 +172,108 @@ class _UploadModalState extends ConsumerState<UploadModal> {
         Theme.of(context).platform == TargetPlatform.iOS ||
         MediaQuery.sizeOf(context).width < 600;
     final picker = _picker(locked, mobile);
-    return Dialog(
-      backgroundColor: Colors.transparent,
-      insetPadding: EdgeInsets.symmetric(
-        horizontal: mobile ? 16 : 40,
-        vertical: 24,
-      ),
-      child: Container(
-        width: 480,
-        padding: EdgeInsets.all(mobile ? 20 : 32),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(28),
-          border: Border.all(color: AppColors.surfaceElevated),
-        ),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
+    return GlassDialog(
+      title: 'Upload Audio',
+      onClose: () => Navigator.of(context).pop(),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (mobile)
+            picker
+          else
+            DragTarget<List<String>>(
+              onWillAcceptWithDetails: (_) {
+                if (locked) return false;
+                setState(() => _isDragging = true);
+                return true;
+              },
+              onLeave: (_) => setState(() => _isDragging = false),
+              onAcceptWithDetails: (details) {
+                setState(() => _isDragging = false);
+                if (!locked && details.data.length == 1) {
+                  unawaited(_choose(dropped: File(details.data.single)));
+                }
+              },
+              builder: (_, __, ___) => picker,
+            ),
+          if (_selection case final selection?) ...[
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.surfaceElevated,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Row(
                 children: [
-                  const Expanded(
+                  const Icon(
+                    Icons.audio_file_rounded,
+                    color: AppColors.accent,
+                    size: 20,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
                     child: Text(
-                      'Upload Audio',
-                      style: TextStyle(
-                        color: AppColors.textPrimary,
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                      ),
+                      selection.name,
+                      style: const TextStyle(color: AppColors.textPrimary),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Close upload',
-                    onPressed: () => Navigator.of(context).pop(),
+                    tooltip: 'Remove selected file',
+                    onPressed: locked ? null : _clearSelection,
                     icon: const Icon(
                       Icons.close_rounded,
                       color: AppColors.textSecondary,
+                      size: 18,
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 20),
-              if (mobile)
-                picker
-              else
-                DragTarget<List<String>>(
-                  onWillAcceptWithDetails: (_) {
-                    if (locked) return false;
-                    setState(() => _isDragging = true);
-                    return true;
-                  },
-                  onLeave: (_) => setState(() => _isDragging = false),
-                  onAcceptWithDetails: (details) {
-                    setState(() => _isDragging = false);
-                    if (!locked && details.data.length == 1) {
-                      unawaited(_choose(dropped: File(details.data.single)));
-                    }
-                  },
-                  builder: (_, __, ___) => picker,
-                ),
-              if (_selection case final selection?) ...[
-                const SizedBox(height: 16),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: AppColors.surfaceElevated,
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.audio_file_rounded,
-                        color: AppColors.accent,
-                        size: 20,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          selection.name,
-                          style: const TextStyle(color: AppColors.textPrimary),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: 'Remove selected file',
-                        onPressed: locked ? null : _clearSelection,
-                        icon: const Icon(
-                          Icons.close_rounded,
-                          color: AppColors.textSecondary,
-                          size: 18,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-              if (_selectionError case final error?) ...[
-                const SizedBox(height: 12),
-                Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    error,
-                    style: const TextStyle(color: AppColors.error),
-                  ),
-                ),
-              ],
-              const SizedBox(height: 12),
-              UploadLanguageControls(
-                language: _language,
-                mixed: _mixed,
-                onLanguage: locked
-                    ? null
-                    : (value) => setState(() {
-                        _language = value;
-                        if (value != UploadLanguage.auto) _mixed = false;
-                      }),
-                onMixed: locked
-                    ? null
-                    : (value) => setState(() {
-                        _mixed = value;
-                        if (value) _language = UploadLanguage.auto;
-                      }),
+            ),
+          ],
+          if (_selectionError case final error?) ...[
+            const SizedBox(height: 12),
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                error,
+                style: const TextStyle(color: AppColors.error),
               ),
-              const SizedBox(height: 20),
-              Wrap(
-                alignment: WrapAlignment.end,
-                spacing: 12,
-                runSpacing: 8,
-                children: [
-                  OutlinedButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: const Text('Cancel'),
-                  ),
-                  ElevatedButton(
-                    onPressed: _selection != null && !locked ? _upload : null,
-                    child: const Text('Upload'),
-                  ),
-                ],
-              ),
-            ],
+            ),
+          ],
+          const SizedBox(height: 12),
+          UploadLanguageControls(
+            language: _language,
+            mixed: _mixed,
+            onLanguage: locked
+                ? null
+                : (value) => setState(() {
+                    _language = value;
+                    if (value != UploadLanguage.auto) _mixed = false;
+                  }),
+            onMixed: locked
+                ? null
+                : (value) => setState(() {
+                    _mixed = value;
+                    if (value) _language = UploadLanguage.auto;
+                  }),
           ),
-        ),
+        ],
       ),
+      actions: [
+        GlassAction(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        GlassAction(
+          highlight: AppColors.accent,
+          onPressed: _selection != null && !locked ? _upload : null,
+          child: const Text('Upload'),
+        ),
+      ],
     );
   }
 
@@ -323,7 +293,7 @@ class _UploadModalState extends ConsumerState<UploadModal> {
       children: [
         if (_selecting)
           Semantics(
-            label: 'Подготовка файла',
+            label: 'Preparing file',
             liveRegion: true,
             child: const CircularProgressIndicator(),
           )
@@ -336,15 +306,15 @@ class _UploadModalState extends ConsumerState<UploadModal> {
         const SizedBox(height: 12),
         Text(
           _selecting
-              ? 'Подготовка файла…'
+              ? 'Preparing file…'
               : mobile
-              ? 'Выберите WAV из Files'
-              : 'Перетащите файл WAV',
+              ? 'Choose a WAV file from Files'
+              : 'Drop a WAV file here',
           textAlign: TextAlign.center,
           style: const TextStyle(color: AppColors.textPrimary),
         ),
         const SizedBox(height: 12),
-        ElevatedButton(
+        GlassAction(
           onPressed: locked ? null : () => unawaited(_choose()),
           child: const Text('Choose File'),
         ),
@@ -367,57 +337,73 @@ class UploadLanguageControls extends StatelessWidget {
   final ValueChanged<UploadLanguage>? onLanguage;
   final ValueChanged<bool>? onMixed;
 
+  static const _labels = {
+    UploadLanguage.auto: 'Language: Auto',
+    UploadLanguage.ru: 'Language: Russian',
+    UploadLanguage.en: 'Language: English',
+  };
+
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     mainAxisSize: MainAxisSize.min,
     children: [
-      DropdownButton<UploadLanguage>(
-        value: language,
-        itemHeight: null,
-        isExpanded: true,
-        items: const [
-          DropdownMenuItem(
-            value: UploadLanguage.auto,
-            child: Text(
-              'Язык: автоматически',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+      GlassDisclosure(
+        label: _labels[language]!,
+        enabled: onLanguage != null,
+        options: (close) => [
+          for (final entry in _labels.entries)
+            GlassAction(
+              selected: language == entry.key,
+              highlight: language == entry.key ? AppColors.accent : null,
+              onPressed: () {
+                onLanguage?.call(entry.key);
+                close();
+              },
+              child: Row(
+                children: [
+                  Expanded(child: Text(entry.value)),
+                  if (language == entry.key)
+                    const Icon(Icons.check_rounded, size: 18),
+                ],
+              ),
             ),
-          ),
-          DropdownMenuItem(
-            value: UploadLanguage.ru,
-            child: Text(
-              'Язык: русский',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          DropdownMenuItem(
-            value: UploadLanguage.en,
-            child: Text(
-              'Язык: английский',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
         ],
-        onChanged: onLanguage == null
-            ? null
-            : (value) {
-                if (value != null) onLanguage!(value);
-              },
       ),
-      CheckboxListTile(
-        contentPadding: EdgeInsets.zero,
-        dense: true,
-        title: const Text('Смешанная речь'),
-        value: mixed,
-        onChanged: onMixed == null
-            ? null
-            : (value) {
-                if (value != null) onMixed!(value);
-              },
+      const SizedBox(height: 4),
+      Semantics(
+        checked: mixed,
+        child: TextButton(
+          onPressed: onMixed == null ? null : () => onMixed!(!mixed),
+          style: TextButton.styleFrom(
+            foregroundColor: AppColors.textPrimary,
+            overlayColor: AppColors.accent,
+            splashFactory: NoSplash.splashFactory,
+            minimumSize: const Size(48, 48),
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+          ),
+          child: Row(
+            children: [
+              SizedBox.square(
+                dimension: 26,
+                child: GlassSurface(
+                  highlight: mixed ? AppColors.accent : null,
+                  child: mixed
+                      ? const Icon(
+                          Icons.check_rounded,
+                          color: AppColors.textPrimary,
+                          size: 18,
+                        )
+                      : const SizedBox.shrink(),
+                ),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Text('Mixed speech', style: TextStyle(fontSize: 16)),
+              ),
+            ],
+          ),
+        ),
       ),
     ],
   );

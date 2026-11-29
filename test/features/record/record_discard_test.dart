@@ -414,7 +414,7 @@ void main() {
       File('${blocked.path}/keep').writeAsStringSync('synthetic obstruction');
       expect(await fixture.record.discardRecording(confirmed: true), isFalse);
       expect(fixture.state.discardPending, isTrue);
-      expect(fixture.state.errorMessage, contains('удалить'));
+      expect(fixture.state.errorMessage, contains('delete'));
       blocked.deleteSync(recursive: true);
       file.writeAsBytesSync(_wav());
       expect(await fixture.record.discardRecording(confirmed: true), isTrue);
@@ -489,6 +489,7 @@ void main() {
     Size size = const Size(375, 812),
     double textScale = 1,
   }) async {
+    reduceDecorativeMotion(tester);
     await tester.binding.setSurfaceSize(size);
     fixture.router = fixture.container.read(routerProvider);
     await tester.pumpWidget(
@@ -521,23 +522,23 @@ void main() {
     (tester) async {
       await mount(tester);
       await start(tester);
-      expect(find.text('Отправить'), findsNothing);
-      await tester.tap(find.bySemanticsLabel('Приостановить запись'));
+      expect(find.text('Send'), findsNothing);
+      await tester.tap(find.bySemanticsLabel('Pause recording'));
       await _animate(tester);
       expect(fixture.state.status, RecordStatus.paused);
-      expect(find.text('Отправить'), findsOneWidget);
-      expect(find.byTooltip('Удалить запись'), findsOneWidget);
+      expect(find.text('Send'), findsOneWidget);
+      expect(find.byKey(const Key('discard-paused-recording')), findsOneWidget);
       expect(fixture.capture.finishes, 0);
-      await tester.tap(find.bySemanticsLabel('Продолжить запись'));
+      await tester.tap(find.bySemanticsLabel('Resume recording'));
       await _animate(tester);
       expect(fixture.state.status, RecordStatus.recording);
-      expect(find.text('Отправить'), findsNothing);
-      await tester.tap(find.bySemanticsLabel('Приостановить запись'));
+      expect(find.text('Send'), findsNothing);
+      await tester.tap(find.bySemanticsLabel('Pause recording'));
       await _animate(tester);
       fixture.record.setLanguage(UploadLanguage.en);
       fixture.record.selectWorkspace(_audio, 'Must not replace');
-      await tester.tap(find.text('Отправить'));
-      await tester.tap(find.text('Отправить'), warnIfMissed: false);
+      await tester.tap(find.text('Send'));
+      await tester.tap(find.text('Send'), warnIfMissed: false);
       await _wait(tester, () => fixture.state.status == RecordStatus.accepted);
       expect(fixture.capture.starts, 1);
       expect(fixture.capture.finishes, 1);
@@ -556,7 +557,7 @@ void main() {
     await mount(tester);
     fixture.capture.file.writeAsStringSync('invalid synthetic WAV');
     await start(tester, paused: true);
-    await tester.tap(find.text('Отправить'));
+    await tester.tap(find.text('Send'));
     await _wait(tester, () => fixture.state.status == RecordStatus.error);
     expect(fixture.path, '/record');
     expect(fixture.capture.finishes, 1);
@@ -586,18 +587,20 @@ void main() {
     await mount(tester);
     await start(tester, paused: true);
     fixture.capture.failDispose = true;
-    await tester.tap(find.byTooltip('Удалить запись'));
+    await tester.tap(find.byKey(const Key('discard-paused-recording')));
     await _animate(tester);
-    await tester.tap(find.text('Удалить'));
+    await tester.tap(find.text('Delete'));
     await _wait(tester, () => fixture.state.status == RecordStatus.error);
     await _animate(tester);
     expect(fixture.state.discardPending, isTrue);
-    expect(find.text('Отправить'), findsNothing);
+    expect(find.text('Send'), findsNothing);
     fixture.capture.failDispose = false;
-    await tester.ensureVisible(find.byTooltip('Удалить запись'));
-    await tester.tap(find.byTooltip('Удалить запись'));
+    await tester.ensureVisible(
+      find.byKey(const Key('discard-paused-recording')),
+    );
+    await tester.tap(find.byKey(const Key('discard-paused-recording')));
     await _animate(tester);
-    await tester.tap(find.text('Удалить'));
+    await tester.tap(find.text('Delete'));
     await _wait(tester, () => fixture.state.status == RecordStatus.idle);
     expect(fixture.capture.file.existsSync(), isFalse);
     expect(fixture.posts, isEmpty);
@@ -609,7 +612,7 @@ void main() {
       await mount(tester);
       await start(tester, paused: true);
       for (final close in <Future<void> Function()>[
-        () => tester.tap(find.text('Оставить запись')),
+        () => tester.tap(find.text('Keep recording')),
         () => tester.sendKeyEvent(LogicalKeyboardKey.escape),
         () async {
           await Navigator.of(
@@ -617,18 +620,18 @@ void main() {
           ).maybePop();
         },
       ]) {
-        await tester.tap(find.byTooltip('Удалить запись'));
+        await tester.tap(find.byKey(const Key('discard-paused-recording')));
         await _animate(tester);
-        expect(find.text('Удалить запись?'), findsOneWidget);
+        expect(find.text('Delete recording?'), findsOneWidget);
         await close();
         await _animate(tester);
         expect(fixture.state.status, RecordStatus.paused);
         expect(fixture.capture.disposals, 0);
         expect(fixture.capture.file.existsSync(), isTrue);
       }
-      await tester.tap(find.byTooltip('Удалить запись'));
+      await tester.tap(find.byKey(const Key('discard-paused-recording')));
       await _animate(tester);
-      await tester.tap(find.text('Удалить'));
+      await tester.tap(find.text('Delete'));
       await _wait(tester, () => fixture.state.status == RecordStatus.idle);
       expect(fixture.path, '/record');
       expect(fixture.capture.file.existsSync(), isFalse);
@@ -642,19 +645,22 @@ void main() {
       (tester) async {
         await mount(tester);
         await start(tester, paused: paused);
-        for (final leave in <Future<void> Function()>[
-          () => tester.tap(find.text('Results')),
-          () async => fixture.router!.go('/workspaces?from=record'),
-          () async {
+        final leaveActions = <String, Future<void> Function()>{
+          'tab': () => tester.tap(find.byType(NavigationDestination).at(2)),
+          'route': () async => fixture.router!.go('/workspaces?from=record'),
+          'system Back': () async {
             unawaited(fixture.router!.routerDelegate.popRoute());
           },
-        ]) {
-          await leave();
-          await _animate(tester);
-          expect(find.byType(DiscardRecordingScreen), findsOneWidget);
+        };
+        for (final action in leaveActions.entries) {
+          await action.value();
+          final confirmation = find.byType(DiscardRecordingScreen);
+          await _wait(tester, () => confirmation.evaluate().isNotEmpty);
+          await tester.pumpAndSettle();
+          expect(confirmation, findsOneWidget, reason: action.key);
           expect(fixture.path, '/record');
-          await tester.tap(find.text('Остаться'));
-          await _animate(tester);
+          await tester.tap(find.text('Stay'));
+          await tester.pumpAndSettle();
           expect(
             fixture.state.status,
             paused ? RecordStatus.paused : RecordStatus.recording,
@@ -683,7 +689,7 @@ void main() {
       fixture.router!.go('/results');
       await _animate(tester);
       expect(find.byType(DiscardRecordingScreen), findsOneWidget);
-      await tester.tap(find.text('Отменить запись и выйти'));
+      await tester.tap(find.text('Discard and leave'));
       await _wait(tester, () => fixture.path == '/workspaces');
       expect(
         fixture.router!.routerDelegate.currentConfiguration.uri.queryParameters,
@@ -727,13 +733,13 @@ void main() {
     await _animate(tester);
     expect(find.byType(DiscardRecordingScreen), findsOneWidget);
     expect(await const SecureStorage().getToken(), isNotNull);
-    await tester.tap(find.text('Остаться'));
+    await tester.tap(find.text('Stay'));
     await _animate(tester);
     expect(await const SecureStorage().getToken(), isNotNull);
     expect(fixture.state.status, RecordStatus.paused);
     await tester.tap(find.byTooltip('Log out'));
     await _animate(tester);
-    await tester.tap(find.text('Отменить запись и выйти'));
+    await tester.tap(find.text('Discard and leave'));
     await _wait(tester, () => fixture.path == '/login');
     expect(await const SecureStorage().getToken(), isNull);
     expect(fixture.capture.file.existsSync(), isFalse);
@@ -747,7 +753,7 @@ void main() {
         await mount(tester);
         await start(tester, paused: dialog);
         if (dialog) {
-          await tester.tap(find.byTooltip('Удалить запись'));
+          await tester.tap(find.byKey(const Key('discard-paused-recording')));
         } else {
           fixture.router!.go('/results');
         }
@@ -774,18 +780,24 @@ void main() {
     (tester) async {
       await mount(tester, size: const Size(320, 375), textScale: 2);
       await start(tester, paused: true);
-      await tester.ensureVisible(find.byTooltip('Удалить запись'));
-      await tester.tap(find.byTooltip('Удалить запись'));
-      await _animate(tester);
-      await tester.ensureVisible(find.text('Оставить запись'));
-      await tester.tap(find.text('Оставить запись'));
-      await _animate(tester);
+      await tester.ensureVisible(
+        find.byKey(const Key('discard-paused-recording')),
+      );
+      await tester.tap(find.byKey(const Key('discard-paused-recording')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Keep recording'));
+      await tester.tap(find.text('Keep recording'));
+      await tester.pumpAndSettle();
       fixture.router!.go('/results');
-      await _animate(tester);
-      await tester.ensureVisible(find.text('Отменить запись и выйти'));
-      await tester.ensureVisible(find.text('Остаться'));
-      await tester.tap(find.text('Остаться'));
-      await _animate(tester);
+      await _wait(
+        tester,
+        () => find.byType(DiscardRecordingScreen).evaluate().isNotEmpty,
+      );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Discard and leave'));
+      await tester.ensureVisible(find.text('Stay'));
+      await tester.tap(find.text('Stay'));
+      await tester.pumpAndSettle();
       expect(fixture.state.status, RecordStatus.paused);
       expect(tester.takeException(), isNull);
     },
@@ -797,22 +809,27 @@ void main() {
       (tester) async {
         await mount(tester, size: Size(width, 812), textScale: 2);
         await start(tester, paused: true);
-        await tester.ensureVisible(find.text('Отправить'));
+        await tester.ensureVisible(find.text('Send'));
         expect(
-          tester.getSize(find.widgetWithText(FilledButton, 'Отправить')).height,
+          tester.getSize(find.byKey(const Key('send-paused-recording'))).height,
           greaterThanOrEqualTo(48),
         );
-        await tester.tap(find.byTooltip('Удалить запись'));
-        await _animate(tester);
-        await tester.ensureVisible(find.text('Оставить запись'));
-        await tester.tap(find.text('Оставить запись'));
-        await _animate(tester);
+        await tester.tap(find.byKey(const Key('discard-paused-recording')));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('Keep recording'));
+        await tester.tap(find.text('Keep recording'));
+        await tester.pumpAndSettle();
         fixture.router!.go('/results');
-        await _animate(tester);
-        await tester.ensureVisible(find.text('Отменить запись и выйти'));
+        await _wait(
+          tester,
+          () => find.byType(DiscardRecordingScreen).evaluate().isNotEmpty,
+        );
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('Discard and leave'));
+        await tester.ensureVisible(find.text('Stay'));
         expect(tester.takeException(), isNull);
-        await tester.tap(find.text('Остаться'));
-        await _animate(tester);
+        await tester.tap(find.text('Stay'));
+        await tester.pumpAndSettle();
       },
     );
   }

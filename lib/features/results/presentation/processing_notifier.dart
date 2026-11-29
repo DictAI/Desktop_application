@@ -328,7 +328,7 @@ final class ProcessingNotifier
   }
 
   static final _invalid = ApiFailure(
-    'Сервер вернул несогласованные данные задачи.',
+    'The server returned inconsistent job data.',
     kind: ApiFailureKind.invalidResponse,
   );
 

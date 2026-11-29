@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:dict_ai/core/theme/app_theme.dart';
+import 'package:dict_ai/core/theme/glass_widgets.dart';
 import 'package:dict_ai/features/record/presentation/record_notifier.dart';
 import 'package:dict_ai/features/workspace/presentation/workspace_detail_screen.dart';
 import 'package:dict_ai/features/workspace/presentation/workspace_notifier.dart';
@@ -36,6 +37,8 @@ Future<ProviderContainer> _mount(
   WidgetTester tester,
   ScriptedAdapter adapter, {
   bool detail = false,
+  Size size = const Size(1280, 900),
+  double textScale = 1,
 }) async {
   final dio = Dio(BaseOptions(baseUrl: 'https://fixture.invalid'))
     ..httpClientAdapter = adapter;
@@ -62,7 +65,7 @@ Future<ProviderContainer> _mount(
       ),
     ],
   );
-  await tester.binding.setSurfaceSize(const Size(1280, 900));
+  await tester.binding.setSurfaceSize(size);
   addTearDown(() async {
     await tester.pumpWidget(const SizedBox.shrink());
     router.dispose();
@@ -77,6 +80,12 @@ Future<ProviderContainer> _mount(
       child: MaterialApp.router(
         theme: AppTheme.dark.copyWith(platform: TargetPlatform.macOS),
         routerConfig: router,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: TextScaler.linear(textScale)),
+          child: child!,
+        ),
       ),
     ),
   );
@@ -92,6 +101,51 @@ Future<void> _menu(WidgetTester tester, String action) async {
 }
 
 void main() {
+  for (final (size, textScale) in [
+    (const Size(320, 640), 2.0),
+    (const Size(1280, 900), 1.0),
+  ]) {
+    testWidgets('workspace title and glass menu fit a card at ${size.width}', (
+      tester,
+    ) async {
+      const name = 'A workspace with a long name for the team';
+      final adapter = ScriptedAdapter()
+        ..enqueue(200, _page([_workspace(name)]));
+      await _mount(tester, adapter, size: size, textScale: textScale);
+
+      final folder = tester.getRect(find.byIcon(Icons.folder_rounded));
+      final title = tester.getRect(find.text(name));
+      final trigger = find.byTooltip('Workspace actions');
+      expect(title.left, folder.right + 10);
+      expect(title.center.dy, closeTo(folder.center.dy, 1));
+      final glass = find.descendant(
+        of: trigger,
+        matching: find.byType(GlassSurface),
+      );
+      expect(tester.getSize(glass), const Size.square(32));
+      expect(tester.getSize(trigger).height, greaterThanOrEqualTo(48));
+      expect(
+        tester.getCenter(glass).dy,
+        closeTo(tester.getCenter(find.byType(Card)).dy, 1),
+      );
+
+      await tester.tap(trigger);
+      await tester.pumpAndSettle();
+      final menu = find.ancestor(
+        of: find.widgetWithText(MenuItemButton, 'Rename'),
+        matching: find.byType(GlassSurface),
+      );
+      expect(menu, findsOneWidget);
+      final bounds = tester.getRect(menu);
+      expect(bounds.left, greaterThanOrEqualTo(0));
+      expect(bounds.right, lessThanOrEqualTo(size.width));
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(menu, findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets(
     'create validates and retains input after an API failure for real retry',
     (tester) async {
@@ -104,25 +158,28 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Create'));
       await tester.pumpAndSettle();
-      expect(
-        find.text('Введите название рабочего пространства.'),
-        findsOneWidget,
-      );
+      expect(find.text('Enter a workspace name.'), findsOneWidget);
       expect(adapter.requests, hasLength(1));
-      await tester.enterText(find.byType(TextFormField), ' Q ');
+      await tester.enterText(
+        find.byKey(const Key('workspace-name-input')),
+        ' Q ',
+      );
       await tester.tap(find.text('Create'));
       await tester.pumpAndSettle();
-      expect(find.text('Сервис временно недоступен.'), findsNWidgets(2));
+      expect(
+        find.text('The service is temporarily unavailable.'),
+        findsNWidgets(2),
+      );
       expect(
         tester
-            .widget<TextFormField>(find.byType(TextFormField))
+            .widget<TextField>(find.byKey(const Key('workspace-name-input')))
             .controller!
             .text,
         ' Q ',
       );
       await tester.tap(find.text('Create'));
       await tester.pumpAndSettle();
-      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(Dialog), findsNothing);
       expect(find.text('Q'), findsOneWidget);
       expect(adapter.requests.map((r) => r.method), ['GET', 'POST', 'POST']);
       expect(adapter.requests.last.data, {'name': 'Q'});
@@ -137,15 +194,16 @@ void main() {
       await _mount(tester, adapter);
       await tester.tap(find.text('New Workspace'));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextFormField), 'Meeting');
+      await tester.enterText(
+        find.byKey(const Key('workspace-name-input')),
+        'Meeting',
+      );
       await tester.tap(find.text('Create'));
       await tester.pump();
       await tester.pump();
       expect(
         tester
-            .widget<ElevatedButton>(
-              find.widgetWithText(ElevatedButton, 'Create'),
-            )
+            .widget<TextButton>(find.widgetWithText(TextButton, 'Create'))
             .onPressed,
         isNull,
       );
@@ -176,17 +234,20 @@ void main() {
       await _menu(tester, 'Rename');
       expect(
         tester
-            .widget<TextFormField>(find.byType(TextFormField))
+            .widget<TextField>(find.byKey(const Key('workspace-name-input')))
             .controller!
             .text,
         'Before',
       );
-      await tester.enterText(find.byType(TextFormField), 'Requested title');
+      await tester.enterText(
+        find.byKey(const Key('workspace-name-input')),
+        'Requested title',
+      );
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
-      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(find.byType(Dialog), findsOneWidget);
       expect(
-        find.text('Недостаточно прав для этого действия.'),
+        find.text('You do not have permission to do this.'),
         findsNWidgets(2),
       );
       await tester.tap(find.text('Save'));
@@ -220,7 +281,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(adapter.requests, hasLength(1));
       await _menu(tester, 'Delete');
-      await tester.tap(find.widgetWithText(ElevatedButton, 'Delete'));
+      await tester.tap(find.widgetWithText(TextButton, 'Delete'));
       await tester.pumpAndSettle();
       expect(find.text('No workspaces yet'), findsOneWidget);
       expect(find.byType(WorkspaceDetailScreen), findsNothing);
@@ -240,11 +301,11 @@ void main() {
         ..enqueue(200, {'message': 'workspace deleted successfully'});
       await _mount(tester, adapter);
       await _menu(tester, 'Delete');
-      await tester.tap(find.widgetWithText(ElevatedButton, 'Delete'));
+      await tester.tap(find.widgetWithText(TextButton, 'Delete'));
       await tester.pumpAndSettle();
-      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(find.byType(Dialog), findsOneWidget);
       expect(find.text('Meeting'), findsOneWidget);
-      await tester.tap(find.widgetWithText(ElevatedButton, 'Delete'));
+      await tester.tap(find.widgetWithText(TextButton, 'Delete'));
       await tester.pumpAndSettle();
       expect(find.text('No workspaces yet'), findsOneWidget);
     },
@@ -288,7 +349,10 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Rename'));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextFormField), 'Request');
+      await tester.enterText(
+        find.byKey(const Key('workspace-name-input')),
+        'Request',
+      );
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
       expect(find.text('Canonical'), findsOneWidget);
@@ -311,7 +375,10 @@ void main() {
       ..enqueue(503, {'error': 'unavailable'})
       ..enqueue(200, _page([_workspace('Recovered')]));
     await _mount(tester, adapter);
-    expect(find.text('Сервис временно недоступен.'), findsOneWidget);
+    expect(
+      find.text('The service is temporarily unavailable.'),
+      findsOneWidget,
+    );
     expect(find.textContaining('not implemented'), findsNothing);
     await tester.tap(find.text('Retry'));
     await tester.pumpAndSettle();

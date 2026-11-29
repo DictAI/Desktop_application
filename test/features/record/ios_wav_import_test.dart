@@ -444,8 +444,8 @@ void main() {
         textScale: 2,
         keyboard: 280,
       );
-      expect(find.text('Выберите WAV из Files'), findsOneWidget);
-      expect(find.text('Перетащите файл WAV'), findsNothing);
+      expect(find.text('Choose a WAV file from Files'), findsOneWidget);
+      expect(find.text('Drop a WAV file here'), findsNothing);
       expect(
         tester.getRect(find.byType(Dialog)).width,
         lessThanOrEqualTo(width),
@@ -509,7 +509,7 @@ void main() {
     pending.complete(source);
     await tester.pumpAndSettle();
     expect(
-      find.text('Сессия изменилась. Откройте окно отправки заново.'),
+      find.text('Your session changed. Reopen the upload window.'),
       findsOneWidget,
     );
     expect(record.files, isEmpty);

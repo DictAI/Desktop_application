@@ -746,7 +746,7 @@ void main() {
     'narrow scaled detail shows actual transcript despite failed summary',
     (tester) async {
       await mount(tester);
-      expect(find.text('Транскрипт готов.'), findsOneWidget);
+      expect(find.text('The transcript is ready.'), findsOneWidget);
       await tester.scrollUntilVisible(
         find.text('Первая реплика.'),
         150,
@@ -760,11 +760,11 @@ void main() {
   testWidgets('no_speech is successful empty transcript UI', (tester) async {
     final h = await mount(tester, noSpeech: true);
     await tester.scrollUntilVisible(
-      find.text('Речь не обнаружена.'),
+      find.text('No speech detected.'),
       150,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text('Речь не обнаружена.'), findsOneWidget);
+    expect(find.text('No speech detected.'), findsOneWidget);
     expect(
       h.container
           .read(resultDetailNotifierProvider(h.request()))
@@ -783,6 +783,7 @@ void main() {
       () => _Harness.create(acceptedRecord: true),
     ))!;
     h.adapter.summary = 'failed';
+    reduceDecorativeMotion(tester);
     await tester.binding.setSurfaceSize(const Size(375, 812));
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     addTearDown(() async {
@@ -795,8 +796,8 @@ void main() {
       UncontrolledProviderScope(container: h.container, child: const App()),
     );
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Открыть результат'));
-    await tester.tap(find.text('Открыть результат'));
+    await tester.ensureVisible(find.text('Open result'));
+    await tester.tap(find.text('Open result'));
     for (var i = 0; i < 4; i++) {
       await tester.runAsync(() => Future<void>.delayed(Duration.zero));
       await tester.pump();
@@ -811,7 +812,7 @@ void main() {
       router.routerDelegate.currentConfiguration.uri.queryParameters['job_id'],
       _job,
     );
-    expect(find.text('Результат записи'), findsOneWidget);
+    expect(find.text('Recording result'), findsOneWidget);
     expect(h.adapter.requests.every((r) => r.method == 'GET'), isTrue);
     expect(tester.takeException(), isNull);
     debugDefaultTargetPlatformOverride = null;
@@ -822,6 +823,7 @@ void main() {
     (tester) async {
       final h = (await tester.runAsync(_Harness.create))!;
       h.adapter.summary = 'failed';
+      reduceDecorativeMotion(tester);
       await tester.binding.setSurfaceSize(const Size(375, 812));
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
       await tester.pumpWidget(
@@ -836,8 +838,9 @@ void main() {
         await tester.pump(const Duration(milliseconds: 20));
       }
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Открыть'));
-      await tester.tap(find.text('Открыть'));
+      final recording = find.text('Recording ${_audio.substring(0, 12)}…');
+      await tester.ensureVisible(recording);
+      await tester.tap(recording);
       await tester.pumpAndSettle();
       expect(
         router.routerDelegate.currentConfiguration.uri.path,
@@ -851,7 +854,7 @@ void main() {
             .queryParameters['job_id'],
         _job,
       );
-      expect(find.text('Результат записи'), findsOneWidget);
+      expect(find.text('Recording result'), findsOneWidget);
       expect(router.canPop(), isTrue);
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();

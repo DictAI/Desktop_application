@@ -113,7 +113,7 @@ final class AudioSessionBridge: NSObject, FlutterStreamHandler, AVAudioRecorderD
         publish("recording")
         result(response())
       } catch {
-        fail("Не удалось продолжить запись. Доступный WAV сохранён.")
+        fail("Could not resume recording. The available WAV file was kept.")
         result(FlutterError(code: "recording_failed", message: "Could not resume microphone", details: nil))
       }
     case "finish":
@@ -129,7 +129,7 @@ final class AudioSessionBridge: NSObject, FlutterStreamHandler, AVAudioRecorderD
         publish("finished")
         result(response())
       } catch {
-        publish("failed", "Запись завершена, но аудиосессию не удалось освободить.")
+        publish("failed", "Recording ended, but the audio session could not be released.")
         result(FlutterError(code: "session_cleanup", message: "Could not release audio session", details: nil))
       }
     case "dispose":
@@ -147,7 +147,7 @@ final class AudioSessionBridge: NSObject, FlutterStreamHandler, AVAudioRecorderD
         status = "idle"
         result(nil)
       } catch {
-        publish("failed", "Не удалось освободить аудиосессию.")
+        publish("failed", "Could not release the audio session.")
         result(FlutterError(code: "session_cleanup", message: "Could not release audio session", details: nil))
       }
     default:
@@ -342,7 +342,7 @@ final class AudioSessionBridge: NSObject, FlutterStreamHandler, AVAudioRecorderD
           self.publish("recording")
           completion(self.response())
         } catch {
-          self.fail("Не удалось начать запись. Проверьте микрофон и свободное место.")
+          self.fail("Could not start recording. Check the microphone and free space.")
           completion(FlutterError(code: "recording_failed", message: "Could not start microphone", details: stage))
         }
       }
@@ -361,12 +361,12 @@ final class AudioSessionBridge: NSObject, FlutterStreamHandler, AVAudioRecorderD
           self.interrupted = true
           if self.status == "recording" {
             self.recorder?.pause()
-            self.publish("paused", "Запись приостановлена системой. После прерывания нажмите «Продолжить».")
+            self.publish("paused", "The system paused recording. Tap Resume when the interruption ends.")
           }
         } else {
           self.interrupted = false
           if self.status == "paused" {
-            self.publish("paused", "Прерывание завершено. Нажмите «Продолжить», чтобы записывать дальше.")
+            self.publish("paused", "The interruption ended. Tap Resume to continue recording.")
           }
         }
       })
@@ -378,18 +378,18 @@ final class AudioSessionBridge: NSObject, FlutterStreamHandler, AVAudioRecorderD
         if reason == .oldDeviceUnavailable || reason == .newDeviceAvailable ||
             reason == .routeConfigurationChange || reason == .noSuitableRouteForCategory {
           self.recorder?.pause()
-          self.publish("paused", "Аудиоустройство изменилось. Проверьте микрофон и нажмите «Продолжить».")
+          self.publish("paused", "The audio device changed. Check the microphone and tap Resume.")
         }
       })
     observers.append(center.addObserver(forName: AVAudioSession.mediaServicesWereLostNotification,
       object: session, queue: .main) { [weak self] _ in
         guard let self = self, self.generation == operation else { return }
-        self.fail("Аудиосервис недоступен. Доступный WAV сохранён; начните новую запись.")
+        self.fail("The audio service is unavailable. The available WAV file was kept. Start a new recording.")
       })
     observers.append(center.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification,
       object: session, queue: .main) { [weak self] _ in
         guard let self = self, self.generation == operation else { return }
-        self.fail("Аудиосервис перезапущен. Доступный WAV сохранён; начните новую запись.")
+        self.fail("The audio service restarted. The available WAV file was kept. Start a new recording.")
       })
   }
 
@@ -415,11 +415,11 @@ final class AudioSessionBridge: NSObject, FlutterStreamHandler, AVAudioRecorderD
 
   func audioRecorderDidFinishRecording(_ recorder: AVAudioRecorder, successfully flag: Bool) {
     guard recorder === self.recorder else { return }
-    fail("Запись остановлена устройством. Доступный WAV сохранён; начните новую запись.")
+    fail("The device stopped recording. The available WAV file was kept. Start a new recording.")
   }
 
   func audioRecorderEncodeErrorDidOccur(_ recorder: AVAudioRecorder, error: Error?) {
     guard recorder === self.recorder else { return }
-    fail("Ошибка записи WAV. Доступный исходник сохранён; начните новую запись.")
+    fail("Could not write the WAV file. The available source file was kept. Start a new recording.")
   }
 }

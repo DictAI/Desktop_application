@@ -44,13 +44,13 @@ final class LinuxAudioCapture implements AudioCapture {
   File? _finished;
 
   static const _closed = ValidationException(
-    'Запись уже закрыта. Начните новую запись.',
+    'This recording is closed. Start a new recording.',
   );
   static const _failed = ServerException(
-    'Не удалось завершить аудиозапись Linux. Доступные исходные файлы сохранены.',
+    'Could not finish the Linux recording. Available source files were kept.',
   );
   static const _noPause = ValidationException(
-    'Пауза записи на Linux недоступна.',
+    'Recording cannot be paused on Linux.',
   );
 
   @override
@@ -91,7 +91,7 @@ final class LinuxAudioCapture implements AudioCapture {
   void _checkOpen() {
     if (!_isLinux) {
       throw const ValidationException(
-        'Этот способ записи доступен только на Linux.',
+        'This recording method is available only on Linux.',
       );
     }
     if (_closing) throw _closed;
@@ -109,7 +109,7 @@ final class LinuxAudioCapture implements AudioCapture {
       );
     } on ProcessException {
       throw ServerException(
-        'Не удалось запустить $program. Проверьте доступность программы и звуковой среды Linux.',
+        'Could not start $program. Check that it is installed and that Linux audio is working.',
       );
     }
   }
@@ -136,15 +136,17 @@ final class LinuxAudioCapture implements AudioCapture {
       }
       if (code != 0 || child.outputFailed) {
         throw ServerException(
-          '$program не завершил аудиооперацию. Проверьте звуковую среду Linux.',
+          '$program could not finish the audio operation. Check your Linux audio settings.',
         );
       }
       return utf8.decode(child.output, allowMalformed: false);
     } on TimeoutException {
       await child.terminate(stopTimeout);
-      throw ServerException('$program не завершил аудиооперацию вовремя.');
+      throw ServerException(
+        '$program did not finish the audio operation in time.',
+      );
     } on FormatException {
-      throw ServerException('Не удалось прочитать ответ $program.');
+      throw ServerException('Could not read the response from $program.');
     } finally {
       _cancelCommand = null;
       if (child.finished) _commands.remove(child);
@@ -209,7 +211,9 @@ final class LinuxAudioCapture implements AudioCapture {
       if (microphone == null ||
           microphone.endsWith('.monitor') ||
           !sources.contains(microphone)) {
-        throw const ValidationException('Выберите доступный микрофон Linux.');
+        throw const ValidationException(
+          'Select an available Linux microphone.',
+        );
       }
       String? monitor;
       if (captureSystemAudio) {
@@ -217,7 +221,7 @@ final class LinuxAudioCapture implements AudioCapture {
         monitor = sink == null ? null : '$sink.monitor';
         if (monitor == null || !sources.contains(monitor)) {
           throw const ValidationException(
-            'Системный звук недоступен. Проверьте аудиовыход или выберите запись только с микрофона.',
+            'System audio is unavailable. Check the audio output or record from the microphone only.',
           );
         }
         // Discover a missing mixer before recording the inputs.

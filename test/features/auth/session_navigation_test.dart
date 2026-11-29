@@ -505,10 +505,7 @@ void main() {
       await tester.pumpAndSettle();
       await rejected;
       expect(router.routeInformationProvider.value.uri.path, '/login');
-      expect(
-        find.text('Срок действия сессии истёк. Войдите снова.'),
-        findsOneWidget,
-      );
+      expect(find.text('Your session expired. Sign in again.'), findsOneWidget);
       for (final path in ['/record', '/results']) {
         router.go(path);
         await tester.pumpAndSettle();

@@ -11,11 +11,11 @@ import 'dto/document_kind.dart';
 import 'dto/speech_status_dto.dart';
 
 enum IosExportKind {
-  transcriptTxt('Транскрипт TXT', DocumentKind.transcriptTxt),
-  transcriptPdf('Транскрипт PDF', DocumentKind.transcriptPdf),
-  summaryTxt('Краткое содержание TXT', DocumentKind.summaryTxt),
-  summaryPdf('Краткое содержание PDF', DocumentKind.summaryPdf),
-  original('Исходная запись WAV', null);
+  transcriptTxt('Transcript (TXT)', DocumentKind.transcriptTxt),
+  transcriptPdf('Transcript (PDF)', DocumentKind.transcriptPdf),
+  summaryTxt('Summary (TXT)', DocumentKind.summaryTxt),
+  summaryPdf('Summary (PDF)', DocumentKind.summaryPdf),
+  original('Original recording (WAV)', null);
 
   const IosExportKind(this.label, this.document);
   final String label;
@@ -78,14 +78,14 @@ final class NativeIosShareSheet implements IosShareSheet {
       return switch (value) {
         'completed' => IosShareOutcome.completed,
         'cancelled' => IosShareOutcome.cancelled,
-        _ => throw const ServerException('Не удалось завершить экспорт файла.'),
+        _ => throw const ServerException(
+          'Could not finish exporting the file.',
+        ),
       };
     } on PlatformException {
-      throw const ServerException(
-        'Не удалось открыть системный экспорт файла.',
-      );
+      throw const ServerException('Could not open the system share sheet.');
     } on MissingPluginException {
-      throw const ServerException('Системный экспорт файла недоступен.');
+      throw const ServerException('System sharing is unavailable.');
     } finally {
       _presented.remove(id);
     }
@@ -96,11 +96,9 @@ final class NativeIosShareSheet implements IosShareSheet {
     try {
       await _channel.invokeMethod<void>('cancel', {'id': id});
     } on PlatformException {
-      throw const ServerException(
-        'Не удалось закрыть системный экспорт файла.',
-      );
+      throw const ServerException('Could not close the system share sheet.');
     } on MissingPluginException {
-      throw const ServerException('Системный экспорт файла недоступен.');
+      throw const ServerException('System sharing is unavailable.');
     }
   }
 }
@@ -159,14 +157,16 @@ final class IosDocumentExporter extends ChangeNotifier {
   }) {
     if (busy || _directory != null) {
       return Future.error(
-        const ValidationException('Сначала завершите текущий экспорт файла.'),
+        const ValidationException('Finish the current export first.'),
       );
     }
     if (_closed || !_isCurrentSession()) {
       return Future.error(const UnauthorizedException());
     }
     if (status.jobId != jobId || !kind.canRequest(status)) {
-      return Future.error(const ValidationException('Документ ещё не готов.'));
+      return Future.error(
+        const ValidationException('The document is not ready yet.'),
+      );
     }
     _cancelled = false;
     errorMessage = message = null;
@@ -238,11 +238,11 @@ final class IosDocumentExporter extends ChangeNotifier {
       if (failure != null) {
         errorMessage = failure is AppException
             ? failure.message
-            : 'Не удалось экспортировать файл.';
+            : 'Could not export the file.';
       } else if (!_closed) {
         message = outcome == IosShareOutcome.completed
-            ? 'Файл передан выбранному приложению.'
-            : 'Экспорт отменён.';
+            ? 'The file was shared with the selected app.'
+            : 'Export cancelled.';
       }
       _operation = null;
       _publish();
@@ -250,7 +250,7 @@ final class IosDocumentExporter extends ChangeNotifier {
     if (failure != null) {
       throw failure is AppException
           ? failure
-          : const ServerException('Не удалось экспортировать файл.');
+          : const ServerException('Could not export the file.');
     }
     return outcome;
   }
@@ -290,7 +290,7 @@ final class IosDocumentExporter extends ChangeNotifier {
       }
     } on FileSystemException {
       throw const ServerException(
-        'Не удалось удалить временный файл экспорта.',
+        'Could not delete the temporary export file.',
       );
     }
   }

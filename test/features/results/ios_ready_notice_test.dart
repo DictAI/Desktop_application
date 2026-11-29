@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:dict_ai/core/config/app_config.dart';
 import 'package:dict_ai/core/lifecycle/ios_lifecycle_observer.dart';
 import 'package:dict_ai/core/shell/main_shell.dart';
+import 'package:dict_ai/core/shell/system_notice.dart';
 import 'package:dict_ai/core/storage/secure_storage.dart';
 import 'package:dict_ai/core/theme/app_theme.dart';
 import 'package:dict_ai/features/auth/presentation/auth_notifier.dart';
@@ -37,7 +38,7 @@ const _otherJob = '44444444-4444-4444-8444-444444444444';
 const _key = (audioId: _audio, jobId: _job);
 const _otherKey = (audioId: _audio, jobId: _otherJob);
 const _notice = Key('result-ready-notice');
-const _openLabel = 'Транскрипт готов. Открыть';
+const _openLabel = 'Transcript ready. Open';
 const _storage = SecureStorage(namespace: 'ios-ready-fixture');
 
 String _token(String owner) {
@@ -354,7 +355,8 @@ class _Harness {
 
 Future<void> _pump(WidgetTester tester) async {
   await tester.pump();
-  await tester.pump(const Duration(milliseconds: 350));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 420));
 }
 
 Future<void> _wait(WidgetTester tester, bool Function() predicate) async {
@@ -373,6 +375,7 @@ Future<_Harness> _mount(
   Size size = const Size(320, 568),
   double scale = 1,
   bool restoreAccepted = false,
+  bool rootNotices = false,
 }) async {
   await tester.binding.setSurfaceSize(size);
   final harness = (await tester.runAsync(
@@ -388,7 +391,7 @@ Future<_Harness> _mount(
           data: MediaQuery.of(
             context,
           ).copyWith(textScaler: TextScaler.linear(scale)),
-          child: child!,
+          child: rootNotices ? SystemNoticeHost(child: child!) : child!,
         ),
       ),
     ),
@@ -592,7 +595,7 @@ void main() {
     expect(find.byKey(_notice), findsOneWidget);
     expect(h.screenCreations, 1);
     expect(h.screenDisposals, 0);
-    await tester.tap(find.byTooltip('Скрыть уведомление о транскрипте'));
+    await tester.tap(find.bySemanticsLabel('Dismiss transcript notification'));
     await _pump(tester);
     expect(find.byKey(_notice), findsNothing);
     expect(h.screenCreations, 1);
@@ -610,7 +613,9 @@ void main() {
         h.router!.routerDelegate.currentConfiguration.uri.path,
         '/workspaces',
       );
-      await tester.tap(find.byTooltip('Скрыть уведомление о транскрипте'));
+      await tester.tap(
+        find.bySemanticsLabel('Dismiss transcript notification'),
+      );
       await _pump(tester);
       expect(find.byKey(_notice), findsNothing);
       await tester.runAsync(() => h.tracker.refresh(_key));
@@ -665,9 +670,9 @@ void main() {
     await _pump(tester);
     await tester.tap(find.text(_openLabel));
     await _pump(tester);
-    expect(find.text('Отменить запись?'), findsOneWidget);
+    expect(find.text('Discard recording?'), findsOneWidget);
     expect(h.router!.routerDelegate.currentConfiguration.uri.path, '/record');
-    await tester.tap(find.text('Остаться'));
+    await tester.tap(find.text('Stay'));
     await _pump(tester);
     expect(find.byKey(_notice), findsOneWidget);
     expect(
@@ -677,7 +682,7 @@ void main() {
     expect(h.capture.disposals, 0);
     await tester.tap(find.text(_openLabel));
     await _pump(tester);
-    await tester.tap(find.text('Отменить запись и выйти'));
+    await tester.tap(find.text('Discard and leave'));
     await _wait(
       tester,
       () => h.router!.routerDelegate.currentConfiguration.uri.path != '/record',
@@ -726,6 +731,34 @@ void main() {
     await tester.runAsync(() => h.track());
     await _pump(tester);
     expect(find.byKey(_notice), findsOneWidget);
+  });
+
+  _widgetTest('system notice replaces the ready bubble and expires', (
+    tester,
+  ) async {
+    final h = await _mount(tester, initial: '/workspaces', rootNotices: true);
+    await tester.runAsync(() => h.track());
+    await _pump(tester);
+    await tester.pump(const Duration(milliseconds: 50));
+    final notice = find.byKey(_notice);
+    final navigation = find.byType(NavigationBar);
+    expect(
+      tester.getBottomLeft(notice).dy,
+      lessThan(tester.getTopLeft(navigation).dy),
+    );
+    final pageContext = tester.element(find.text('Workspace fixture'));
+    final host = SystemNoticeHost.of(pageContext)!;
+    host.show('Test network error');
+    await tester.pump();
+    expect(notice, findsOneWidget);
+    expect(find.text('Test network error'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 450));
+    expect(notice, findsNothing);
+    expect(find.text('Test network error'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump(const Duration(milliseconds: 450));
+    expect(find.text('Test network error'), findsNothing);
+    expect(h.notices, isEmpty);
   });
 
   for (final size in [const Size(320, 568), const Size(430, 320)]) {

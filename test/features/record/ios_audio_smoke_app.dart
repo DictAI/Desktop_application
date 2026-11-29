@@ -79,7 +79,7 @@ final class _AudioSmoke {
       try {
         await capture.start();
       } on ValidationException catch (error) {
-        denied = error.message.contains('настройках iPhone');
+        denied = error.message.contains('iPhone Settings');
       }
       _remember(capture);
       _require(denied && capture.status == CaptureStatus.failed);

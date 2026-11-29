@@ -82,7 +82,7 @@ void main() {
         failure(status: 500, body: bodies[i]),
       )!;
       expect(mapped.kind, ApiFailureKind.serverError);
-      expect(mapped.message, 'Внутренняя ошибка сервера.');
+      expect(mapped.message, 'The server encountered an internal error.');
     });
   }
 
@@ -133,7 +133,7 @@ void main() {
     )!;
     expect(mapped.kind, ApiFailureKind.incompleteTransfer);
     expect(mapped.actions, {ApiRecoveryAction.retryRead});
-    expect(mapped.message, contains('Сохранение недоступно'));
+    expect(mapped.message, contains('could not be saved'));
   });
 
   test('known document 404, artifact 503 and generic result 404 differ', () {
@@ -193,12 +193,12 @@ void main() {
     expect(ApiErrorMapper.summaryFailureMessage(null), isNull);
     expect(
       ApiErrorMapper.summaryFailureMessage('not_configured'),
-      contains('не настроен'),
+      contains('not configured'),
     );
     for (final value in [_private, 42, {}, 'new-code']) {
       expect(
         ApiErrorMapper.summaryFailureMessage(value),
-        'Краткое содержание недоступно.',
+        'The summary is unavailable.',
       );
     }
   });
@@ -299,7 +299,7 @@ void main() {
           ),
         )!;
         expect(mapped.kind, ApiFailureKind.transportSecurity);
-        expect(mapped.message, contains('защищённое соединение'));
+        expect(mapped.message, contains('secure connection'));
         expect(mapped.message, isNot(contains(_private)));
         expect(mapped.actions, isEmpty);
       }

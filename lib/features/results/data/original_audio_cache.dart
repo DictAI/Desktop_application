@@ -73,7 +73,7 @@ final class OriginalAudioCache {
 
   Future<OriginalAudioLease> acquire(String audioId, String jobId) {
     if (_isDeleted(audioId, jobId)) {
-      return Future.error(const NotFoundException('Результат удалён.'));
+      return Future.error(const NotFoundException('The result was deleted.'));
     }
     final result = _tail.then((_) => _acquire(audioId, jobId));
     _tail = result.then((_) {}, onError: (Object _, StackTrace __) {});
@@ -83,10 +83,10 @@ final class OriginalAudioCache {
   Future<OriginalAudioLease> _acquire(String audioId, String jobId) async {
     if (!_current) throw const UnauthorizedException();
     if (_isDeleted(audioId, jobId)) {
-      throw const NotFoundException('Результат удалён.');
+      throw const NotFoundException('The result was deleted.');
     }
     if (audioId.isEmpty || jobId.isEmpty) {
-      throw const ValidationException('Не указан идентификатор аудиозаписи.');
+      throw const ValidationException('The recording ID is missing.');
     }
     final key = (ownerId: ownerId, audioId: audioId, jobId: jobId);
     var entry = _entry;
@@ -107,13 +107,13 @@ final class OriginalAudioCache {
     }
     if (entry?.key != key || entry?.valid != true) {
       if (entry != null && entry.leases > 0) {
-        throw const ValidationException('Сначала закройте другую аудиозапись.');
+        throw const ValidationException('Close the other recording first.');
       }
       final pending = _load(key);
       entry = await pending;
     }
     if (_isDeleted(audioId, jobId)) {
-      throw const NotFoundException('Результат удалён.');
+      throw const NotFoundException('The result was deleted.');
     }
     if (!_current || entry == null || !identical(entry, _entry)) {
       throw const UnauthorizedException();
@@ -150,7 +150,7 @@ final class OriginalAudioCache {
     await _prepareDirectory?.call(directory);
     if (!_current) throw const UnauthorizedException();
     if (_isDeleted(key.audioId, key.jobId)) {
-      throw const NotFoundException('Результат удалён.');
+      throw const NotFoundException('The result was deleted.');
     }
     final request = CancelToken();
     _request = request;

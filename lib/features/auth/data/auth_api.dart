@@ -73,7 +73,7 @@ final class AuthApi {
   }
 
   static final _invalid = ApiFailure(
-    'Не удалось прочитать ответ сервера.',
+    'Could not read the server response.',
     kind: ApiFailureKind.invalidResponse,
   );
 }

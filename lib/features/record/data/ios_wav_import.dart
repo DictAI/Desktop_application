@@ -46,17 +46,17 @@ final class IosWavImporter {
   static bool _busy = false;
   static const _chunkBytes = 64 * 1024;
   static const _unavailable = ValidationException(
-    'Не удалось импортировать WAV. Проверьте доступность файла и свободное место.',
+    'Could not import the WAV file. Check file access and free space.',
   );
   static const _changed = ValidationException(
-    'Файл изменился во время импорта. Выберите его снова.',
+    'The file changed during import. Select it again.',
   );
 
   Future<ImportedWav?> pick({required bool Function() isCurrent}) async {
     if (!isCurrent()) return null;
     if (_busy) {
       throw const ValidationException(
-        'Дождитесь завершения выбора и импорта файла.',
+        'Wait for file selection and import to finish.',
       );
     }
     _busy = true;
@@ -82,7 +82,7 @@ final class IosWavImporter {
     final name = source.uri.pathSegments.last;
     if (!name.toLowerCase().endsWith('.wav')) {
       throw const ValidationException(
-        'Выберите файл WAV. MP3 и M4A не поддерживаются.',
+        'Select a WAV file. MP3 and M4A are unsupported.',
       );
     }
     Directory? staging;

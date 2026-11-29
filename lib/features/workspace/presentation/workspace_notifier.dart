@@ -94,9 +94,7 @@ class WorkspacesNotifier extends StateNotifier<WorkspacesState> {
   Future<WorkspaceDto?> _save(String name, {String? id}) async {
     if (!_current || state.isMutating) return null;
     if (name.trim().isEmpty) {
-      state = state.copyWith(
-        errorMessage: 'Введите название рабочего пространства.',
-      );
+      state = state.copyWith(errorMessage: 'Enter a workspace name.');
       return null;
     }
     state = state.copyWith(isMutating: true);
@@ -185,7 +183,7 @@ class WorkspacesNotifier extends StateNotifier<WorkspacesState> {
     _removedDuringLoad.clear();
     state = const WorkspacesState(
       status: WorkspacesStatus.error,
-      errorMessage: 'Сессия изменилась. Войдите снова.',
+      errorMessage: 'Your session changed. Sign in again.',
     );
   }
 
@@ -294,9 +292,9 @@ class WorkspaceDetailNotifier extends StateNotifier<WorkspaceDetailState> {
     final pending = _pendingContactMutation;
     if (pending == null) return null;
     final action = switch (pending.action) {
-      _ContactAction.add => 'Добавить контакт',
-      _ContactAction.edit => 'Изменить контакт',
-      _ContactAction.remove => 'Удалить контакт',
+      _ContactAction.add => 'Add contact',
+      _ContactAction.edit => 'Edit contact',
+      _ContactAction.remove => 'Remove contact',
     };
     return '$action ${pending.name} ${pending.email}'.trim();
   }
@@ -383,8 +381,7 @@ class WorkspaceDetailNotifier extends StateNotifier<WorkspaceDetailState> {
     if (!_contactAvailable()) return false;
     if (!retry && _pendingContactMutation != null) {
       state = state.copyWith(
-        errorMessage:
-            'Сначала проверьте результат предыдущего изменения контакта.',
+        errorMessage: 'Check the outcome of the previous contact change first.',
       );
       return false;
     }
@@ -392,7 +389,8 @@ class WorkspaceDetailNotifier extends StateNotifier<WorkspaceDetailState> {
       if (mutation.name.isEmpty ||
           !RegExp(r'^[^\s@<>]+@[^\s@<>]+$').hasMatch(mutation.email)) {
         state = state.copyWith(
-          errorMessage: 'Введите имя и корректный email контакта.',
+          errorMessage:
+              'Enter a name and a valid email address for the contact.',
         );
         return false;
       }
@@ -401,7 +399,7 @@ class WorkspaceDetailNotifier extends StateNotifier<WorkspaceDetailState> {
       )) {
         state = state.copyWith(
           errorMessage:
-              'Контакт с таким email уже есть в рабочем пространстве.',
+              'A contact with this email already exists in the workspace.',
         );
         return false;
       }
@@ -462,9 +460,9 @@ class WorkspaceDetailNotifier extends StateNotifier<WorkspaceDetailState> {
         needsContactReconciliation: uncertain,
         canRetryContactMutation: false,
         errorMessage: uncertain
-            ? '${error.message} Результат изменения неизвестен. Сначала проверьте состояние контактов.'
+            ? '${error.message} The outcome is unknown. Check the contact list first.'
             : conflict
-            ? 'Контакт с таким email уже есть в рабочем пространстве.'
+            ? 'A contact with this email already exists in the workspace.'
             : error.message,
       );
       return false;
@@ -542,10 +540,10 @@ class WorkspaceDetailNotifier extends StateNotifier<WorkspaceDetailState> {
         errorMessage: confirmed
             ? null
             : missingTarget
-            ? 'Этот контакт уже удалён. Список контактов обновлён.'
+            ? 'This contact was already removed. The contact list was refreshed.'
             : conflictingContact
-            ? 'Контакт с этим email уже существует. Проверьте список контактов перед редактированием.'
-            : 'Последний список контактов получен, но изменение не подтверждено. Можно проверить снова или явно повторить те же изменения.',
+            ? 'A contact with this email already exists. Check the contact list before editing.'
+            : 'The contact list was refreshed, but the change is still unconfirmed. Check again or retry the same change.',
       );
       return confirmed;
     } on AppException catch (error) {
@@ -554,7 +552,7 @@ class WorkspaceDetailNotifier extends StateNotifier<WorkspaceDetailState> {
           isContactBusy: false,
           canRetryContactMutation: false,
           errorMessage:
-              '${error.message} Повтор изменения недоступен до проверки состояния.',
+              '${error.message} You can retry the change after checking its status.',
         );
       }
       return false;
@@ -576,9 +574,7 @@ class WorkspaceDetailNotifier extends StateNotifier<WorkspaceDetailState> {
   Future<bool> updateWorkspace(String name) async {
     if (!_current || state.isUpdatingWorkspace) return false;
     if (name.trim().isEmpty) {
-      state = state.copyWith(
-        errorMessage: 'Введите название рабочего пространства.',
-      );
+      state = state.copyWith(errorMessage: 'Enter a workspace name.');
       return false;
     }
     state = state.copyWith(isUpdatingWorkspace: true);
@@ -608,7 +604,7 @@ class WorkspaceDetailNotifier extends StateNotifier<WorkspaceDetailState> {
     _pendingContactMutation = null;
     state = const WorkspaceDetailState(
       status: DetailStatus.error,
-      errorMessage: 'Сессия изменилась. Войдите снова.',
+      errorMessage: 'Your session changed. Sign in again.',
     );
   }
 

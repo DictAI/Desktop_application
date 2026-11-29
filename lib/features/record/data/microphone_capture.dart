@@ -65,14 +65,14 @@ final class MicrophoneCapture implements AudioCapture {
   }
 
   static const _unavailable = ValidationException(
-    'Запись уже закрыта. Начните новую запись.',
+    'This recording is closed. Start a new recording.',
   );
   static const _failed = ServerException(
-    'Не удалось завершить запись микрофона. Доступный исходный файл сохранён.',
+    'Could not finish recording from the microphone. The available source file was kept.',
   );
 
   static const _unsupported = ValidationException(
-    'Запись на этой платформе требует отдельного аудиоадаптера.',
+    'Recording on this platform requires a separate audio adapter.',
   );
 
   Future<T> _bounded<T>(Future<T> command) => command.timeout(_commandTimeout);
@@ -113,7 +113,7 @@ final class MicrophoneCapture implements AudioCapture {
       return List.unmodifiable(await _bounded(_platform.listInputDevices(id)));
     } catch (_) {
       throw const ServerException(
-        'Не удалось получить список микрофонов. Проверьте разрешения и устройства.',
+        'Could not list microphones. Check permissions and connected devices.',
       );
     }
   });
@@ -133,12 +133,12 @@ final class MicrophoneCapture implements AudioCapture {
       final id = await _ensureRecorder();
       if (!await _requestPermission(id)) {
         throw const ValidationException(
-          'Разрешите доступ к микрофону в настройках системы.',
+          'Allow microphone access in your system settings.',
         );
       }
       if (!await _bounded(_platform.isEncoderSupported(id, AudioEncoder.wav))) {
         throw const ValidationException(
-          'Запись WAV недоступна на этом устройстве.',
+          'WAV recording is unavailable on this device.',
         );
       }
       if (device != null &&
@@ -146,7 +146,7 @@ final class MicrophoneCapture implements AudioCapture {
             _platform.listInputDevices(id),
           )).any((d) => d.id == device.id)) {
         throw const ValidationException(
-          'Выбранный микрофон недоступен. Выберите устройство снова.',
+          'The selected microphone is unavailable. Select a device again.',
         );
       }
       final directory = await (await _temporaryDirectory()).createTemp(
@@ -172,7 +172,7 @@ final class MicrophoneCapture implements AudioCapture {
       await _release();
       if (error is AppException) rethrow;
       throw const ServerException(
-        'Не удалось начать запись. Проверьте микрофон и разрешения.',
+        'Could not start recording. Check the microphone and permissions.',
       );
     }
   });
@@ -214,7 +214,9 @@ final class MicrophoneCapture implements AudioCapture {
       }
       if (_status != CaptureStatus.recording &&
           _status != CaptureStatus.paused) {
-        throw const ValidationException('Нет активной записи для завершения.');
+        throw const ValidationException(
+          'There is no active recording to finish.',
+        );
       }
       _status = CaptureStatus.finalizing;
       try {

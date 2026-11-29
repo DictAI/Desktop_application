@@ -423,6 +423,7 @@ void main() {
       'data': [],
       'pagination': {'page': 1, 'limit': 20, 'total': 0, 'total_pages': 0},
     });
+    reduceDecorativeMotion(tester);
     await tester.binding.setSurfaceSize(const Size(1280, 1000));
     addTearDown(() async {
       await tester.pumpWidget(const SizedBox.shrink());
@@ -438,13 +439,13 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Без рабочего пространства'));
+    await tester.tap(find.text('No workspace'));
     await tester.pumpAndSettle();
     expect(state().anonymous, isTrue);
     await tester.tap(find.text('Upload Audio'));
     await tester.pumpAndSettle();
-    expect(find.text('Перетащите файл WAV'), findsOneWidget);
-    expect(find.text('Смешанная речь'), findsNWidgets(2));
+    expect(find.text('Drop a WAV file here'), findsOneWidget);
+    expect(find.text('Mixed speech'), findsNWidgets(2));
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     await tester.runAsync(recorder.startRecording);
@@ -452,8 +453,8 @@ void main() {
     await tester.tap(find.byIcon(Icons.stop_rounded));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
-    expect(find.text('Завершить запись?'), findsOneWidget);
-    await tester.tap(find.text('Продолжить запись'));
+    expect(find.text('Finish recording?'), findsOneWidget);
+    await tester.tap(find.text('Resume recording'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
     expect(capture.finishes, 0);
@@ -464,7 +465,7 @@ void main() {
     await tester.tap(find.byIcon(Icons.stop_rounded));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
-    await tester.tap(find.text('Завершить и отправить'));
+    await tester.tap(find.text('Finish and upload'));
     // Flush the widget future while the journal's real filesystem work runs.
     for (
       var attempt = 0;
@@ -480,7 +481,7 @@ void main() {
     }
     expect(state().status, RecordStatus.accepted, reason: state().errorMessage);
     await tester.pumpAndSettle();
-    expect(find.text('Отправка принята'), findsOneWidget);
+    expect(find.text('Upload accepted'), findsOneWidget);
     expect(find.byType(AlertDialog), findsNothing);
     expect(capture.finishes, 1);
     expect(uploads().single.path, _uploadPath);

@@ -16,8 +16,13 @@ enum AuthStatus { idle, loading, success, error, expired }
 class AuthState {
   final AuthStatus status;
   final String? errorMessage;
+  final ApiFailureKind? failureKind;
 
-  const AuthState({this.status = AuthStatus.idle, this.errorMessage});
+  const AuthState({
+    this.status = AuthStatus.idle,
+    this.errorMessage,
+    this.failureKind,
+  });
 }
 
 class AuthNotifier extends StateNotifier<AuthState> {
@@ -37,7 +42,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
   static const _lead = Duration(minutes: 5);
   static const _expired = AuthState(
     status: AuthStatus.expired,
-    errorMessage: 'Срок действия сессии истёк. Войдите снова.',
+    errorMessage: 'Your session expired. Sign in again.',
   );
 
   bool _current(int operation) => mounted && _operation == operation;
@@ -78,7 +83,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       final claims = _claims(response.token);
       if (claims == null || !claims.expiration.isAfter(_now())) {
         throw const ValidationException(
-          'Сервер выдал недействительную сессию.',
+          'The server returned an invalid session.',
         );
       }
       await _storage.saveEmail(email.trim());
@@ -94,8 +99,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
             }.contains(error.kind);
         state = AuthState(
           status: AuthStatus.error,
+          failureKind: error is ApiFailure ? error.kind : null,
           errorMessage: rejected
-              ? 'Не удалось войти. Проверьте email и пароль.'
+              ? 'Could not sign in. Check your email and password.'
               : error.message,
         );
       }
@@ -123,7 +129,11 @@ class AuthNotifier extends StateNotifier<AuthState> {
       if (_current(operation)) {
         state = AuthState(
           status: AuthStatus.error,
-          errorMessage: error.message,
+          failureKind: error is ApiFailure ? error.kind : null,
+          errorMessage:
+              error is ApiFailure && error.kind == ApiFailureKind.conflict
+              ? 'An account with this email already exists.'
+              : error.message,
         );
       }
       return;
@@ -169,7 +179,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
           ? const AuthState(
               status: AuthStatus.expired,
               errorMessage:
-                  'Сессия закрыта. Проверьте доступ к защищённому хранилищу, чтобы очистить сохранённые данные.',
+                  'You are signed out. Check access to secure storage to clear the saved data.',
             )
           : _expired;
     }

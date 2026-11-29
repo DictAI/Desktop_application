@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/shell/system_notice.dart';
 import '../../../shared/providers/providers.dart';
 import '../../auth/presentation/auth_notifier.dart';
 import '../data/dto/participant_dto.dart';
@@ -21,6 +22,16 @@ class WorkspaceDetailScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(workspaceDetailProvider(workspaceId));
     final notifier = ref.read(workspaceDetailProvider(workspaceId).notifier);
+    final notices = SystemNoticeHost.of(context);
+    ref.listen(
+      workspaceDetailProvider(workspaceId).select(
+        (state) =>
+            state.status == DetailStatus.error ? state.errorMessage : null,
+      ),
+      (_, error) {
+        if (error != null) notices?.show(error);
+      },
+    );
 
     return Padding(
       padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 700 ? 16 : 32),
@@ -29,7 +40,9 @@ class WorkspaceDetailScreen extends ConsumerWidget {
           child: CircularProgressIndicator(color: AppColors.accent),
         ),
         DetailStatus.error => _ErrorView(
-          message: state.errorMessage ?? 'Unknown error',
+          message: notices == null
+              ? state.errorMessage ?? 'Unknown error'
+              : 'Could not open the workspace.',
           onRetry: notifier.load,
         ),
         DetailStatus.loaded => _DetailContent(state: state, notifier: notifier),
@@ -98,13 +111,16 @@ class _DetailContent extends ConsumerWidget {
                                 ? ref.read(recordNotifierProvider.notifier)
                                 : null;
                             if (recording?.hasActiveOperation == true) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                    'Сначала завершите активную запись или отправку. Выбранное рабочее пространство не изменено.',
-                                  ),
-                                ),
-                              );
+                              const message =
+                                  'Finish the current recording or upload first. Your selected workspace has not changed.';
+                              final notices = SystemNoticeHost.of(context);
+                              if (notices != null) {
+                                notices.show(message);
+                              } else {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(content: Text(message)),
+                                );
+                              }
                               return;
                             }
                             context.go(
@@ -118,7 +134,7 @@ class _DetailContent extends ConsumerWidget {
                             );
                           },
                     icon: const Icon(Icons.mic_rounded),
-                    label: const Text('Новая запись'),
+                    label: const Text('New recording'),
                   ),
                   TextButton.icon(
                     onPressed: state.isUpdatingWorkspace
@@ -127,6 +143,7 @@ class _DetailContent extends ConsumerWidget {
                             context,
                             title: 'Rename Workspace',
                             actionLabel: 'Save',
+                            successMessage: 'Workspace name saved.',
                             initialName: ws.name,
                             onSubmit: notifier.updateWorkspace,
                             errorMessage: () => notifier.errorMessage,
@@ -150,7 +167,8 @@ class _DetailContent extends ConsumerWidget {
                 value: ws.createdAt.toLocal().toString().split('.').first,
               ),
               const SizedBox(height: 24),
-              if (state.errorMessage != null)
+              if (SystemNoticeHost.of(context) == null &&
+                  state.errorMessage != null)
                 _ErrorBanner(
                   message: state.errorMessage!,
                   onDismiss: notifier.clearError,
@@ -191,22 +209,22 @@ class _DetailContent extends ConsumerWidget {
               ),
               const SizedBox(height: 12),
               const Text(
-                'Это контакты workspace, а не учётные записи или приглашения. '
-                'Изменение контактов не переименовывает Speaker в транскрипте.',
+                'Workspace contacts are not accounts or invitations. '
+                'Changing a contact does not rename speakers in the transcript.',
                 style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
               ),
               const SizedBox(height: 8),
               const Text(
-                'Email результатов: для workspace backend использует владельца и контакты, '
-                'для записи без workspace — только владельца. Доставка зависит от серверных настроек. '
-                'Изменение контакта не пересылает готовое письмо.',
+                'For workspace recordings, results are emailed to the owner and workspace contacts. '
+                'For recordings without a workspace, only the owner receives email. Delivery depends on server settings. '
+                'Changing a contact does not resend an existing email.',
                 style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
               ),
               if (state.needsContactReconciliation) ...[
                 const SizedBox(height: 8),
                 Text(
                   notifier.pendingContactDescription ??
-                      'Последнее изменение контакта',
+                      'Most recent contact change',
                   style: const TextStyle(color: AppColors.textSecondary),
                 ),
                 Wrap(
@@ -216,14 +234,14 @@ class _DetailContent extends ConsumerWidget {
                       onPressed: state.isContactBusy
                           ? null
                           : notifier.reconcileContactMutation,
-                      child: const Text('Проверить состояние'),
+                      child: const Text('Check status'),
                     ),
                     if (state.canRetryContactMutation)
                       TextButton(
                         onPressed: state.isContactBusy
                             ? null
                             : notifier.retryContactMutation,
-                        child: const Text('Повторить те же изменения'),
+                        child: const Text('Retry the same change'),
                       ),
                   ],
                 ),
@@ -357,13 +375,17 @@ class _ContactDialogState extends ConsumerState<_ContactDialog> {
       ok = await notifier.addParticipant(name: _name.text, email: _email.text);
     }
     if (!mounted) return;
+    final notices = SystemNoticeHost.of(context);
     if (ok) {
+      notices?.show('Contact changes saved.', positive: true);
       Navigator.of(context).pop(true);
       return;
     }
+    final error = notifier.errorMessage;
+    if (error != null) notices?.show(error);
     setState(() {
       _working = false;
-      _error = notifier.errorMessage;
+      _error = notices == null ? error : null;
     });
   }
 
@@ -480,12 +502,12 @@ class _ContactDialogState extends ConsumerState<_ContactDialog> {
           if (state.needsContactReconciliation) ...[
             TextButton(
               onPressed: busy ? null : () => _submit(check: true),
-              child: const Text('Проверить состояние'),
+              child: const Text('Check status'),
             ),
             if (state.canRetryContactMutation)
               ElevatedButton(
                 onPressed: busy ? null : () => _submit(retry: true),
-                child: const Text('Повторить те же изменения'),
+                child: const Text('Retry the same change'),
               ),
           ] else if (contactAvailable)
             ElevatedButton(

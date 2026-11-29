@@ -442,7 +442,7 @@ void main() {
       player.events.addError(StateError('Synthetic native decoder error'));
       await _until(() => order.contains('native-release'));
       expect(controller.playing, isFalse);
-      expect(controller.errorMessage, contains('воспроизвести'));
+      expect(controller.errorMessage, contains('play'));
       expect(order.where((value) => value == 'stop'), hasLength(1));
       expect(
         order.indexOf('dispose'),
@@ -527,7 +527,7 @@ void main() {
       player.failFinalDispose = true;
       await controller.stop();
       expect(controller.playing, isFalse);
-      expect(controller.errorMessage, contains('остановлен'));
+      expect(controller.errorMessage, contains('stopped'));
       expect(order.last, 'native-release');
       await controller.stop();
       await cache.close();
@@ -541,7 +541,7 @@ void main() {
       player.failStop = true;
       enqueue();
       await expectLater(controller.toggle(), completes);
-      expect(controller.errorMessage, contains('освободить'));
+      expect(controller.errorMessage, contains('release'));
       expect(order, isNot(contains('native-release')));
       final path = player.path!;
       expect(await File(path).exists(), isTrue);

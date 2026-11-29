@@ -1,9 +1,13 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../../core/error/app_exception.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/glass_widgets.dart';
 import 'auth_notifier.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
@@ -15,11 +19,14 @@ class LoginScreen extends ConsumerStatefulWidget {
 
 class _LoginScreenState extends ConsumerState<LoginScreen>
     with SingleTickerProviderStateMixin {
-  // Переключение между вкладками Login / Register
   late final TabController _tabController;
+  int _selectedTab = 0;
 
   final _loginFormKey = GlobalKey<FormState>();
   final _registerFormKey = GlobalKey<FormState>();
+  final _confirmFieldKey = GlobalKey<FormFieldState<String>>();
+  final _authNoticeKey = GlobalKey();
+  Timer? _registrationNoticeTimer;
 
   final _loginEmailCtrl = TextEditingController();
   final _loginPasswordCtrl = TextEditingController();
@@ -36,15 +43,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
     _tabController.addListener(() {
-      if (!_tabController.indexIsChanging) {
-        ref.read(authNotifierProvider.notifier).clearError();
-      }
-      setState(() {});
+      if (_selectedTab == _tabController.index) return;
+      FocusScope.of(context).unfocus();
+      ref.read(authNotifierProvider.notifier).clearError();
+      setState(() {
+        _selectedTab = _tabController.index;
+        _clearRegistrationNotice();
+      });
     });
   }
 
   @override
   void dispose() {
+    _clearRegistrationNotice();
     _tabController.dispose();
     _loginEmailCtrl.dispose();
     _loginPasswordCtrl.dispose();
@@ -56,6 +67,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
 
   void _handleLogin() {
     if (!_loginFormKey.currentState!.validate()) return;
+    if (_registrationNoticeTimer != null) setState(_clearRegistrationNotice);
     ref
         .read(authNotifierProvider.notifier)
         .login(
@@ -79,161 +91,247 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
             // После успешной регистрации — переключаем на вкладку Login
             _loginEmailCtrl.text = _regEmailCtrl.text;
             _tabController.animateTo(0);
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Account created. Please sign in.'),
-                backgroundColor: AppColors.success,
-              ),
-            );
+            final timer = Timer(const Duration(seconds: 4), () {
+              setState(_clearRegistrationNotice);
+            });
+            setState(() => _registrationNoticeTimer = timer);
+            _revealNotice(() => identical(_registrationNoticeTimer, timer));
           },
         );
+  }
+
+  void _clearRegistrationNotice() {
+    _registrationNoticeTimer?.cancel();
+    _registrationNoticeTimer = null;
+  }
+
+  Duration get _motionDuration => MediaQuery.disableAnimationsOf(context)
+      ? Duration.zero
+      : _glassTransition;
+
+  void _revealNotice(bool Function() isCurrent) {
+    final duration = _motionDuration;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (duration != Duration.zero) {
+        await Future<void>.delayed(duration);
+      }
+      if (!mounted || !isCurrent()) return;
+      final noticeContext = _authNoticeKey.currentContext;
+      if (noticeContext != null && noticeContext.mounted) {
+        await Scrollable.ensureVisible(
+          noticeContext,
+          duration: duration,
+          curve: _glassCurve,
+          alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+        );
+      }
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final authState = ref.watch(authNotifierProvider);
     final isLoading = authState.status == AuthStatus.loading;
+    final errorMessage = _authErrorMessage(authState);
+    final notice =
+        errorMessage ??
+        (_registrationNoticeTimer == null
+            ? null
+            : 'Account created. Please sign in.');
+    ref.listen(authNotifierProvider, (_, next) {
+      if (_authErrorMessage(next) != null) {
+        _revealNotice(() => identical(ref.read(authNotifierProvider), next));
+      }
+    });
 
+    final isLogin = _selectedTab == 0;
+    final onSubmit = isLoading
+        ? null
+        : (isLogin ? _handleLogin : _handleRegister);
     return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final compact = constraints.maxWidth < 600;
-            final tabHeight =
-                48 + MediaQuery.textScalerOf(context).scale(14) - 14;
-            return SingleChildScrollView(
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  minHeight: constraints.maxHeight > 48
-                      ? constraints.maxHeight - 48
-                      : 0,
+      backgroundColor: AppColors.atmosphereBase,
+      body: DecoratedBox(
+        decoration: const BoxDecoration(gradient: AppColors.atmosphereGradient),
+        child: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final compact = constraints.maxWidth < 600;
+              final tabHeight =
+                  46 + MediaQuery.textScalerOf(context).scale(14) - 14;
+              final horizontalPadding = compact ? 22.0 : 38.0;
+              final cardWidth = (constraints.maxWidth - 32).clamp(0.0, 440.0);
+              final cardBorder = Border.all(color: const Color(0x22C2B6FF));
+              final fieldWidth =
+                  (cardWidth -
+                          2 * horizontalPadding -
+                          cardBorder.dimensions.horizontal)
+                      .clamp(0.0, cardWidth);
+              final card = Container(
+                key: const ValueKey('auth-card'),
+                width: cardWidth,
+                padding: EdgeInsets.symmetric(
+                  horizontal: horizontalPadding,
+                  vertical: 24,
                 ),
-                child: Center(
-                  child: Container(
-                    width: 440,
-                    padding: EdgeInsets.all(compact ? 24 : 48),
-                    decoration: BoxDecoration(
-                      color: AppColors.surface,
-                      borderRadius: BorderRadius.circular(28),
+                decoration: BoxDecoration(
+                  color: const Color(0xE61B192D),
+                  borderRadius: BorderRadius.circular(32),
+                  border: cardBorder,
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x44000000),
+                      blurRadius: 40,
+                      offset: Offset(0, 14),
                     ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Container(
-                              width: 44,
-                              height: 44,
-                              decoration: BoxDecoration(
-                                color: AppColors.accentSubtle,
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: const Icon(
-                                Icons.mic_rounded,
-                                color: AppColors.accent,
-                                size: 24,
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            const Flexible(
-                              child: Text(
-                                'Dict AI',
-                                style: TextStyle(
-                                  color: AppColors.textPrimary,
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                          ],
+                  ],
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Image.asset(
+                        'assets/auth/sobrano-mark.png',
+                        width: 76,
+                        height: 76,
+                        excludeFromSemantics: true,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Sobrano',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 32,
+                        height: 1.15,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    Container(
+                      padding: const EdgeInsets.all(3),
+                      decoration: const ShapeDecoration(
+                        color: Color(0xFF302D45),
+                        shape: StadiumBorder(),
+                      ),
+                      child: TabBar(
+                        controller: _tabController,
+                        indicatorSize: TabBarIndicatorSize.tab,
+                        indicator: const ShapeDecoration(
+                          color: AppColors.accent,
+                          shape: StadiumBorder(),
                         ),
-                        const SizedBox(height: 32),
-                        Container(
-                          decoration: BoxDecoration(
-                            color: AppColors.surfaceElevated,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: TabBar(
-                            controller: _tabController,
-                            indicatorSize: TabBarIndicatorSize.tab,
-                            indicator: BoxDecoration(
-                              color: AppColors.accent,
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            dividerColor: Colors.transparent,
-                            labelColor: AppColors.textPrimary,
-                            unselectedLabelColor: AppColors.textSecondary,
-                            labelStyle: const TextStyle(
-                              fontWeight: FontWeight.w600,
-                              fontSize: 14,
-                            ),
-                            tabs: [
-                              Tab(text: 'Sign In', height: tabHeight),
-                              Tab(text: 'Sign Up', height: tabHeight),
-                            ],
-                          ),
+                        dividerColor: Colors.transparent,
+                        labelColor: AppColors.textPrimary,
+                        unselectedLabelColor: const Color(0xFFCDC9DD),
+                        labelPadding: EdgeInsets.zero,
+                        labelStyle: const TextStyle(
+                          fontFamily: AppTheme.fontFamily,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 14,
                         ),
-                        const SizedBox(height: 28),
-                        if (authState.errorMessage != null) ...[
-                          _ErrorBanner(message: authState.errorMessage!),
-                          const SizedBox(height: 16),
+                        tabs: [
+                          Tab(text: 'Sign In', height: tabHeight),
+                          Tab(text: 'Sign Up', height: tabHeight),
                         ],
-                        if (_tabController.index == 0)
-                          _LoginForm(
-                            formKey: _loginFormKey,
-                            emailCtrl: _loginEmailCtrl,
-                            passwordCtrl: _loginPasswordCtrl,
-                            passwordVisible: _loginPasswordVisible,
-                            onTogglePassword: () => setState(
-                              () => _loginPasswordVisible =
-                                  !_loginPasswordVisible,
-                            ),
-                            onSubmit: isLoading ? null : _handleLogin,
-                          )
-                        else
-                          _RegisterForm(
-                            formKey: _registerFormKey,
-                            emailCtrl: _regEmailCtrl,
-                            passwordCtrl: _regPasswordCtrl,
-                            confirmCtrl: _regConfirmCtrl,
-                            passwordVisible: _regPasswordVisible,
-                            confirmVisible: _regConfirmVisible,
-                            onTogglePassword: () => setState(
-                              () => _regPasswordVisible = !_regPasswordVisible,
-                            ),
-                            onToggleConfirm: () => setState(
-                              () => _regConfirmVisible = !_regConfirmVisible,
-                            ),
-                            onSubmit: isLoading ? null : _handleRegister,
-                          ),
-                        const SizedBox(height: 24),
-                        _SubmitButton(
-                          isLoading: isLoading,
-                          label: _tabController.index == 0
-                              ? 'Sign In'
-                              : 'Create Account',
-                          onPressed: isLoading
-                              ? null
-                              : () {
-                                  if (_tabController.index == 0) {
-                                    _handleLogin();
-                                  } else {
-                                    _handleRegister();
-                                  }
-                                },
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    if (isLogin)
+                      _LoginForm(
+                        formKey: _loginFormKey,
+                        emailCtrl: _loginEmailCtrl,
+                        passwordCtrl: _loginPasswordCtrl,
+                        passwordVisible: _loginPasswordVisible,
+                        onTogglePassword: () => setState(
+                          () => _loginPasswordVisible = !_loginPasswordVisible,
                         ),
-                      ],
+                        onSubmit: onSubmit,
+                      )
+                    else
+                      _RegisterForm(
+                        formKey: _registerFormKey,
+                        emailCtrl: _regEmailCtrl,
+                        passwordCtrl: _regPasswordCtrl,
+                        confirmCtrl: _regConfirmCtrl,
+                        confirmFieldKey: _confirmFieldKey,
+                        passwordVisible: _regPasswordVisible,
+                        confirmVisible: _regConfirmVisible,
+                        onTogglePassword: () => setState(
+                          () => _regPasswordVisible = !_regPasswordVisible,
+                        ),
+                        onToggleConfirm: () => setState(
+                          () => _regConfirmVisible = !_regConfirmVisible,
+                        ),
+                        onSubmit: onSubmit,
+                      ),
+                    const SizedBox(height: 8),
+                    Center(
+                      child: FractionallySizedBox(
+                        widthFactor: 0.84,
+                        child: _SubmitButton(
+                          isLoading: isLoading,
+                          label: isLogin ? 'Sign In' : 'Create Account',
+                          onPressed: onSubmit,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+
+              return CustomScrollView(
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                slivers: [
+                  SliverPadding(
+                    padding: EdgeInsets.fromLTRB(
+                      16,
+                      20,
+                      16,
+                      notice == null ? 20 : 0,
+                    ),
+                    sliver: SliverToBoxAdapter(
+                      child: AnimatedSize(
+                        duration: _motionDuration,
+                        curve: _glassCurve,
+                        clipBehavior: Clip.none,
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            minHeight: notice == null
+                                ? (constraints.maxHeight - 40).clamp(
+                                    0.0,
+                                    constraints.maxHeight,
+                                  )
+                                : 0,
+                          ),
+                          child: Center(child: card),
+                        ),
+                      ),
                     ),
                   ),
-                ),
-              ),
-            );
-          },
+                  if (notice != null)
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: Center(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          child: _AuthNotice(
+                            key: _authNoticeKey,
+                            message: notice,
+                            highlight: errorMessage == null
+                                ? AppColors.success
+                                : glassError,
+                            width: fieldWidth,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
         ),
       ),
     );
@@ -242,36 +340,56 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
 
 // Вспомогательные виджеты
 
-class _ErrorBanner extends StatelessWidget {
+String? _authErrorMessage(AuthState state) => switch (state.failureKind) {
+  ApiFailureKind.networkUnavailable =>
+    "Couldn't connect to the server. Check your connection.",
+  ApiFailureKind.timeout => 'The server took too long to respond.',
+  ApiFailureKind.badGateway ||
+  ApiFailureKind.serviceUnavailable => 'The server is temporarily unavailable.',
+  _ => state.errorMessage,
+};
+
+class _AuthNotice extends StatelessWidget {
+  const _AuthNotice({
+    required super.key,
+    required this.message,
+    required this.highlight,
+    required this.width,
+  });
+
   final String message;
-  const _ErrorBanner({required this.message});
+  final Color highlight;
+  final double width;
 
   @override
   Widget build(BuildContext context) {
     return Semantics(
+      container: true,
       liveRegion: true,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        decoration: BoxDecoration(
-          color: AppColors.errorSubtle,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppColors.error.withValues(alpha: 0.4)),
-        ),
-        child: Row(
-          children: [
-            const Icon(
-              Icons.error_outline_rounded,
-              color: AppColors.error,
-              size: 18,
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                message,
-                style: const TextStyle(color: AppColors.error, fontSize: 13),
+      label: message,
+      child: SizedBox(
+        key: const ValueKey('auth-notice'),
+        width: width,
+        child: GlassSurface(
+          height: GlassFieldMetrics(context).inputHeight,
+          highlight: highlight,
+          child: Center(
+            child: SingleChildScrollView(
+              primary: false,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              child: ExcludeSemantics(
+                child: Text(
+                  message,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: AppColors.textPrimary,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ),
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -297,24 +415,29 @@ class _LoginForm extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final fieldInset =
+        (GlassFieldMetrics(context).slotHeight + _fieldSpacing) / 2;
     return Form(
       key: formKey,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _AppTextField(
+          SizedBox(height: fieldInset),
+          GlassTextField(
+            inputKey: const ValueKey('auth-field-Email'),
             controller: emailCtrl,
             label: 'Email',
-            hint: 'you@example.com',
+            leadingIcon: Icons.mail_outline_rounded,
             keyboardType: TextInputType.emailAddress,
             validator: _validateEmail,
             textInputAction: TextInputAction.next,
           ),
-          const SizedBox(height: 14),
-          _AppTextField(
+          const SizedBox(height: _fieldSpacing),
+          GlassTextField(
+            inputKey: const ValueKey('auth-field-Password'),
             controller: passwordCtrl,
             label: 'Password',
-            hint: '••••••••',
+            leadingIcon: Icons.lock_outline_rounded,
             obscureText: !passwordVisible,
             validator: _validatePassword,
             textInputAction: TextInputAction.done,
@@ -323,12 +446,13 @@ class _LoginForm extends StatelessWidget {
               tooltip: passwordVisible ? 'Hide password' : 'Show password',
               icon: Icon(
                 passwordVisible ? Icons.visibility_off : Icons.visibility,
-                color: AppColors.textSecondary,
+                color: _fieldTextMuted,
                 size: 20,
               ),
               onPressed: onTogglePassword,
             ),
           ),
+          SizedBox(height: fieldInset),
         ],
       ),
     );
@@ -340,6 +464,7 @@ class _RegisterForm extends StatelessWidget {
   final TextEditingController emailCtrl;
   final TextEditingController passwordCtrl;
   final TextEditingController confirmCtrl;
+  final GlobalKey<FormFieldState<String>> confirmFieldKey;
   final bool passwordVisible;
   final bool confirmVisible;
   final VoidCallback onTogglePassword;
@@ -351,6 +476,7 @@ class _RegisterForm extends StatelessWidget {
     required this.emailCtrl,
     required this.passwordCtrl,
     required this.confirmCtrl,
+    required this.confirmFieldKey,
     required this.passwordVisible,
     required this.confirmVisible,
     required this.onTogglePassword,
@@ -365,37 +491,46 @@ class _RegisterForm extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _AppTextField(
+          GlassTextField(
+            inputKey: const ValueKey('auth-field-Email'),
             controller: emailCtrl,
             label: 'Email',
-            hint: 'you@example.com',
+            leadingIcon: Icons.mail_outline_rounded,
             keyboardType: TextInputType.emailAddress,
             validator: _validateEmail,
             textInputAction: TextInputAction.next,
           ),
-          const SizedBox(height: 14),
-          _AppTextField(
+          const SizedBox(height: _fieldSpacing),
+          GlassTextField(
+            inputKey: const ValueKey('auth-field-Password'),
             controller: passwordCtrl,
             label: 'Password',
-            hint: 'Minimum 8 UTF-8 bytes',
+            leadingIcon: Icons.lock_outline_rounded,
             obscureText: !passwordVisible,
             validator: _validateNewPassword,
+            onChanged: () {
+              if (confirmCtrl.text.isNotEmpty) {
+                confirmFieldKey.currentState?.validate();
+              }
+            },
             textInputAction: TextInputAction.next,
             suffixIcon: IconButton(
               tooltip: passwordVisible ? 'Hide password' : 'Show password',
               icon: Icon(
                 passwordVisible ? Icons.visibility_off : Icons.visibility,
-                color: AppColors.textSecondary,
+                color: _fieldTextMuted,
                 size: 20,
               ),
               onPressed: onTogglePassword,
             ),
           ),
-          const SizedBox(height: 14),
-          _AppTextField(
+          const SizedBox(height: _fieldSpacing),
+          GlassTextField(
             controller: confirmCtrl,
+            formFieldKey: confirmFieldKey,
+            inputKey: const ValueKey('auth-field-Confirm Password'),
             label: 'Confirm Password',
-            hint: '••••••••',
+            leadingIcon: Icons.lock_outline_rounded,
             obscureText: !confirmVisible,
             validator: (v) {
               if (v == null || v.isEmpty) {
@@ -412,7 +547,7 @@ class _RegisterForm extends StatelessWidget {
                   : 'Show confirmation password',
               icon: Icon(
                 confirmVisible ? Icons.visibility_off : Icons.visibility,
-                color: AppColors.textSecondary,
+                color: _fieldTextMuted,
                 size: 20,
               ),
               onPressed: onToggleConfirm,
@@ -424,57 +559,10 @@ class _RegisterForm extends StatelessWidget {
   }
 }
 
-class _AppTextField extends StatelessWidget {
-  final TextEditingController controller;
-  final String label;
-  final String hint;
-  final bool obscureText;
-  final TextInputType? keyboardType;
-  final TextInputAction? textInputAction;
-  final String? Function(String?)? validator;
-  final Widget? suffixIcon;
-  final ValueChanged<String>? onFieldSubmitted;
-
-  const _AppTextField({
-    required this.controller,
-    required this.label,
-    required this.hint,
-    this.obscureText = false,
-    this.keyboardType,
-    this.textInputAction,
-    this.validator,
-    this.suffixIcon,
-    this.onFieldSubmitted,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return TextFormField(
-      controller: controller,
-      obscureText: obscureText,
-      keyboardType: keyboardType,
-      textInputAction: textInputAction,
-      validator: validator,
-      onFieldSubmitted: onFieldSubmitted,
-      style: const TextStyle(color: AppColors.textPrimary, fontSize: 14),
-      decoration: InputDecoration(
-        labelText: label,
-        labelStyle: const TextStyle(
-          color: AppColors.textSecondary,
-          fontSize: 12,
-        ),
-        floatingLabelBehavior: FloatingLabelBehavior.always,
-        hintText: hint,
-        errorMaxLines: 3,
-        suffixIcon: suffixIcon,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 14,
-        ),
-      ),
-    );
-  }
-}
+const _fieldSpacing = 4.0;
+const _fieldTextMuted = Color(0xFFC6C1D8);
+const _glassTransition = Duration(milliseconds: 320);
+const _glassCurve = Curves.easeInOutCubic;
 
 class _SubmitButton extends StatelessWidget {
   final bool isLoading;
@@ -489,19 +577,43 @@ class _SubmitButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    const labelStyle = TextStyle(
+      inherit: false,
+      fontFamily: AppTheme.fontFamily,
+      color: AppColors.textPrimary,
+      fontSize: 15,
+      fontWeight: FontWeight.w600,
+    );
+
     return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 50),
+      constraints: const BoxConstraints(minHeight: 48),
       child: ElevatedButton(
         onPressed: onPressed,
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.accent,
           disabledBackgroundColor: AppColors.surfaceElevated,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
+          shape: const StadiumBorder(),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
         ),
-        child: isLoading
-            ? const SizedBox(
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            // The longer label reserves the same space at large text sizes.
+            ExcludeSemantics(
+              child: Opacity(
+                opacity: 0,
+                child: RichText(
+                  text: const TextSpan(
+                    text: 'Create Account',
+                    style: labelStyle,
+                  ),
+                  textScaler: MediaQuery.textScalerOf(context),
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ),
+            if (isLoading)
+              const SizedBox(
                 width: 20,
                 height: 20,
                 child: CircularProgressIndicator(
@@ -510,14 +622,10 @@ class _SubmitButton extends StatelessWidget {
                   semanticsLabel: 'Authentication in progress',
                 ),
               )
-            : Text(
-                label,
-                style: const TextStyle(
-                  color: AppColors.textPrimary,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
+            else
+              Text(label, textAlign: TextAlign.center, style: labelStyle),
+          ],
+        ),
       ),
     );
   }
@@ -527,7 +635,7 @@ class _SubmitButton extends StatelessWidget {
 
 String? _validateEmail(String? value) {
   if (value == null || value.trim().isEmpty) return 'Email is required';
-  final emailRegex = RegExp(r'^[^@]+@[^@]+\.[^@]+$');
+  final emailRegex = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
   if (!emailRegex.hasMatch(value.trim())) return 'Enter a valid email';
   return null;
 }

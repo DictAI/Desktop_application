@@ -85,7 +85,7 @@ void main() {
       expect(find.text('Speaker 2'), findsOneWidget);
       expect(find.text('speaker_2'), findsOneWidget);
       expect(find.text('UNKNOWN'), findsOneWidget);
-      expect(find.text('Перекрытие реплик'), findsNWidgets(2));
+      expect(find.text('Overlapping speech'), findsNWidgets(2));
       expect(find.text('00:00:00.000000 — 00:00:10.000000'), findsOneWidget);
       expect(find.text('00:00:01.000000 — 00:00:02.000000'), findsOneWidget);
       expect(find.text('00:00:03.000000 — 00:00:04.000000'), findsOneWidget);
@@ -103,7 +103,7 @@ void main() {
       );
       expect(
         find.bySemanticsLabel(
-          RegExp(r'UNKNOWN.*Перекрытие реплик', dotAll: true),
+          RegExp(r'UNKNOWN.*Overlapping speech', dotAll: true),
         ),
         findsOneWidget,
       );
@@ -139,7 +139,7 @@ void main() {
         tester,
         CanonicalTranscriptDto.fromJson(_fixture(noSpeech: true)),
       );
-      expect(find.text('Речь не обнаружена.'), findsOneWidget);
+      expect(find.text('No speech detected.'), findsOneWidget);
       expect(find.byType(SelectableText), findsNothing);
       expect(find.text('UNKNOWN'), findsNothing);
       expect(find.textContaining('00:00:'), findsNothing);
@@ -218,7 +218,7 @@ void main() {
         parts.every((part) => utf8.decode(utf8.encode(part)) == part),
         isTrue,
       );
-      expect(find.text('Продолжение реплики'), findsOneWidget);
+      expect(find.text('Continued'), findsOneWidget);
       expect(find.text('00:00:00.000000 — 00:00:01.000000'), findsNWidgets(2));
       expect(tester.takeException(), isNull);
     },

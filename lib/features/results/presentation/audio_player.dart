@@ -6,6 +6,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/error/app_exception.dart';
+import '../../../core/shell/system_notice.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/glass_widgets.dart';
 import '../../../core/lifecycle/ios_lifecycle_observer.dart';
 import '../../../shared/providers/providers.dart';
 import '../data/original_audio_cache.dart';
@@ -53,7 +56,7 @@ final class IosPlaybackCoordinator {
         _stop = null;
       }
       throw const ValidationException(
-        'Дождитесь завершения записи или системного прерывания.',
+        'Wait for recording or the system interruption to end.',
       );
     }
   }
@@ -183,7 +186,7 @@ final class ResultAudioController extends ChangeNotifier {
               (_) {},
               onError: (Object _) {
                 if (_current && identical(_player, player)) {
-                  errorMessage = 'Не удалось воспроизвести аудиозапись.';
+                  errorMessage = 'Could not play the recording.';
                   unawaited(stop().catchError((Object _) {}));
                 }
               },
@@ -209,7 +212,7 @@ final class ResultAudioController extends ChangeNotifier {
         if (_current && _epoch == epoch) {
           errorMessage = error is AppException
               ? error.message
-              : 'Не удалось открыть аудиозапись. Повторите попытку.';
+              : 'Could not open the recording. Try again.';
         }
         // A button callback must not leak an unhandled teardown Future. Native
         // stop() still propagates failure so capture cannot ACK unsafe cleanup.
@@ -217,7 +220,7 @@ final class ResultAudioController extends ChangeNotifier {
           await _stopDecoder();
         } catch (_) {
           if (_current) {
-            errorMessage = 'Не удалось освободить плеер. Повторите попытку.';
+            errorMessage = 'Could not release the audio player. Try again.';
           }
         }
       } finally {
@@ -237,7 +240,7 @@ final class ResultAudioController extends ChangeNotifier {
         if (_active(epoch)) position = Duration(microseconds: micros);
       } catch (_) {
         if (_active(epoch)) {
-          errorMessage = 'Не удалось изменить позицию записи.';
+          errorMessage = 'Could not seek in the recording.';
         }
       }
       _notify();
@@ -257,7 +260,7 @@ final class ResultAudioController extends ChangeNotifier {
         if (player.state != PlayerState.disposed) rethrow;
         if (!_closed) {
           errorMessage =
-              'Звук остановлен, но не все ресурсы плеера освобождены.';
+              'Playback stopped, but the player could not release all resources.';
         }
       }
       _player = null;
@@ -282,7 +285,7 @@ final class ResultAudioController extends ChangeNotifier {
         await _stopDecoder();
       } catch (_) {
         if (!_closed) {
-          errorMessage = 'Не удалось остановить аудио. Повторите попытку.';
+          errorMessage = 'Could not stop the recording playback. Try again.';
         }
         rethrow;
       } finally {
@@ -322,40 +325,43 @@ class ResultAudioPlayer extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final player = ref.watch(
-      resultAudioControllerProvider((
-        session: session,
-        audioId: audioId,
-        jobId: jobId,
-      )),
-    );
+    final provider = resultAudioControllerProvider((
+      session: session,
+      audioId: audioId,
+      jobId: jobId,
+    ));
+    final player = ref.watch(provider);
+    final notices = SystemNoticeHost.of(context);
+    ref.listen(provider.select((player) => player.errorMessage), (_, error) {
+      if (error != null) notices?.show(error);
+    });
     final duration = player.duration;
     final maximum = duration?.inMilliseconds.toDouble() ?? 0;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Аудиозапись', style: Theme.of(context).textTheme.titleMedium),
+        Text('Audio', style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 8),
         Align(
           alignment: Alignment.centerLeft,
-          child: OutlinedButton.icon(
+          child: GlassAction.icon(
             onPressed: player.loading ? null : player.toggle,
-            icon: Icon(
-              player.playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
-            ),
-            label: Text(
-              player.loading
-                  ? 'Загрузка аудио…'
-                  : player.playing
-                  ? 'Пауза'
-                  : 'Слушать запись',
-            ),
+            icon: player.playing
+                ? Icons.pause_rounded
+                : Icons.play_arrow_rounded,
+            label: player.loading
+                ? 'Loading audio…'
+                : player.playing
+                ? 'Pause'
+                : 'Play recording',
           ),
         ),
         if (maximum > 0) ...[
           Slider(
+            activeColor: const Color(0xFFB7A4FF),
+            inactiveColor: AppColors.accentSubtle,
             semanticFormatterCallback: (value) =>
-                '${(value / 1000).round()} секунд',
+                '${(value / 1000).round()} seconds',
             value: player.position.inMilliseconds.toDouble().clamp(0, maximum),
             max: maximum,
             onChanged: player.loading
@@ -364,9 +370,8 @@ class ResultAudioPlayer extends ConsumerWidget {
           ),
           Text('${_clock(player.position)} / ${_clock(duration!)}'),
         ],
-        if (player.errorMessage case final error?)
+        if (player.errorMessage case final error? when notices == null)
           Semantics(liveRegion: true, child: Text(error)),
-        const SizedBox(height: 20),
       ],
     );
   }

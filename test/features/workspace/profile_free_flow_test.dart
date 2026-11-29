@@ -84,6 +84,7 @@ Future<void> _mount(
   ProviderContainer container,
   Widget screen,
 ) async {
+  reduceDecorativeMotion(tester);
   await tester.binding.setSurfaceSize(const Size(1280, 900));
   await tester.pumpWidget(
     UncontrolledProviderScope(
@@ -190,11 +191,14 @@ void main() {
       container,
       const WorkspaceDetailScreen(workspaceId: _workspaceId),
     );
-    expect(find.text('Сервис временно недоступен.'), findsOneWidget);
+    expect(
+      find.text('The service is temporarily unavailable.'),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Retry'));
     await tester.pumpAndSettle();
     expect(find.text('No participants yet'), findsOneWidget);
-    expect(find.text('Сервис временно недоступен.'), findsNothing);
+    expect(find.text('The service is temporarily unavailable.'), findsNothing);
     expect(adapter.requests.map((r) => r.path), [
       _workspacePath,
       _contactsPath,
@@ -271,10 +275,7 @@ void main() {
       await tester.tap(find.byIcon(Icons.mic_rounded));
       await tester.pumpAndSettle();
       expect(permissionChecks, beforeStart + 1);
-      expect(
-        find.textContaining('Разрешите доступ к микрофону'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('Allow microphone access'), findsOneWidget);
 
       final directory = Directory.systemTemp.createTempSync(
         'dictai-profile-free-',

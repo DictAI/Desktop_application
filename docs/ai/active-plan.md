@@ -1,3 +1,38 @@
+# Интерфейс записи Sobrano — 2026-11-29
+
+Выбран пользователем в текущем поручении. Реализация и проверки завершены.
+242 теста во Flutter host runner, анализ без ошибок и предупреждений.
+Независимый обзор зафиксирован в .21-01. На физическом iPhone не проверялось.
+
+| ID | Owner | Path | State |
+|---|---|---|---|
+| TASK-FE-002.21 | /root | docs/ai/tasks/TASK-FE-002.21.md | created |
+| TASK-FE-002.22 | /root | docs/ai/tasks/TASK-FE-002.22.md | created |
+| TASK-FE-002.23 | /root | docs/ai/tasks/TASK-FE-002.23.md | created |
+| REVIEW-FE-002.21-01 | /root/record_glass_review | docs/ai/reviews/REVIEW-FE-002.21-01.md | created |
+| REVIEW-FE-002.21-02 | /root/toggle_review | docs/ai/reviews/REVIEW-FE-002.21-02.md | created |
+| REVIEW-FE-002.22-01 | /root/workspace_menu_review | docs/ai/reviews/REVIEW-FE-002.22-01.md | created |
+| REVIEW-FE-002.22-02 | /root/workspace_button_review | docs/ai/reviews/REVIEW-FE-002.22-02.md | created |
+| REVIEW-FE-002.22-03 | /root/results_design_review | docs/ai/reviews/REVIEW-FE-002.22-03.md | created |
+| TASK-FE-002.24 | /root | docs/ai/tasks/TASK-FE-002.24.md | created |
+| REVIEW-FE-002.24-01 | /root/results_english_review | docs/ai/reviews/REVIEW-FE-002.24-01.md | created |
+
+# Редизайн формы входа и регистрации — 2026-11-28
+
+TASK-FE-002.04, owner /root, точный scope в карточке. Пользователь выбрал
+редизайн формы. Исторические результаты навигации и физические проверки
+учитываются отдельно от этого изменения.
+
+| ID | Owner | Path | State |
+|---|---|---|---|
+| [REVIEW-FE-002.04-03](reviews/REVIEW-FE-002.04-03.md) | /root/auth_ui_review | docs/ai/reviews/REVIEW-FE-002.04-03.md | created |
+| [REVIEW-FE-002.04-04](reviews/REVIEW-FE-002.04-04.md) | /root/auth_polish_review | docs/ai/reviews/REVIEW-FE-002.04-04.md | created |
+| [REVIEW-FE-002.04-05](reviews/REVIEW-FE-002.04-05.md) | /root/auth_connection_review | docs/ai/reviews/REVIEW-FE-002.04-05.md | created |
+| [REVIEW-FE-002.04-06](reviews/REVIEW-FE-002.04-06.md) | /root/auth_glass_notice_review | docs/ai/reviews/REVIEW-FE-002.04-06.md | created |
+| [REVIEW-FE-002.04-07](reviews/REVIEW-FE-002.04-07.md) | /root/auth_notice_motion_review | docs/ai/reviews/REVIEW-FE-002.04-07.md | created |
+| [REVIEW-FE-002.04-08](reviews/REVIEW-FE-002.04-08.md) | /root/auth_status_notice_review | docs/ai/reviews/REVIEW-FE-002.04-08.md | created |
+| [REVIEW-FE-002.04-09](reviews/REVIEW-FE-002.04-09.md) | /root/nav_glass_review | docs/ai/reviews/REVIEW-FE-002.04-09.md | created |
+
 # Итог продолжения — 2026-11-18
 
 Завершён выбранный доступный scope .16/.17. .16 сохранена commit `8da7b55` и

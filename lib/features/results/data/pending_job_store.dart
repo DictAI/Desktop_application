@@ -79,7 +79,9 @@ final class PendingJobStore {
     if (entry.ownerId != ownerId ||
         entry.state != PendingUploadState.accepted ||
         accepted == null) {
-      throw const ValidationException('Отправка ещё не принята сервером.');
+      throw const ValidationException(
+        'The server has not accepted the upload yet.',
+      );
     }
     final job = ProcessingJob(
       ownerId: ownerId,
@@ -89,7 +91,7 @@ final class PendingJobStore {
       sessionId: accepted.sessionId,
     );
     if (isDeleted(job.key)) {
-      throw const NotFoundException('Результат удалён.');
+      throw const NotFoundException('The result was deleted.');
     }
     return job;
   }

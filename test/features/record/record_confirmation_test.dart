@@ -28,9 +28,9 @@ const _workspace = '22222222-2222-4222-8222-222222222222';
 const _audio = '33333333-3333-4333-8333-333333333333';
 const _job = '44444444-4444-4444-8444-444444444444';
 const _statusPath = '/meetings/results/$_audio/speech-status';
-const _dialogTitle = 'Завершить запись?';
-const _continue = 'Продолжить запись';
-const _send = 'Завершить и отправить';
+const _dialogTitle = 'Finish recording?';
+const _continue = 'Resume recording';
+const _send = 'Finish and upload';
 const _motion = Duration(milliseconds: 250);
 
 class _Capture implements AudioCapture {
@@ -177,6 +177,7 @@ void main() {
   }
 
   Future<void> mount(WidgetTester tester, {bool anonymous = false}) async {
+    reduceDecorativeMotion(tester);
     resetStorageFakes();
     const storage = SecureStorage();
     await storage.saveToken(_token());

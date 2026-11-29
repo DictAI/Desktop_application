@@ -132,7 +132,7 @@ final class ResultDetailNotifier extends StateNotifier<ResultDetailState> {
     if (!_validId(key.audioId) || key.jobId != null && !_validId(key.jobId!)) {
       state = const ResultDetailState(
         resolving: false,
-        error: ValidationException('Некорректный идентификатор результата.'),
+        error: ValidationException('Invalid result ID.'),
       );
       return;
     }
@@ -225,7 +225,7 @@ final class ResultDetailNotifier extends StateNotifier<ResultDetailState> {
     _resolution = _summaryRequest = null;
     state = const ResultDetailState(
       resolving: false,
-      error: NotFoundException('Результат удалён или недоступен.'),
+      error: NotFoundException('The result was deleted or is unavailable.'),
     );
   }
 
@@ -278,7 +278,7 @@ final class ResultDetailNotifier extends StateNotifier<ResultDetailState> {
       if (!_current || !identical(_summaryRequest, token)) return;
       if (downloaded.byteLength > maxSummaryPreviewBytes) {
         throw const ValidationException(
-          'Документ слишком большой для просмотра в приложении.',
+          'The document is too large to preview in the app.',
         );
       }
       text = await downloaded.file.readAsString(encoding: utf8);
@@ -287,16 +287,14 @@ final class ResultDetailNotifier extends StateNotifier<ResultDetailState> {
       failureStack = stack;
     } on FormatException catch (_, stack) {
       failure = const ServerException(
-        'Сервер вернул некорректный текст документа.',
+        'The server returned invalid document text.',
       );
       failureStack = stack;
     } on FileSystemException catch (_, stack) {
-      failure = const ServerException(
-        'Не удалось прочитать временный документ.',
-      );
+      failure = const ServerException('Could not read the temporary document.');
       failureStack = stack;
     } catch (_, stack) {
-      failure = const ServerException('Не удалось открыть временный документ.');
+      failure = const ServerException('Could not open the temporary document.');
       failureStack = stack;
     } finally {
       try {

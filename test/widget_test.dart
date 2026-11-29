@@ -14,11 +14,15 @@ void main() {
   testWidgets('real app guards protected routes without HTTP or hardware', (
     tester,
   ) async {
+    tester.platformDispatcher.localeTestValue = const Locale('ru');
+    addTearDown(tester.platformDispatcher.clearLocaleTestValue);
     final adapter = ScriptedAdapter();
     final container = await pumpTestApp(tester, adapter);
     final router = container.read(routerProvider);
     expect(router.routeInformationProvider.value.uri.path, '/login');
-    expect(find.text('Dict AI'), findsOneWidget);
+    final brand = find.text('Sobrano');
+    expect(brand, findsOneWidget);
+    expect(Localizations.localeOf(tester.element(brand)).languageCode, 'en');
     router.go('/results');
     await tester.pumpAndSettle();
     expect(router.routeInformationProvider.value.uri.path, '/login');
@@ -44,9 +48,14 @@ void main() {
     final adapter = ScriptedAdapter();
     final response = adapter.defer();
     final container = await pumpTestApp(tester, adapter);
-    final fields = find.byType(TextFormField);
-    await tester.enterText(fields.at(0), 'person@example.invalid');
-    await tester.enterText(fields.at(1), 'synthetic-password');
+    await tester.enterText(
+      find.byKey(const ValueKey('auth-field-Email')),
+      'person@example.invalid',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('auth-field-Password')),
+      'synthetic-password',
+    );
     await tester.tap(find.widgetWithText(ElevatedButton, 'Sign In'));
     await _pumpUntil(tester, () => adapter.requests.isNotEmpty);
     expect(container.read(authNotifierProvider).status, AuthStatus.loading);
@@ -60,7 +69,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(container.read(authNotifierProvider).status, AuthStatus.error);
     expect(
-      find.text('Не удалось войти. Проверьте email и пароль.'),
+      find.text('Could not sign in. Check your email and password.'),
       findsOneWidget,
     );
     expect(tester.takeException(), isNull);

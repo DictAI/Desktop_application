@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:dict_ai/core/storage/secure_storage.dart';
 import 'package:dict_ai/core/theme/app_theme.dart';
+import 'package:dict_ai/core/theme/glass_widgets.dart';
 import 'package:dict_ai/features/auth/presentation/auth_notifier.dart';
 import 'package:dict_ai/features/record/data/dto/pending_upload.dart';
 import 'package:dict_ai/features/record/data/dto/upload_options.dart';
@@ -276,20 +277,20 @@ void main() {
         );
         expect(h.adapter.pages, hasLength(1));
         expect(find.byType(RefreshIndicator), findsOneWidget);
-        await reveal(tester, find.text('Повторить отправку'));
-        expect(find.text('Повторить отправку'), findsOneWidget);
-        await reveal(tester, find.byTooltip('Следующая страница'));
-        expect(find.text('Страница 1 из 3'), findsOneWidget);
-        expect(find.text('Открыть'), findsNothing);
+        await reveal(tester, find.text('Retry upload'));
+        expect(find.text('Retry upload'), findsOneWidget);
+        await reveal(tester, find.byTooltip('Next page'));
+        expect(find.text('Page 1 of 3'), findsOneWidget);
+        expect(find.text('Open'), findsNothing);
         expect(find.text('Summary PDF'), findsNothing);
         expect(h.adapter.posts, isEmpty);
         await tester.runAsync(() async {
-          await tester.tap(find.byTooltip('Следующая страница'));
+          await tester.tap(find.byTooltip('Next page'));
           await h.ready();
         });
         await tester.pumpAndSettle();
         expect(h.adapter.pages.last.queryParameters['page'], 2);
-        expect(find.text('Страница 2 из 3'), findsOneWidget);
+        expect(find.text('Page 2 of 3'), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );
@@ -359,22 +360,24 @@ void main() {
       );
       await tester.pumpAndSettle();
       final before = h.adapter.pages.length;
-      await tester.tap(find.text('01.11.2026 — 06.11.2026'));
+      await tester.tap(find.text('Date range'));
       await tester.pumpAndSettle();
       expect(find.byType(DateRangePickerDialog), findsOneWidget);
       await tester.tap(find.byTooltip('Close'));
       await tester.pumpAndSettle();
       expect(h.adapter.pages.length, before);
       expect(find.text('01.11.2026 — 06.11.2026'), findsOneWidget);
-      await reveal(tester, find.text('Сбросить период'));
+      await reveal(tester, find.text('Clear dates'));
       await tester.runAsync(() async {
-        await tester.tap(find.text('Сбросить период'));
+        await tester.tap(find.text('Clear dates'));
         await h.ready();
       });
       await tester.pumpAndSettle();
       expect(h.adapter.pages.last.queryParameters, {'page': 1, 'limit': 20});
-      expect(find.text('Выбрать период'), findsOneWidget);
-      expect(find.text('Сбросить период'), findsNothing);
+      await tester.drag(find.byType(ListView).first, const Offset(0, 400));
+      await tester.pumpAndSettle();
+      expect(find.text('Date range'), findsOneWidget);
+      expect(find.text('Clear dates'), findsNothing);
       expect(h.adapter.posts, isEmpty);
       expect(tester.takeException(), isNull);
     },
@@ -385,9 +388,9 @@ void main() {
     (tester) async {
       final h = await mount(tester);
       expect(h.adapter.posts, isEmpty);
-      await reveal(tester, find.text('Повторить отправку'));
+      await reveal(tester, find.text('Retry upload'));
       await tester.runAsync(() async {
-        await tester.tap(find.text('Повторить отправку'));
+        await tester.tap(find.text('Retry upload'));
         await h.until(
           (s) =>
               s.sending.isEmpty &&
@@ -403,8 +406,8 @@ void main() {
         h.adapter.posts.single.headers['Idempotency-Key'],
         'ios-results-retained-key',
       );
-      expect(find.text('Повторить отправку'), findsNothing);
-      expect(find.text('Открыть'), findsNothing);
+      expect(find.text('Retry upload'), findsNothing);
+      expect(find.text('Open'), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );
@@ -413,19 +416,91 @@ void main() {
     'page error keeps the pending draft and retry reveals the empty state',
     (tester) async {
       final h = await mount(tester, unavailable: true);
-      await reveal(tester, find.text('Повторить загрузку'));
-      expect(find.text('Повторить отправку'), findsOneWidget);
+      await reveal(tester, find.text('Retry loading'));
+      expect(find.text('Retry upload'), findsOneWidget);
       h.adapter.unavailable = false;
       h.adapter.empty = true;
       await tester.runAsync(() async {
-        await tester.tap(find.text('Повторить загрузку'));
+        await tester.tap(find.text('Retry loading'));
         await h.ready();
       });
       await tester.pumpAndSettle();
-      await reveal(tester, find.text('Результатов пока нет.'));
-      expect(find.text('Результатов пока нет.'), findsOneWidget);
+      await reveal(tester, find.text('No results yet.'));
+      expect(find.text('No results yet.'), findsOneWidget);
       expect(h.adapter.posts, isEmpty);
       expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('result card has an accessible glass menu on a narrow screen', (
+    tester,
+  ) async {
+    await mount(tester, draft: false);
+    for (final label in ['Date range', 'New recording']) {
+      expect(
+        find.ancestor(of: find.text(label), matching: find.byType(GlassAction)),
+        findsOneWidget,
+      );
+    }
+    final dates = tester.getRect(find.text('Date range'));
+    final recording = tester.getRect(find.text('New recording'));
+    expect(dates.right, lessThan(recording.left));
+    expect(dates.center.dy, closeTo(recording.center.dy, 1));
+    final trigger = find.byTooltip('Recording actions').first;
+    await reveal(tester, trigger);
+    expect(
+      find.ancestor(of: trigger, matching: find.byType(CatalogCard)),
+      findsOneWidget,
+    );
+    await tester.tap(trigger);
+    await tester.pumpAndSettle();
+    final menu = find.ancestor(
+      of: find.widgetWithText(MenuItemButton, 'Delete result'),
+      matching: find.byType(GlassSurface),
+    );
+    expect(menu, findsOneWidget);
+    expect(tester.getRect(menu).left, greaterThanOrEqualTo(0));
+    expect(tester.getRect(menu).right, lessThanOrEqualTo(320));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'period picker displays the translucent range and glass endpoints',
+    (tester) async {
+      final h = await mount(tester, scale: 1, draft: false);
+      final now = DateTime.now();
+      final month = DateTime(now.year, now.month - 1);
+      final start = DateTime(month.year, month.month, 10);
+      final end = DateTime(month.year, month.month, 14);
+      await tester.runAsync(() async {
+        await h.notifier.setDates((start: start, end: end));
+        await h.ready();
+      });
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Date range'));
+      await tester.pumpAndSettle();
+
+      final dialog = find.byType(DateRangePickerDialog);
+      expect(dialog, findsOneWidget);
+      final theme = DatePickerTheme.of(tester.element(dialog));
+      expect(theme.rangeSelectionBackgroundColor!.a, lessThan(1));
+      final selected = theme.dayShape!.resolve({WidgetState.selected});
+      final regular = theme.dayShape!.resolve({});
+      expect(selected, isA<StadiumBorder>());
+      expect(selected.runtimeType, isNot(regular.runtimeType));
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is Container &&
+              widget.decoration is ShapeDecoration &&
+              (widget.decoration as ShapeDecoration).shape == selected,
+        ),
+        findsWidgets,
+      );
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.byType(CloseButton));
+      await tester.pumpAndSettle();
+      expect(dialog, findsNothing);
     },
   );
 
@@ -444,7 +519,7 @@ void main() {
     });
     await tester.pumpAndSettle();
     expect(h.session.isCurrent, isFalse);
-    expect(find.text('Запись done-audio-1'), findsNothing);
+    expect(find.text('Recording done-audio-1'), findsNothing);
     expect(h.adapter.posts, isEmpty);
     expect(tester.takeException(), isNull);
   });

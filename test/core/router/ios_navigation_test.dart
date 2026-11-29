@@ -6,6 +6,7 @@ import 'package:dict_ai/core/config/app_config.dart';
 import 'package:dict_ai/core/router/app_router.dart';
 import 'package:dict_ai/core/shell/main_shell.dart';
 import 'package:dict_ai/core/storage/secure_storage.dart';
+import 'package:dict_ai/core/theme/app_colors.dart';
 import 'package:dict_ai/core/theme/app_theme.dart';
 import 'package:dict_ai/features/record/presentation/record_notifier.dart';
 import 'package:dict_ai/features/results/presentation/results_notifier.dart';
@@ -161,7 +162,73 @@ void main() {
       expect(content.width, width);
       expect(content.top, greaterThanOrEqualTo(47 + kToolbarHeight));
       expect(content.bottom, lessThanOrEqualTo(bar.top));
-      expect(bar.bottom, 812);
+      expect(bar.bottom, lessThan(812 - 34));
+      expect(bar.width, lessThanOrEqualTo(360));
+      expect(bar.center.dx, closeTo(width / 2, 0.01));
+      final background =
+          tester
+                  .widget<DecoratedBox>(
+                    find.byKey(const ValueKey('app-shell-background')),
+                  )
+                  .decoration
+              as BoxDecoration;
+      expect(background.gradient, AppColors.atmosphereGradient);
+      final panel =
+          tester
+                  .widget<DecoratedBox>(
+                    find.byKey(const ValueKey('bottom-navigation-surface')),
+                  )
+                  .decoration
+              as ShapeDecoration;
+      expect(panel.color, isNull);
+      expect(panel.gradient!.colors.every((color) => color.a < 1), isTrue);
+      expect(panel.shadows, isNull);
+      expect(
+        find.ancestor(
+          of: find.byKey(const ValueKey('bottom-navigation-surface')),
+          matching: find.byType(BackdropFilter),
+        ),
+        findsOneWidget,
+      );
+      final navigation = tester.widget<NavigationBar>(
+        find.byType(NavigationBar),
+      );
+      expect(
+        navigation.labelBehavior,
+        NavigationDestinationLabelBehavior.alwaysHide,
+      );
+      expect(
+        navigation.overlayColor!.resolve({WidgetState.pressed}),
+        Colors.transparent,
+      );
+      final icons = [
+        Icons.mic_rounded,
+        Icons.folder_open_rounded,
+        Icons.description_rounded,
+      ];
+      void expectGlowAt(int selectedIndex) {
+        for (final (index, icon) in icons.indexed) {
+          final finder = find.descendant(
+            of: find.byType(NavigationBar),
+            matching: find.byIcon(icon),
+          );
+          final glyph = tester.widget<Icon>(finder);
+          final isActive = index == selectedIndex;
+          expect(glyph.size, isActive ? 36 : 32);
+          expect(glyph.shadows?.isNotEmpty ?? false, isActive);
+          expect(
+            find.byKey(ValueKey((icon, 'glow'))),
+            isActive ? findsOneWidget : findsNothing,
+          );
+        }
+      }
+
+      final dot = find.byKey(const ValueKey('bottom-navigation-indicator'));
+      double tabCenter(int index) =>
+          tester.getCenter(find.byType(NavigationDestination).at(index)).dx;
+      expect(dot, findsOneWidget);
+      expect(tester.getCenter(dot).dx, closeTo(tabCenter(0), 0.01));
+      expectGlowAt(0);
       final destination = tester.getRect(find.byIcon(Icons.mic_rounded));
       expect(destination.bottom, lessThanOrEqualTo(812 - 34));
 
@@ -170,9 +237,20 @@ void main() {
         (2, '/results'),
         (0, '/record'),
       ]) {
-        await select(tester, index);
+        final previousX = tester.getCenter(dot).dx;
+        await tester.tap(find.byType(NavigationDestination).at(index));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 180));
+        final inFlightX = tester.getCenter(dot).dx;
+        final targetX = tabCenter(index);
+        expect(inFlightX, isNot(closeTo(previousX, 0.01)));
+        expect(inFlightX, isNot(closeTo(targetX, 0.01)));
+        expect((inFlightX - previousX) * (targetX - inFlightX), greaterThan(0));
+        await tester.pumpAndSettle();
+        expect(tester.getCenter(dot).dx, closeTo(targetX, 0.01));
         expect(router.routeInformationProvider.value.uri.path, path);
         expect(selected(tester), index);
+        expectGlowAt(index);
       }
       expect(tester.takeException(), isNull);
     });
@@ -291,6 +369,7 @@ void main() {
     testWidgets('actual mobile app crosses feature routes at width $width', (
       tester,
     ) async {
+      reduceDecorativeMotion(tester);
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
       await tester.binding.setSurfaceSize(Size(width, 812));
       const storage = SecureStorage();
@@ -336,7 +415,7 @@ void main() {
         '/workspaces/$_workspaceId',
       );
       expect(find.byType(BackButton), findsOneWidget);
-      await tester.tap(find.text('Новая запись'));
+      await tester.tap(find.text('New recording'));
       await tester.pumpAndSettle();
       expect(router.routeInformationProvider.value.uri.queryParameters, {
         'workspaceId': _workspaceId,

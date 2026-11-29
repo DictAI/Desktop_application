@@ -157,10 +157,10 @@ void main() {
           keyboard: 220,
         );
         await tapVisible(tester, find.text('New Workspace'));
-        final input = find.widgetWithText(TextFormField, 'Workspace name');
+        final input = find.byKey(const Key('workspace-name-input'));
         await tester.ensureVisible(input);
         await tester.enterText(input, 'Created on phone');
-        await tapVisible(tester, find.widgetWithText(ElevatedButton, 'Create'));
+        await tapVisible(tester, find.widgetWithText(TextButton, 'Create'));
         expect(find.byType(AlertDialog), findsNothing);
         expect(
           container.read(workspacesNotifierProvider).workspaces.first.name,
@@ -275,7 +275,10 @@ void main() {
         ..enqueue(503, {'error': 'unavailable'})
         ..enqueue(200, _page([]));
       await mount(tester, adapter, size: const Size(320, 568), scale: 2);
-      expect(find.text('Сервис временно недоступен.'), findsOneWidget);
+      expect(
+        find.text('The service is temporarily unavailable.'),
+        findsOneWidget,
+      );
       await tapVisible(tester, find.text('Retry'));
       expect(find.text('No workspaces yet'), findsOneWidget);
       expect(adapter.requests, hasLength(2));
@@ -299,15 +302,15 @@ void main() {
       );
       await tapVisible(tester, find.text('Rename'));
       await tester.enterText(
-        find.widgetWithText(TextFormField, 'Workspace name'),
+        find.byKey(const Key('workspace-name-input')),
         'Renamed on phone',
       );
-      await tapVisible(tester, find.widgetWithText(ElevatedButton, 'Save'));
+      await tapVisible(tester, find.widgetWithText(TextButton, 'Save'));
       expect(
         container.read(workspaceDetailProvider(_id)).workspace!.name,
         'Renamed on phone',
       );
-      await tapVisible(tester, find.text('Новая запись'));
+      await tapVisible(tester, find.text('New recording'));
       expect(
         router
             .routeInformationProvider

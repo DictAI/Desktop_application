@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/glass_widgets.dart';
+import '../../../core/shell/system_notice.dart';
 import '../../../shared/providers/providers.dart';
 import '../../auth/presentation/auth_notifier.dart';
 import '../data/dto/workspace_dto.dart';
@@ -15,11 +17,19 @@ class WorkspacesScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(workspacesNotifierProvider);
     final notifier = ref.read(workspacesNotifierProvider.notifier);
+    final notices = SystemNoticeHost.of(context);
+    ref.listen(
+      workspacesNotifierProvider.select(
+        (state) =>
+            state.status == WorkspacesStatus.error ? state.errorMessage : null,
+      ),
+      (_, error) {
+        if (error != null) notices?.show(error);
+      },
+    );
     return LayoutBuilder(
       builder: (context, constraints) {
-        final compact =
-            constraints.maxWidth < 700 ||
-            MediaQuery.textScalerOf(context).scale(16) > 24;
+        final compact = SectionTitle.compact(context, constraints.maxWidth);
         final padding = compact ? 16.0 : 32.0;
         final actions = Wrap(
           spacing: 8,
@@ -31,30 +41,24 @@ class WorkspacesScreen extends ConsumerWidget {
               tooltip: 'Refresh workspaces',
               icon: const Icon(Icons.refresh_rounded),
             ),
-            ElevatedButton.icon(
+            GlassAction.icon(
               onPressed: state.isMutating
                   ? null
                   : () => showWorkspaceNameDialog(
                       context,
                       title: 'New Workspace',
                       actionLabel: 'Create',
+                      successMessage: 'Workspace created.',
                       onSubmit: (name) async =>
                           await notifier.create(name) != null,
                       errorMessage: () => notifier.errorMessage,
                     ),
-              icon: const Icon(Icons.add_rounded),
-              label: const Text('New Workspace'),
+              icon: Icons.add_rounded,
+              label: 'New Workspace',
             ),
           ],
         );
-        const title = Text(
-          'Workspaces',
-          style: TextStyle(
-            color: AppColors.textPrimary,
-            fontSize: 28,
-            fontWeight: FontWeight.bold,
-          ),
-        );
+        const title = SectionTitle('Workspaces');
         return CustomScrollView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           slivers: [
@@ -70,6 +74,7 @@ class WorkspacesScreen extends ConsumerWidget {
                       actions,
                     ] else
                       Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const Expanded(child: title),
                           actions,
@@ -80,7 +85,7 @@ class WorkspacesScreen extends ConsumerWidget {
                       'Manage your meeting workspaces',
                       style: TextStyle(color: AppColors.textSecondary),
                     ),
-                    if (state.errorMessage != null) ...[
+                    if (notices == null && state.errorMessage != null) ...[
                       const SizedBox(height: 16),
                       Row(
                         children: [
@@ -133,6 +138,7 @@ class WorkspacesScreen extends ConsumerWidget {
                         itemBuilder: (context, index) => Padding(
                           padding: const EdgeInsets.only(bottom: 12),
                           child: _WorkspaceCard(
+                            key: ValueKey(state.workspaces[index].workspaceId),
                             workspace: state.workspaces[index],
                             notifier: notifier,
                             disabled: state.isMutating,
@@ -149,6 +155,7 @@ class WorkspacesScreen extends ConsumerWidget {
                             ),
                         itemCount: state.workspaces.length,
                         itemBuilder: (context, index) => _WorkspaceCard(
+                          key: ValueKey(state.workspaces[index].workspaceId),
                           workspace: state.workspaces[index],
                           notifier: notifier,
                           disabled: state.isMutating,
@@ -164,6 +171,7 @@ class WorkspacesScreen extends ConsumerWidget {
 
 class _WorkspaceCard extends StatelessWidget {
   const _WorkspaceCard({
+    required super.key,
     required this.workspace,
     required this.notifier,
     required this.disabled,
@@ -173,88 +181,62 @@ class _WorkspaceCard extends StatelessWidget {
   final bool disabled;
 
   @override
-  Widget build(BuildContext context) => Card(
-    color: AppColors.surface,
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-    child: InkWell(
-      borderRadius: BorderRadius.circular(20),
-      onTap: () => context.go(
-        '/workspaces/${Uri.encodeComponent(workspace.workspaceId)}',
+  Widget build(BuildContext context) => CatalogCard(
+    icon: Icons.folder_rounded,
+    title: workspace.name,
+    metadata: 'ID: ${workspace.workspaceId}',
+    metadataMaxLines: 1,
+    onOpen: () => _openWorkspace(context),
+    trailing: _buildMenu(context),
+  );
+
+  void _openWorkspace(BuildContext context) {
+    if (!context.mounted) return;
+    context.go('/workspaces/${Uri.encodeComponent(workspace.workspaceId)}');
+  }
+
+  Widget _buildMenu(BuildContext context) => GlassOverflowMenu(
+    label: 'Workspace actions',
+    enabled: !disabled,
+    actions: [
+      (
+        label: 'Open',
+        icon: Icons.folder_open_rounded,
+        destructive: false,
+        onPressed: () => _openWorkspace(context),
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              children: [
-                const Icon(Icons.folder_rounded, color: AppColors.accent),
-                const Spacer(),
-                PopupMenuButton<String>(
-                  tooltip: 'Workspace actions',
-                  enabled: !disabled,
-                  onSelected: (value) async {
-                    if (value == 'open') {
-                      context.go(
-                        '/workspaces/${Uri.encodeComponent(workspace.workspaceId)}',
-                      );
-                    } else if (value == 'rename') {
-                      await showWorkspaceNameDialog(
-                        context,
-                        title: 'Rename Workspace',
-                        actionLabel: 'Save',
-                        initialName: workspace.name,
-                        onSubmit: (name) async =>
-                            await notifier.rename(
-                              workspace.workspaceId,
-                              name,
-                            ) !=
-                            null,
-                        errorMessage: () => notifier.errorMessage,
-                      );
-                    } else if (value == 'delete') {
-                      await showWorkspaceDeleteDialog(
-                        context,
-                        workspace,
-                        onDelete: () => notifier.delete(workspace.workspaceId),
-                        errorMessage: () => notifier.errorMessage,
-                      );
-                    }
-                  },
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(value: 'open', child: Text('Open')),
-                    PopupMenuItem(value: 'rename', child: Text('Rename')),
-                    PopupMenuItem(value: 'delete', child: Text('Delete')),
-                  ],
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Text(
-              workspace.name,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: AppColors.textPrimary,
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'ID: ${workspace.workspaceId}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: AppColors.textSecondary,
-                fontSize: 12,
-              ),
-            ),
-          ],
-        ),
+      (
+        label: 'Rename',
+        icon: Icons.edit_outlined,
+        destructive: false,
+        onPressed: () {
+          if (!context.mounted) return;
+          showWorkspaceNameDialog(
+            context,
+            title: 'Rename Workspace',
+            actionLabel: 'Save',
+            initialName: workspace.name,
+            onSubmit: (name) async =>
+                await notifier.rename(workspace.workspaceId, name) != null,
+            errorMessage: () => notifier.errorMessage,
+          );
+        },
       ),
-    ),
+      (
+        label: 'Delete',
+        icon: Icons.delete_outline_rounded,
+        destructive: true,
+        onPressed: () {
+          if (!context.mounted) return;
+          showWorkspaceDeleteDialog(
+            context,
+            workspace,
+            onDelete: () => notifier.delete(workspace.workspaceId),
+            errorMessage: () => notifier.errorMessage,
+          );
+        },
+      ),
+    ],
   );
 }
 
@@ -263,6 +245,7 @@ Future<bool?> showWorkspaceNameDialog(
   required String title,
   required String actionLabel,
   String initialName = '',
+  String? successMessage,
   required Future<bool> Function(String) onSubmit,
   required String? Function() errorMessage,
 }) => showDialog<bool>(
@@ -272,6 +255,7 @@ Future<bool?> showWorkspaceNameDialog(
     title: title,
     actionLabel: actionLabel,
     initialName: initialName,
+    successMessage: successMessage,
     onSubmit: onSubmit,
     errorMessage: errorMessage,
   ),
@@ -303,9 +287,10 @@ class _WorkspaceActionDialog extends ConsumerStatefulWidget {
     required this.errorMessage,
     this.initialName,
     this.explanation,
+    this.successMessage,
   });
   final String title, actionLabel;
-  final String? initialName, explanation;
+  final String? initialName, explanation, successMessage;
   final Future<bool> Function(String) onSubmit;
   final String? Function() errorMessage;
   @override
@@ -335,14 +320,20 @@ class _WorkspaceActionDialogState
     });
     final ok = await widget.onSubmit(_name.text.trim());
     if (!mounted) return;
+    final notices = SystemNoticeHost.of(context);
     if (ok) {
+      if (widget.successMessage case final message?) {
+        notices?.show(message, positive: true);
+      }
       Navigator.of(context).pop(true);
       return;
     }
+    final error =
+        widget.errorMessage() ?? 'Could not complete the action. Try again.';
+    notices?.show(error);
     setState(() {
       _busy = false;
-      _error =
-          widget.errorMessage() ?? 'Операция не выполнена. Попробуйте ещё раз.';
+      _error = notices == null ? error : null;
     });
   }
 
@@ -363,11 +354,8 @@ class _WorkspaceActionDialogState
     ref.listen(sessionNotifierProvider, (_, __) => _dismissSession());
     return PopScope(
       canPop: !_busy,
-      child: AlertDialog(
-        backgroundColor: AppColors.surface,
-        scrollable: true,
-        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-        title: Text(widget.title),
+      child: GlassDialog(
+        title: widget.title,
         content: SizedBox(
           width: 400,
           child: Form(
@@ -377,17 +365,16 @@ class _WorkspaceActionDialogState
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (widget.initialName != null)
-                  TextFormField(
+                  GlassTextField(
+                    inputKey: const Key('workspace-name-input'),
                     controller: _name,
-                    autofocus: true,
+                    leadingIcon: Icons.folder_outlined,
+                    label: 'Workspace name',
                     textInputAction: TextInputAction.done,
                     enabled: !_busy,
                     onFieldSubmitted: (_) => _submit(),
-                    decoration: const InputDecoration(
-                      labelText: 'Workspace name',
-                    ),
                     validator: (value) => value == null || value.trim().isEmpty
-                        ? 'Введите название рабочего пространства.'
+                        ? 'Enter a workspace name.'
                         : null,
                   ),
                 if (widget.explanation != null) Text(widget.explanation!),
@@ -409,11 +396,14 @@ class _WorkspaceActionDialogState
           ),
         ),
         actions: [
-          TextButton(
+          GlassAction(
             onPressed: _busy ? null : () => Navigator.of(context).pop(false),
             child: const Text('Cancel'),
           ),
-          ElevatedButton(
+          GlassAction(
+            highlight: widget.initialName == null
+                ? glassError
+                : AppColors.accent,
             onPressed: _busy ? null : _submit,
             child: Text(widget.actionLabel),
           ),

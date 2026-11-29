@@ -264,7 +264,7 @@ void main() {
           isA<ValidationException>().having(
             (x) => x.message,
             'message',
-            contains('настройках iPhone'),
+            contains('iPhone Settings'),
           ),
         ),
       );

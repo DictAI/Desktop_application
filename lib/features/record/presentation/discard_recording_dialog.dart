@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/glass_widgets.dart';
+
 class DiscardRecordingDialog extends StatelessWidget {
   const DiscardRecordingDialog({super.key});
 
@@ -10,26 +12,20 @@ class DiscardRecordingDialog extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    scrollable: true,
-    insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-    title: const Text('Удалить запись?'),
+  Widget build(BuildContext context) => GlassDialog(
+    title: 'Delete recording?',
     content: const Text(
-      'Текущая запись будет удалена без отправки. Восстановить её не получится.',
+      'This recording will be permanently deleted without being uploaded.',
     ),
     actions: [
-      TextButton(
-        style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+      GlassAction(
         onPressed: () => _close(context, false),
-        child: const Text('Оставить запись'),
+        child: const Text('Keep recording'),
       ),
-      FilledButton(
-        style: FilledButton.styleFrom(
-          backgroundColor: Colors.red.shade700,
-          minimumSize: const Size(48, 48),
-        ),
+      GlassAction(
+        highlight: glassError,
         onPressed: () => _close(context, true),
-        child: const Text('Удалить'),
+        child: const Text('Delete'),
       ),
     ],
   );

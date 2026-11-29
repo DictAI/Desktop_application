@@ -75,7 +75,9 @@ final class MacosAudioCapture implements AudioCapture {
     return _queue(() async {
       if (_finished != null) return _finished;
       if (_status != CaptureStatus.recording) {
-        throw const ValidationException('Нет активной записи для завершения.');
+        throw const ValidationException(
+          'There is no active recording to finish.',
+        );
       }
       _status = CaptureStatus.finalizing;
       try {
@@ -176,12 +178,14 @@ final class MacosAudioCapture implements AudioCapture {
     }();
   }
 
-  static const _closed = ValidationException('Запись уже закрыта.');
+  static const _closed = ValidationException(
+    'This recording is already closed.',
+  );
   static const _pauseUnavailable = ValidationException(
-    'Пауза недоступна при записи системного звука вместе с микрофоном.',
+    'Pausing is unavailable when recording system audio and the microphone together.',
   );
   static const _incomplete = ServerException(
-    'Не удалось создать полную запись из системного звука и микрофона.',
+    'Could not combine the system audio and microphone recordings.',
   );
 
   static AppException _failure(Object error) {
@@ -189,19 +193,19 @@ final class MacosAudioCapture implements AudioCapture {
     if (error is PlatformException) {
       return switch (error.code) {
         'PERMISSION_DENIED' => const ValidationException(
-          'Разрешите запись системного звука в настройках конфиденциальности macOS.',
+          'Allow system audio recording in macOS Privacy & Security settings.',
         ),
         'NO_DISPLAY' => const ValidationException(
-          'Нет доступного экрана для захвата системного звука.',
+          'No display is available for system audio capture.',
         ),
         'NO_AUDIO' => const ValidationException(
-          'Системный звук не записан. Проверьте источник звука и повторите запись.',
+          'System audio was not recorded. Check the audio source and record again.',
         ),
         'TOO_LONG' => const ValidationException(
-          'Длительность записи превышает два часа.',
+          'The recording is longer than two hours.',
         ),
         'CLEANUP_PENDING' => const ValidationException(
-          'Остановка предыдущего захвата системного звука не подтверждена. Повторите завершение записи.',
+          'Could not verify that the previous system audio capture stopped. Try finishing the recording again.',
         ),
         _ => _incomplete,
       };

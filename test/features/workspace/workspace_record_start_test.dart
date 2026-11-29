@@ -138,6 +138,7 @@ void main() {
       await tester.pump();
       await tester.binding.setSurfaceSize(null);
     });
+    reduceDecorativeMotion(tester);
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
@@ -163,7 +164,7 @@ void main() {
         ..enqueue(200, [])
         ..enqueue(200, _page());
       final (container, router) = await mount(tester, adapter);
-      await tester.tap(find.text('Новая запись'));
+      await tester.tap(find.text('New recording'));
       await tester.pumpAndSettle();
       expect(
         router
@@ -203,7 +204,7 @@ void main() {
           adapter,
           ordinary: status,
         );
-        await tester.tap(find.text('Новая запись'));
+        await tester.tap(find.text('New recording'));
         await tester.pump();
         expect(
           router.routeInformationProvider.value.uri.path,
@@ -215,7 +216,7 @@ void main() {
         );
         expect(container.read(recordNotifierProvider).status, status);
         expect(
-          find.textContaining('Сначала завершите активную запись'),
+          find.textContaining('Finish the current recording'),
           findsOneWidget,
         );
       },
@@ -239,7 +240,7 @@ void main() {
           adapter,
           anonymous: status,
         );
-        await tester.tap(find.text('Новая запись'));
+        await tester.tap(find.text('New recording'));
         await tester.pump();
         expect(
           router.routeInformationProvider.value.uri.path,
@@ -269,7 +270,7 @@ void main() {
           _oldId,
         );
         expect(
-          find.textContaining('Контекст рабочего пространства не подтверждён'),
+          find.textContaining('Could not verify the workspace'),
           findsOneWidget,
         );
         expect(adapter.requests.map((r) => r.path), ['/workspaces/']);
@@ -297,7 +298,7 @@ void main() {
         RecordStatus.uploading,
       );
       expect(
-        find.textContaining('Сначала завершите активную запись'),
+        find.textContaining('Finish the current recording'),
         findsOneWidget,
       );
     },
@@ -313,14 +314,20 @@ void main() {
       final (container, _) = await mount(tester, adapter, directId: 'bad-id');
       await tester.tap(find.byIcon(Icons.add_rounded));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextFormField), 'Created');
+      await tester.enterText(
+        find.byKey(const Key('workspace-name-input')),
+        'Created',
+      );
       await tester.tap(find.text('Create'));
       await tester.pumpAndSettle();
-      expect(find.text('Сервис временно недоступен.'), findsOneWidget);
-      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(
+        find.text('The service is temporarily unavailable.'),
+        findsOneWidget,
+      );
+      expect(find.byType(Dialog), findsOneWidget);
       await tester.tap(find.text('Create'));
       await tester.pumpAndSettle();
-      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(Dialog), findsNothing);
       expect(container.read(recordNotifierProvider).selectedWorkspaceId, _id);
       expect(container.read(recordNotifierProvider).errorMessage, isNull);
       expect(adapter.requests.map((r) => r.method), ['GET', 'POST', 'POST']);
@@ -361,13 +368,14 @@ void main() {
       await tester.pump();
       await tester.binding.setSurfaceSize(null);
     });
+    reduceDecorativeMotion(tester);
     await tester.pumpWidget(
       UncontrolledProviderScope(container: container, child: const App()),
     );
     await tester.pumpAndSettle();
     router.go('/workspaces/$_id');
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Новая запись'));
+    await tester.tap(find.text('New recording'));
     await tester.pumpAndSettle();
     expect(container.read(recordNotifierProvider).selectedWorkspaceId, _id);
     expect(

@@ -39,9 +39,7 @@ final class CanonicalApi {
   }) async {
     for (final id in [audioId, if (jobId != null) jobId]) {
       if (id.isEmpty || id.trim() != id) {
-        throw const ValidationException(
-          'Не указан идентификатор записи или задачи.',
-        );
+        throw const ValidationException('The recording or job ID is missing.');
       }
     }
     try {
@@ -93,7 +91,7 @@ final class CanonicalApi {
   }
 
   static ApiFailure _invalidResponse() => ApiFailure(
-    'Сервер вернул некорректный или неподдерживаемый транскрипт.',
+    'The server returned an invalid or unsupported transcript.',
     kind: ApiFailureKind.invalidResponse,
   );
 }

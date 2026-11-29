@@ -52,9 +52,7 @@ final class SpeechStatusApi {
 
   static void _requireId(String value) {
     if (value.isEmpty || value.trim() != value) {
-      throw const ValidationException(
-        'Не указан идентификатор записи или задачи.',
-      );
+      throw const ValidationException('The recording or job ID is missing.');
     }
   }
 
@@ -87,7 +85,7 @@ final class SpeechStatusApi {
   }
 
   static ApiFailure _invalidResponse() => ApiFailure(
-    'Сервер вернул некорректные данные состояния обработки.',
+    'The server returned invalid processing status data.',
     kind: ApiFailureKind.invalidResponse,
   );
 }

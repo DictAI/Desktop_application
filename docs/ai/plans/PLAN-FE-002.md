@@ -3,7 +3,7 @@ id: "PLAN-FE-002"
 title: "DictAI для iOS/iPhone на существующем Flutter и batch API"
 status: "in_progress"
 owner: "primary-agent"
-selected_tasks: ["TASK-FE-002.01", "TASK-FE-002.02", "TASK-FE-002.03", "TASK-FE-002.04", "TASK-FE-002.05", "TASK-FE-002.06", "TASK-FE-002.07", "TASK-FE-002.08", "TASK-FE-002.09", "TASK-FE-002.10", "TASK-FE-002.11", "TASK-FE-002.12", "TASK-FE-002.13", "TASK-FE-002.14", "TASK-FE-002.15", "TASK-FE-002.16", "TASK-FE-002.17", "TASK-FE-002.18", "TASK-FE-002.19", "TASK-FE-002.20"]
+selected_tasks: ["TASK-FE-002.01", "TASK-FE-002.02", "TASK-FE-002.03", "TASK-FE-002.04", "TASK-FE-002.05", "TASK-FE-002.06", "TASK-FE-002.07", "TASK-FE-002.08", "TASK-FE-002.09", "TASK-FE-002.10", "TASK-FE-002.11", "TASK-FE-002.12", "TASK-FE-002.13", "TASK-FE-002.14", "TASK-FE-002.15", "TASK-FE-002.16", "TASK-FE-002.17", "TASK-FE-002.18", "TASK-FE-002.19", "TASK-FE-002.20", "TASK-FE-002.21", "TASK-FE-002.22", "TASK-FE-002.23", "TASK-FE-002.24"]
 planning_authorized: true
 implementation_authorized: true
 frontend_commit: "44ace4d"
@@ -11,6 +11,20 @@ requirements_revision: "ios-2026-11-16"
 ---
 
 # PLAN-FE-002: DictAI для iOS/iPhone
+
+## Интерфейс Sobrano — 2026-11-29
+
+Порядок реализации выбранных пользователем задач: [запись](../tasks/TASK-FE-002.21.md),
+[окна и заголовки](../tasks/TASK-FE-002.22.md),
+[уведомления](../tasks/TASK-FE-002.23.md). Общие компоненты редактирует координатор.
+Контракты API не менялись. 242 теста Flutter host runner прошли. Набор покрывает
+вход, навигацию, запись, рабочие пространства, библиотеку, детали результата и
+уведомления. Независимый [review](../reviews/REVIEW-FE-002.21-01.md) завершил
+проверку основных изменений. Физический iPhone не проверялся.
+
+## Английский интерфейс
+
+Пользователь выбрал [английские подписи и компактные действия Results](../tasks/TASK-FE-002.24.md).
 
 ## Итог доступной реализации — 2026-11-18
 

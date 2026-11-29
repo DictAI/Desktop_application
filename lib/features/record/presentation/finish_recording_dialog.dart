@@ -14,16 +14,16 @@ class FinishRecordingDialog extends StatelessWidget {
     return AlertDialog(
       scrollable: true,
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-      title: const Text('Завершить запись?'),
-      content: const Text('Готовый WAV будет отправлен на обработку.'),
+      title: const Text('Finish recording?'),
+      content: const Text('The WAV file will be uploaded for processing.'),
       actions: [
         TextButton(
           onPressed: () => _close(context, false),
-          child: const Text('Продолжить запись'),
+          child: const Text('Resume recording'),
         ),
         FilledButton(
           onPressed: () => _close(context, true),
-          child: const Text('Завершить и отправить'),
+          child: const Text('Finish and upload'),
         ),
       ],
     );

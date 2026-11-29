@@ -25,7 +25,7 @@ final class IosAudioCapture implements AudioCapture, AudioCaptureEvents {
         _streamFailed = true;
         _publish(
           CaptureStatus.failed,
-          'Связь с микрофоном прервана. Доступный WAV сохранён.',
+          'The microphone disconnected. The available WAV file was kept.',
         );
         unawaited(_releaseNative().catchError((Object _) {}));
       },
@@ -116,10 +116,10 @@ final class IosAudioCapture implements AudioCapture, AudioCaptureEvents {
   }
 
   static const _closed = ValidationException(
-    'Запись закрыта. Начните новую запись.',
+    'The recording is closed. Start a new recording.',
   );
   static const _failed = ServerException(
-    'Не удалось продолжить запись микрофона. Доступный WAV сохранён.',
+    'Could not resume microphone recording. The available WAV file was kept.',
   );
 
   Future<Map<dynamic, dynamic>> _invoke(
@@ -137,12 +137,12 @@ final class IosAudioCapture implements AudioCapture, AudioCaptureEvents {
     } on PlatformException catch (error) {
       if (error.code == 'permission_denied') {
         throw const ValidationException(
-          'Разрешите доступ к микрофону в настройках iPhone.',
+          'Allow microphone access in iPhone Settings.',
         );
       }
       if (error.code == 'interrupted') {
         throw const ValidationException(
-          'Дождитесь завершения прерывания и нажмите «Продолжить».',
+          'Wait for the interruption to end, then tap Resume.',
         );
       }
       if (error.code == 'cancelled') throw _closed;
@@ -152,11 +152,13 @@ final class IosAudioCapture implements AudioCapture, AudioCaptureEvents {
       await _releaseNative();
       _publish(
         CaptureStatus.failed,
-        'Микрофон не ответил вовремя. Доступный WAV сохранён.',
+        'The microphone did not respond in time. The available WAV file was kept.',
       );
       throw _failed;
     } on MissingPluginException {
-      throw const ServerException('Аудиоадаптер iOS недоступен в этой сборке.');
+      throw const ServerException(
+        'The iOS audio adapter is unavailable in this build.',
+      );
     }
   }
 
@@ -167,7 +169,7 @@ final class IosAudioCapture implements AudioCapture, AudioCaptureEvents {
           .timeout(_commandTimeout);
     } catch (_) {
       throw const ServerException(
-        'Не удалось освободить микрофон. Повторите попытку.',
+        'Could not release the microphone. Try again.',
       );
     }
   }
@@ -215,7 +217,9 @@ final class IosAudioCapture implements AudioCapture, AudioCaptureEvents {
       if (_finished != null) return _finished;
       if (_status != CaptureStatus.recording &&
           _status != CaptureStatus.paused) {
-        throw const ValidationException('Нет активной записи для завершения.');
+        throw const ValidationException(
+          'There is no active recording to finish.',
+        );
       }
       _status = CaptureStatus.finalizing;
       try {
@@ -241,7 +245,7 @@ final class IosAudioCapture implements AudioCapture, AudioCaptureEvents {
       } catch (_) {
         _publish(
           CaptureStatus.failed,
-          'Не удалось завершить WAV. Доступный исходник сохранён.',
+          'Could not finish the WAV file. The available source file was kept.',
         );
         rethrow;
       } finally {

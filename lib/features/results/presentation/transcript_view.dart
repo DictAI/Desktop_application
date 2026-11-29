@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/app_colors.dart';
 import '../data/dto/canonical_transcript_dto.dart';
 
 /// A sliver for a validated canonical transcript. Only visible text is laid out;
@@ -113,15 +114,21 @@ class _TranscriptViewState extends State<TranscriptView> {
         : '$label (${segment.speakerId})';
     final interval = '${_time(segment.startUs)} — ${_time(segment.endUs)}';
     final overlap = _overlaps[segmentIndex] != 0;
-    return Padding(
+    return Container(
       key: ValueKey('transcript-row-$segmentIndex-$chunk'),
-      padding: const EdgeInsets.symmetric(vertical: 12),
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFF211E32),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0x338F7CCC)),
+      ),
       child: Semantics(
         container: true,
         label:
             '$identity. $interval.'
-            '${overlap ? ' Перекрытие реплик.' : ''}'
-            '${chunk > 0 ? ' Продолжение реплики.' : ''}',
+            '${overlap ? ' Overlapping speech.' : ''}'
+            '${chunk > 0 ? ' Continued.' : ''}',
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -131,7 +138,13 @@ class _TranscriptViewState extends State<TranscriptView> {
                 runSpacing: 4,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Text(label, style: Theme.of(context).textTheme.labelLarge),
+                  Text(
+                    label,
+                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                      color: const Color(0xFFD1C2FF),
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                   if (label != segment.speakerId)
                     Text(
                       segment.speakerId,
@@ -143,19 +156,22 @@ class _TranscriptViewState extends State<TranscriptView> {
                   ),
                   if (overlap)
                     Text(
-                      'Перекрытие реплик',
+                      'Overlapping speech',
                       style: Theme.of(context).textTheme.labelMedium,
                     ),
                   if (chunk > 0)
                     Text(
-                      'Продолжение реплики',
+                      'Continued',
                       style: Theme.of(context).textTheme.labelMedium,
                     ),
                 ],
               ),
             ),
             const SizedBox(height: 8),
-            SelectableText(segment.text.substring(start, end)),
+            SelectableText(
+              segment.text.substring(start, end),
+              style: const TextStyle(color: AppColors.textPrimary, height: 1.5),
+            ),
           ],
         ),
       ),
@@ -169,7 +185,7 @@ class _TranscriptViewState extends State<TranscriptView> {
         ? const SliverToBoxAdapter(
             child: Padding(
               padding: EdgeInsets.symmetric(vertical: 12),
-              child: Text('Речь не обнаружена.'),
+              child: Text('No speech detected.'),
             ),
           )
         : SliverList.builder(

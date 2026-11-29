@@ -32,7 +32,7 @@ final class V2UploadApi {
         (unit) => unit != 0x09 && (unit < 0x20 || unit > 0x7e),
       )) {
         throw const ValidationException(
-          'Ключ загрузки содержит символы, недопустимые в HTTP-заголовке.',
+          'The upload key contains characters that are not allowed in HTTP headers.',
         );
       }
       await const WavValidator().validate(audioFile);
@@ -98,8 +98,8 @@ final class V2UploadApi {
   );
 
   static ApiFailure _invalidResponse(int? status) => ApiFailure(
-    'Сервер не вернул корректное подтверждение загрузки. '
-    'Сохраните исходный файл и параметры отправки.',
+    'The server did not return a valid upload confirmation. '
+    'Keep the original file and upload settings.',
     kind: ApiFailureKind.invalidResponse,
     statusCode: status,
   );

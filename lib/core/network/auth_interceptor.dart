@@ -65,7 +65,7 @@ final class AuthInterceptor extends Interceptor {
       try {
         await onUnauthorized?.call();
       } catch (_) {
-        failure ??= const ServerException('Сессия завершена. Войдите снова.');
+        failure ??= const ServerException('Your session ended. Sign in again.');
       }
     }
     handler.next(

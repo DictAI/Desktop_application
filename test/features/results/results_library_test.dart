@@ -565,7 +565,10 @@ void main() {
       await h.ready();
 
       await h.notifier.replay(draft.localId);
-      expect(h.state.blockedReplays[draft.localId], contains('Восстановление'));
+      expect(
+        h.state.blockedReplays[draft.localId],
+        contains('cannot be recovered'),
+      );
       expect(
         h.state.uploads.asData?.value.entries.single.state,
         PendingUploadState.pending,
@@ -686,11 +689,11 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Запись a'), findsOneWidget);
-      expect(find.textContaining('Без рабочего пространства'), findsOneWidget);
-      expect(find.textContaining('Результат недоступен'), findsOneWidget);
+      expect(find.text('Recording a'), findsOneWidget);
+      expect(find.textContaining('No workspace'), findsOneWidget);
+      expect(find.textContaining('Result unavailable'), findsOneWidget);
       expect(find.text('Summary PDF'), findsNothing);
-      await tester.tap(find.text('Открыть'));
+      await tester.tap(find.text('Recording a'));
       await tester.pumpAndSettle();
       expect(find.text('a / job v2'), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());

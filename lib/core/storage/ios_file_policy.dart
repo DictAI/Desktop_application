@@ -37,7 +37,7 @@ final class IosFilePolicy {
       return;
     }
     const unavailable = ValidationException(
-      'Не удалось защитить локальные файлы. Повторите попытку после разблокировки устройства.',
+      'Could not protect local files. Unlock your device and try again.',
     );
     try {
       final response = await _channel.invokeMethod<Object?>('protect', {

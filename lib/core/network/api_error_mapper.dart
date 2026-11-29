@@ -42,16 +42,16 @@ abstract final class ApiErrorMapper {
     String message;
     if (error.error is GatewayPolicyException) {
       kind = ApiFailureKind.requestPolicy;
-      message = 'Адрес запроса не соответствует настройкам сервера.';
+      message = 'The request address does not match the server settings.';
     } else if (error.type == DioExceptionType.badCertificate ||
         error.error is TlsException) {
       // The standard IO adapter wraps PKI/handshake failures as unknown.
       // Security failures must never become replayable incomplete transfers.
       kind = ApiFailureKind.transportSecurity;
-      message = 'Не удалось проверить защищённое соединение с сервером.';
+      message = 'Could not verify a secure connection to the server.';
     } else if (context.incompleteTransfer) {
       kind = ApiFailureKind.incompleteTransfer;
-      message = 'Файл получен не полностью. Сохранение недоступно.';
+      message = 'The file was incomplete and could not be saved.';
     } else if ({
       DioExceptionType.connectionTimeout,
       DioExceptionType.sendTimeout,
@@ -59,74 +59,77 @@ abstract final class ApiErrorMapper {
     }.contains(error.type)) {
       kind = ApiFailureKind.timeout;
       message =
-          'Сервер не ответил вовремя. Результат операции может быть неизвестен.';
+          'The server did not respond in time. The operation may still have completed.';
     } else if (error.type == DioExceptionType.cancel) {
       kind = ApiFailureKind.cancelled;
       message =
-          'Запрос приложения прерван. Серверная обработка могла продолжиться.';
+          'The request was cancelled. The server may still be processing it.';
     } else if (error.type == DioExceptionType.connectionError ||
         error.error is SocketException) {
       kind = ApiFailureKind.networkUnavailable;
-      message = 'Не удалось связаться с сервером. Проверьте подключение.';
+      message = 'Could not reach the server. Check your connection.';
     } else if (error.type == DioExceptionType.badResponse && status != null) {
       if (status >= 200 && status < 300) return null;
       final code = _errorCode(error.response?.data);
       (kind, message) = switch (status) {
         400 => (
           ApiFailureKind.badRequest,
-          'Сервер отклонил параметры запроса.',
+          'The server rejected the request parameters.',
         ),
         401 => (
           ApiFailureKind.unauthorized,
-          'Сессия недействительна. Войдите снова.',
+          'Your session is invalid. Sign in again.',
         ),
         403 => (
           ApiFailureKind.forbidden,
-          'Недостаточно прав для этого действия.',
+          'You do not have permission to do this.',
         ),
         404
             when context.resource == ApiResource.document &&
                 code == 'document unavailable' =>
           (
             ApiFailureKind.documentUnavailable,
-            'Документ пока недоступен. Проверьте состояние записи.',
+            'The document is not available yet. Check the recording status.',
           ),
         404 => (
           ApiFailureKind.notFound,
-          'Запрошенные данные не найдены или недоступны.',
+          'The requested data was not found or is unavailable.',
         ),
         409 => (
           ApiFailureKind.conflict,
-          'Запрос конфликтует с существующими данными.',
+          'The request conflicts with existing data.',
         ),
         429 => (
           ApiFailureKind.rateLimited,
-          'Сервер ограничил частоту запросов.',
+          'Too many requests. Try again later.',
         ),
-        500 => (ApiFailureKind.serverError, 'Внутренняя ошибка сервера.'),
+        500 => (
+          ApiFailureKind.serverError,
+          'The server encountered an internal error.',
+        ),
         502 => (
           ApiFailureKind.badGateway,
-          'Сервис за шлюзом временно недоступен.',
+          'The upstream service is temporarily unavailable.',
         ),
         503
             when context.resource == ApiResource.structuredTranscript &&
                 code == 'artifact unavailable' =>
           (
             ApiFailureKind.artifactUnavailable,
-            'Содержимое транскрипта временно недоступно.',
+            'The transcript is temporarily unavailable.',
           ),
         503 => (
           ApiFailureKind.serviceUnavailable,
-          'Сервис временно недоступен.',
+          'The service is temporarily unavailable.',
         ),
         _ => (
           ApiFailureKind.invalidResponse,
-          'Сервер вернул неожиданный ответ.',
+          'The server returned an unexpected response.',
         ),
       };
     } else {
       kind = ApiFailureKind.invalidResponse;
-      message = 'Не удалось прочитать ответ сервера.';
+      message = 'Could not read the server response.';
     }
 
     final actions = <ApiRecoveryAction>{};
@@ -166,13 +169,12 @@ abstract final class ApiErrorMapper {
   /// summary_error stays an open string in the future DTO. Never echo its value.
   static String? summaryFailureMessage(Object? code) => switch (code) {
     null => null,
-    'not_configured' => 'Сервис краткого содержания не настроен.',
+    'not_configured' => 'The summary service is not configured.',
     'input_limit' ||
-    'output_limit' => 'Краткое содержание недоступно из-за ограничения модели.',
-    'retry_exhausted' => 'Сервис не смог подготовить краткое содержание.',
-    'document_failure' =>
-      'Не удалось подготовить документ с кратким содержанием.',
-    _ => 'Краткое содержание недоступно.',
+    'output_limit' => 'The summary is unavailable because of a model limit.',
+    'retry_exhausted' => 'The service could not generate a summary.',
+    'document_failure' => 'Could not create the summary document.',
+    _ => 'The summary is unavailable.',
   };
 
   // Recognize only exact documented markers, never render backend messages.

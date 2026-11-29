@@ -108,7 +108,7 @@ Future<void> _check(WidgetTester tester) async {
   await tester.tap(
     find.descendant(
       of: find.byType(AlertDialog),
-      matching: find.widgetWithText(TextButton, 'Проверить состояние'),
+      matching: find.widgetWithText(TextButton, 'Check status'),
     ),
   );
   await tester.pumpAndSettle();
@@ -129,15 +129,15 @@ void main() {
       final container = await _mount(tester, adapter);
       expect(find.text('No participants yet'), findsOneWidget);
       expect(
-        find.textContaining('а не учётные записи или приглашения'),
+        find.textContaining('not accounts or invitations'),
         findsOneWidget,
       );
       expect(
-        find.textContaining('для записи без workspace — только владельца'),
+        find.textContaining('without a workspace, only the owner'),
         findsOneWidget,
       );
       expect(
-        find.textContaining('не пересылает готовое письмо'),
+        find.textContaining('does not resend an existing email'),
         findsOneWidget,
       );
       await _openAdd(tester);
@@ -222,7 +222,7 @@ void main() {
       await _action(tester, 'Add');
       expect(find.byType(AlertDialog), findsOneWidget);
       expect(
-        find.text('Контакт с таким email уже есть в рабочем пространстве.'),
+        find.text('A contact with this email already exists in the workspace.'),
         findsNWidgets(2),
       );
       expect(
@@ -253,7 +253,7 @@ void main() {
       await _action(tester, 'Add');
       expect(adapter.requests, hasLength(2));
       expect(
-        find.text('Контакт с таким email уже есть в рабочем пространстве.'),
+        find.text('A contact with this email already exists in the workspace.'),
         findsNWidgets(2),
       );
     },
@@ -366,7 +366,7 @@ void main() {
             .canRetryContactMutation,
         isFalse,
       );
-      expect(find.text('Повторить те же изменения'), findsNothing);
+      expect(find.text('Retry the same change'), findsNothing);
       final notifier = container.read(
         workspaceDetailProvider(_workspaceId).notifier,
       );
@@ -385,7 +385,7 @@ void main() {
             .canRetryContactMutation,
         isTrue,
       );
-      await _action(tester, 'Повторить те же изменения');
+      await _action(tester, 'Retry the same change');
       final posts = adapter.requests.where((r) => r.method == 'POST').toList();
       expect(posts, hasLength(2));
       expect(posts[1].data, posts[0].data);
@@ -410,7 +410,7 @@ void main() {
       await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
       await tester.pumpAndSettle();
       expect(
-        find.textContaining('Добавить контакт Contact contact@example.invalid'),
+        find.textContaining('Add contact Contact contact@example.invalid'),
         findsOneWidget,
       );
       expect(
@@ -419,7 +419,7 @@ void main() {
             .onPressed,
         isNull,
       );
-      await tester.tap(find.text('Проверить состояние'));
+      await tester.tap(find.text('Check status'));
       await tester.pumpAndSettle();
       expect(
         container
@@ -501,10 +501,12 @@ void main() {
         expect(state.needsContactReconciliation, isFalse);
         expect(state.canRetryContactMutation, isFalse);
         expect(state.participants, hasLength(missingTarget ? 0 : 2));
-        expect(find.text('Повторить те же изменения'), findsNothing);
+        expect(find.text('Retry the same change'), findsNothing);
         expect(
           find.textContaining(
-            missingTarget ? 'контакт уже удалён' : 'этим email уже существует',
+            missingTarget
+                ? 'contact was already removed'
+                : 'this email already exists',
           ),
           findsWidgets,
         );
@@ -534,7 +536,10 @@ void main() {
       await _mount(tester, adapter);
       await tester.tap(find.byTooltip('Remove contact'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('does not rename speakers'), findsOneWidget);
+      expect(
+        find.textContaining('change an existing transcript'),
+        findsOneWidget,
+      );
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
       expect(adapter.requests, hasLength(2));
@@ -586,7 +591,7 @@ void main() {
         hasLength(1),
       );
       expect(
-        find.text('Недостаточно прав для этого действия.'),
+        find.text('You do not have permission to do this.'),
         findsNWidgets(2),
       );
       expect(

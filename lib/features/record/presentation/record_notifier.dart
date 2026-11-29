@@ -120,7 +120,7 @@ final recordCaptureFactoryProvider = Provider<RecordCaptureFactory>(
     if (Platform.isIOS) {
       if (system) {
         throw const ValidationException(
-          'На iPhone доступна только запись микрофона.',
+          'Only microphone recording is available on iPhone.',
         );
       }
       return IosAudioCapture();
@@ -129,7 +129,9 @@ final recordCaptureFactoryProvider = Provider<RecordCaptureFactory>(
     if (Platform.isMacOS) {
       return system ? MacosAudioCapture() : MicrophoneCapture();
     }
-    throw const ValidationException('Запись недоступна на этой платформе.');
+    throw const ValidationException(
+      'Recording is unavailable on this platform.',
+    );
   },
 );
 
@@ -275,7 +277,7 @@ class RecordNotifier extends StateNotifier<RecordState> {
       state = state.copyWith(clearWorkspace: true);
     } else if (hasActiveOperation) {
       setWorkspaceContextError(
-        'Рабочее пространство удалено. Активная операция сохранена.',
+        'The workspace was deleted. The current operation was kept.',
       );
     } else {
       clearWorkspace();
@@ -343,7 +345,8 @@ class RecordNotifier extends StateNotifier<RecordState> {
             _fail(
               generation,
               ServerException(
-                event.message ?? 'Запись прервана. Доступный WAV сохранён.',
+                event.message ??
+                    'Recording was interrupted. The available WAV file was kept.',
               ),
             );
             unawaited(_cleanupCapture());
@@ -371,7 +374,7 @@ class RecordNotifier extends StateNotifier<RecordState> {
       if (capture.status != CaptureStatus.recording &&
           capture.status != CaptureStatus.paused) {
         throw const ServerException(
-          'Микрофон остановлен. Доступный WAV сохранён.',
+          'The microphone stopped. The available WAV file was kept.',
         );
       }
       state = state.copyWith(
@@ -412,7 +415,7 @@ class RecordNotifier extends StateNotifier<RecordState> {
             (capture.status != CaptureStatus.recording &&
                 capture.status != CaptureStatus.paused)) {
           throw const ServerException(
-            'Микрофон остановлен. Доступный WAV сохранён.',
+            'The microphone stopped. The available WAV file was kept.',
           );
         }
         state = state.copyWith(
@@ -475,7 +478,7 @@ class RecordNotifier extends StateNotifier<RecordState> {
       await _releaseCapture();
       if (!_currentSession(generation, session)) return;
       if (file == null) {
-        throw const ValidationException('Не удалось завершить запись WAV.');
+        throw const ValidationException('Could not finish the WAV recording.');
       }
       await _prepareAndSend(file, options, session, generation, appOwned: true);
     } on AppException catch (error) {
@@ -536,7 +539,7 @@ class RecordNotifier extends StateNotifier<RecordState> {
               : null);
       if (owned == null) {
         throw const ServerException(
-          'Не удалось определить файл записи для удаления.',
+          'Could not identify the recording file to delete.',
         );
       }
       if (_current(generation)) _discardSource = owned;
@@ -545,7 +548,7 @@ class RecordNotifier extends StateNotifier<RecordState> {
       if (type != FileSystemEntityType.notFound) {
         if (type != FileSystemEntityType.file) {
           throw const ServerException(
-            'Не удалось безопасно удалить файл записи.',
+            'Could not safely delete the recording file.',
           );
         }
         await owned.delete();
@@ -571,7 +574,7 @@ class RecordNotifier extends StateNotifier<RecordState> {
           discardPending: true,
           errorMessage: error is AppException
               ? error.message
-              : 'Не удалось удалить запись. Повторите удаление.',
+              : 'Could not delete the recording. Try again.',
         );
       }
       return false;

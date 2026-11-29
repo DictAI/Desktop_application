@@ -22,7 +22,7 @@ final class DownloadedFile {
     try {
       if (await _directory.exists()) await _directory.delete(recursive: true);
     } on FileSystemException {
-      throw const ServerException('Не удалось удалить временный файл.');
+      throw const ServerException('Could not delete the temporary file.');
     }
   }
 }
@@ -45,7 +45,7 @@ final class DocumentsApi {
   /// Local per-download disk budget for TXT/PDF, independent of wire format.
   final int maxDocumentBytes;
   static const _documentTooLarge = ValidationException(
-    'Документ превышает локальный лимит хранения.',
+    'The document exceeds the local storage limit.',
   );
 
   Future<DownloadedFile> getDocument(
@@ -281,7 +281,7 @@ final class DocumentsApi {
           _invalidResponse();
     } on FileSystemException {
       throw const ServerException(
-        'Не удалось сохранить файл в выбранном каталоге.',
+        'Could not save the file in the selected folder.',
       );
     } on AppException {
       rethrow;
@@ -306,7 +306,7 @@ final class DocumentsApi {
       }
       if (cleanupFailed) {
         throw const ServerException(
-          'Не удалось удалить незавершённый временный файл.',
+          'Could not delete the incomplete temporary file.',
         );
       }
     }
@@ -399,18 +399,16 @@ final class DocumentsApi {
     if (id.isEmpty ||
         id.trim() != id ||
         pathSegment && (id == '.' || id == '..')) {
-      throw const ValidationException(
-        'Не указан идентификатор записи или задачи.',
-      );
+      throw const ValidationException('The recording or job ID is missing.');
     }
   }
 
   static ApiFailure _invalidResponse() => ApiFailure(
-    'Сервер вернул некорректный файл или ответ загрузки.',
+    'The server returned an invalid file or download response.',
     kind: ApiFailureKind.invalidResponse,
   );
   static ApiFailure _incomplete() => ApiFailure(
-    'Файл получен не полностью. Повторите загрузку.',
+    'The file was incomplete. Download it again.',
     kind: ApiFailureKind.incompleteTransfer,
     actions: const [ApiRecoveryAction.retryRead],
   );

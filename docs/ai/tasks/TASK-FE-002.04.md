@@ -7,13 +7,191 @@ owner: "primary-agent"
 priority: "P1"
 delivery_stage: "ios"
 depends_on: ["TASK-FE-002.03"]
-scope: ["lib/features/auth/presentation/login_screen.dart", "test/features/auth/ios_login_layout_test.dart", "docs/ai/tasks/TASK-FE-002.04.md"]
-planned_paths: ["test/features/auth/ios_login_layout_test.dart"]
+scope: ["lib/core/shell/main_shell.dart", "lib/core/theme/app_colors.dart", "test/core/router/ios_navigation_test.dart", "lib/features/auth/presentation/login_screen.dart", "lib/features/auth/presentation/auth_notifier.dart", "test/features/auth/ios_login_layout_test.dart", "docs/ai/tasks/TASK-FE-002.04.md", "pubspec.yaml", "assets/auth/sobrano-mark.png", "assets/fonts/Manrope-Regular.ttf", "assets/fonts/Manrope-SemiBold.ttf", "assets/fonts/Manrope-Bold.ttf", "assets/fonts/Manrope-OFL.txt"]
+planned_paths: ["test/features/auth/ios_login_layout_test.dart", "assets/auth/sobrano-mark.png", "assets/fonts/Manrope-Regular.ttf", "assets/fonts/Manrope-SemiBold.ttf", "assets/fonts/Manrope-Bold.ttf", "assets/fonts/Manrope-OFL.txt"]
 reuses_tasks: ["TASK-FE-001.09", "TASK-FE-001.12", "TASK-FE-001.28", "TASK-FE-001.49"]
 implementation_selected: true
 ---
 
 # TASK-FE-002.04: Сделать мобильную навигацию и экран входа
+
+## Навигация и фон приложения — 2026-11-29
+
+### Result
+
+У мобильной навигации появилась компактная нижняя панель со стеклянным
+градиентом, микрофоном, папкой и документом. Свечение активной иконки
+использует фирменный фиолетовый. Боковое меню широких окон использует ту же
+палитру. LoginScreen и основной экран приложения используют общий тёмный
+фиолетовый градиент. Макет выполнен по текстовому описанию, GIF не открылся.
+[Независимый review](../reviews/REVIEW-FE-002.04-09.md) завершён.
+
+### Verification
+
+Cwd `/Users/verliiar/web_dict_ai`, macOS, Flutter 3.50.1 / Dart 3.14.0.
+Scoped `dart format --output=none --set-exit-if-changed`, `git diff --check` и
+`flutter analyze --no-pub --no-fatal-infos` PASS (четыре info об имеющихся
+импортах Material). `flutter build bundle --debug --no-pub` и `flutter_tester`
+с существующим in-process harness PASS. 63 теста, включая три ширины,
+клавиатуру, landscape, свечение и маршруты. Отрисовка панели проверена отдельно
+во Flutter-движке с размером 390×844. Нативный iPhone NOT RUN.
+
+## Единый стиль уведомлений входа и регистрации — 2026-11-29
+
+### Result
+
+Ошибки входа и регистрации выводятся в общей красной стеклянной плашке
+под карточкой. Ошибки полевой валидации остаются рядом с полями.
+409 регистрации сообщает о существующем аккаунте, 502/503 о временной
+недоступности сервера. Успешная регистрация переключает форму на Sign In
+и показывает зелёную версию плашки на четыре секунды. Размеры, позиция и
+анимация общие. Независимый [review](../reviews/REVIEW-FE-002.04-08.md)
+завершён. API, маршрут и создание сессии не изменены.
+
+### Verification
+
+Cwd `/Users/verliiar/web_dict_ai`, macOS, Flutter 3.50.1 / Dart 3.14.0.
+Scoped `dart format --output=none --set-exit-if-changed` и `git diff --check`
+PASS. Scoped `flutter analyze --no-pub --no-fatal-infos` PASS с двумя прежними
+info об импортах. `flutter build bundle --debug --no-pub` и `flutter_tester`
+с существующим in-process harness PASS. 63 теста, включая красные уведомления
+409/503/401, зелёное подтверждение, его исчезновение и полевую валидацию.
+Физический iPhone и симулятор NOT RUN.
+
+## Анимация карточки при сетевой ошибке — 2026-11-28
+
+### Result
+
+Карточка плавно поднимается при показе стеклянного уведомления и возвращается
+при сбросе ошибки. Длительность 320 мс, кривая easeInOutCubic. При системном
+уменьшении движения используется мгновенный переход. В коротком окне окно
+прокручивается к плашке после перехода, если ошибка ещё активна.
+Независимый [review](../reviews/REVIEW-FE-002.04-07.md) завершён.
+
+### Verification
+
+Cwd `/Users/verliiar/web_dict_ai`, macOS, Flutter 3.50.1 / Dart 3.14.0.
+Scoped `dart format --output=none --set-exit-if-changed` и `git diff --check`
+PASS. Scoped `flutter analyze --no-pub --no-fatal-infos` PASS с двумя прежними
+info об импортах. `flutter build bundle --debug --no-pub` и `flutter_tester`
+с существующим in-process harness PASS, 62 теста, включая промежуточную
+позицию карточки и сетевое уведомление с открытой клавиатурой.
+Проверка на симуляторе или iPhone NOT RUN.
+
+## Оформление и позиция уведомления — 2026-11-28
+
+### Result
+
+В `login_screen.dart` плашка сетевой ошибки использует общую стеклянную
+поверхность поля, красный акцент и размеры поля. Центр плашки находится на
+середине промежутка между низом карточки и нижней границей доступного экрана.
+При показе плашки карточка сдвигается вверх, чтобы освободить место. В коротком
+окне карточка и плашка прокручиваются вместе, при появлении ошибки выполняется
+прокрутка к уведомлению. Независимый [review](../reviews/REVIEW-FE-002.04-06.md)
+завершён.
+
+### Verification
+
+Cwd `/Users/verliiar/web_dict_ai`, macOS, Flutter 3.50.1 / Dart 3.14.0.
+
+| Проверка | Статус | Результат |
+|---|---|---|
+| Scoped `dart format --output=none --set-exit-if-changed`, `git diff --check` | PASS | Два изменённых Dart-файла и рабочий diff. |
+| Scoped `flutter analyze --no-pub --no-fatal-infos` | PASS | Без ошибок и предупреждений. Два прежних info об импорте Material. |
+| `flutter build bundle --debug --no-pub` и `flutter_tester` с существующим in-process harness | PASS | 62 теста. Проверены стеклянный градиент, красное свечение, размеры, центральное положение и прокрутка при открытой клавиатуре. |
+| iOS simulator / iPhone | NOT RUN | Нативный запуск в эту проверку не входил. |
+
+## Нижнее уведомление об ошибке соединения — 2026-11-28
+
+### Result
+
+Вход и регистрация получают тип сбоя из AuthState. Ошибка соединения и
+тайм-аут отображаются на английском в красной капсуле под карточкой и над
+нижней safe area или клавиатурой. Используется цвет индикатора ошибки поля.
+В коротком окне уведомление прокручивается, оставляя место форме. Остальные
+ошибки используют прежнее отображение. Независимый
+[review](../reviews/REVIEW-FE-002.04-05.md) завершён.
+
+### Verification
+
+Cwd `/Users/verliiar/web_dict_ai`, macOS, Flutter 3.50.1 / Dart 3.14.0.
+
+| Проверка | Статус | Результат |
+|---|---|---|
+| Scoped `dart format --output=none --set-exit-if-changed`, `git diff --check` | PASS | Изменённые файлы отформатированы, whitespace diagnostics отсутствуют. |
+| Scoped `flutter analyze --no-pub --no-fatal-infos` | PASS | Без ошибок и предупреждений. Два прежних info об импорте Material. |
+| `flutter build bundle --debug --no-pub` и локальный `flutter_tester` с существующим in-process harness | PASS | 62 теста, включая два сценария отказа сети на входе и регистрации с проверками цвета, формы, нижней позиции, клавиатуры и короткого окна. |
+| iOS simulator / iPhone | NOT RUN | Нативный запуск в эту проверку не входил. |
+
+## Уточнения оформления входа и регистрации — 2026-11-28
+
+### Result
+
+В `lib/features/auth/presentation/login_screen.dart` заголовок изменён на
+Sobrano, цвет фокуса совпадает с кнопкой Sign In, обводка и заливка переходят
+между состояниями за 320 мс, глаз сдвинут внутрь на 6 логических пикселей,
+сообщения под полями выровнены вправо. Половина свободного ряда вынесена
+вверх и половина вниз, чтобы два поля Sign In располагались по вертикальному
+центру трёх полей Sign Up. В `test/features/auth/ios_login_layout_test.dart`
+добавлены проверки геометрии, цвета, промежуточной подсветки и выравнивания
+сообщения. Независимый [review](../reviews/REVIEW-FE-002.04-04.md) завершён.
+
+### Verification
+
+Cwd `/Users/verliiar/web_dict_ai`, macOS, Flutter 3.50.1 / Dart 3.14.0.
+
+| Проверка | Статус | Результат |
+|---|---|---|
+| Scoped `dart format --output=none --set-exit-if-changed`, `git diff --check` | PASS | Изменённые файлы отформатированы, whitespace diagnostics отсутствуют. |
+| Scoped `flutter analyze --no-pub --no-fatal-infos` | PASS | Без ошибок и предупреждений. Два прежних info об импорте Material. |
+| `flutter build bundle --debug --no-pub` и локальный `flutter_tester` с существующим in-process harness | PASS | 60 тестов auth/navigation, включая новые утверждения в widget-тестах. |
+| Flutter engine smoke из debug bundle | PASS | Обе формы отрисованы, фокус и ошибки проверены. |
+| iOS simulator / iPhone | NOT RUN | Нативный запуск в эту проверку не входил. |
+
+## Редизайн входа и регистрации — 2026-11-28
+
+Выбранный объём — общий экран входа и регистрации, его локальные ресурсы и
+регрессии. Owner — /root. Основание — поручение пользователя от 2026-11-28.
+Критерии: центрированный знак без фона и название sobrano, Manrope, равная
+компоновка двух режимов, стеклянные поля со своими иконками, подписи над
+активными или заполненными полями, красное свечение и сообщения под невалидными
+полями, компактная кнопка и скруглённый переключатель, доступность на малых
+экранах с клавиатурой. Текущие auth API, маршруты и хранение сессии вне scope.
+
+
+### Verification
+
+Cwd `/Users/verliiar/web_dict_ai`, macOS, Flutter 3.50.1 / Dart 3.14.0.
+Команды Flutter использовали копию установленного SDK с доступной для записи
+директорией конфигурации и `--no-pub`.
+
+| Проверка | Статус | Результат |
+|---|---|---|
+| `dart format --output=none --set-exit-if-changed` на двух изменённых Dart-файлах | PASS | 0 необработанных файлов |
+| `flutter analyze --no-pub --no-fatal-infos` | PASS | Ошибок и предупреждений нет. 39 info об имеющихся импортах Material в текущей версии SDK. |
+| `flutter test --no-pub --reporter expanded test/features/auth test/core/router` | NOT RUN | Стандартный runner прервался при создании localhost socket до начала тестов. |
+| `flutter build bundle --debug --no-pub` и локальный `flutter_tester` с in-process harness для тех же четырёх suites | PASS | 60 тестов, 0 ошибок. Включены узкие экраны с масштабом 2× и клавиатурой, landscape, ввод, ошибки, регистрация, API и маршрутизация. |
+| `flutter build bundle --debug --no-pub` и `flutter_tester` с отдельным smoke entrypoint | PASS | Визуальная отрисовка с Manrope, прозрачным знаком и обоими видами свечения. Проверки размеров карточки, кнопок, фокуса и подтверждения. |
+| `git diff --check`, сравнение исходного пользовательского diff, проверка PNG и assets | PASS | Изначальные tracked правки совпадают с baseline, PNG 384×384 RGBA. |
+| `xcrun simctl list devices booted` | FAIL | Среда не подключается к CoreSimulatorService. |
+| iOS simulator / iPhone / VoiceOver smoke | NOT RUN | Симулятор недоступен в текущей среде. Физическое устройство не использовалось. |
+
+### Result
+
+В `lib/features/auth/presentation/login_screen.dart` обновлены карточка,
+знак и надпись sobrano, переключатель, стеклянные поля и кнопки. Состояния поля
+и сообщения об ошибках учтены при прокрутке и увеличении текста. На входе
+зарезервировано место выделенного ряда подтверждения, чтобы обычное переключение
+не перемещало границы карточки и кнопку. Длинное сообщение об ошибке может
+переноситься и расширять отведённое пространство.
+
+Обновлены `test/features/auth/ios_login_layout_test.dart` и `pubspec.yaml`.
+В `assets/auth` добавлен прозрачный PNG, перерисованный по прикреплённому
+референсу после недоступной локальной загрузки исходника. В `assets/fonts`
+добавлены три локальных начертания Manrope и лицензия. Серверные ошибки
+продолжают показываться общим баннером, полевые сообщения относятся к проверке
+ввода. Независимый [review](../reviews/REVIEW-FE-002.04-03.md) завершён.
+Исторические device gates и статус пользовательской приёмки не менялись.
 
 ## Интеграционная Verification / Result — 2026-11-17
 

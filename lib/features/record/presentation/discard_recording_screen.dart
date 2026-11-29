@@ -14,7 +14,7 @@ class DiscardRecordingScreen extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
       leading: BackButton(onPressed: () => _close(context, false)),
-      title: const Text('Отменить запись?'),
+      title: const Text('Discard recording?'),
     ),
     body: SafeArea(
       child: SingleChildScrollView(
@@ -26,7 +26,7 @@ class DiscardRecordingScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const Text(
-                  'Чтобы выйти, отмените текущую запись. Она будет удалена без отправки.',
+                  'To leave, discard the current recording. It will be deleted without being uploaded.',
                 ),
                 const SizedBox(height: 24),
                 FilledButton(
@@ -34,7 +34,7 @@ class DiscardRecordingScreen extends StatelessWidget {
                     minimumSize: const Size(48, 48),
                   ),
                   onPressed: () => _close(context, false),
-                  child: const Text('Остаться'),
+                  child: const Text('Stay'),
                 ),
                 const SizedBox(height: 12),
                 OutlinedButton(
@@ -44,7 +44,7 @@ class DiscardRecordingScreen extends StatelessWidget {
                   ),
                   onPressed: () => _close(context, true),
                   child: const Text(
-                    'Отменить запись и выйти',
+                    'Discard and leave',
                     textAlign: TextAlign.center,
                   ),
                 ),

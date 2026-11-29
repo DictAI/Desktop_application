@@ -16,7 +16,7 @@ final class WorkspaceApi {
 
   Future<WorkspacePage> getWorkspacesPage({int page = 1, int limit = 20}) {
     if (page < 1 || limit < 1 || limit > 100) {
-      throw const ValidationException('Недопустимые параметры страницы.');
+      throw const ValidationException('Invalid pagination settings.');
     }
     return _perform(
       () => _dio.get(
@@ -121,7 +121,7 @@ final class WorkspaceApi {
   }
 
   static ApiFailure _invalidResponse() => ApiFailure(
-    'Сервер вернул некорректные данные рабочего пространства.',
+    'The server returned invalid workspace data.',
     kind: ApiFailureKind.invalidResponse,
   );
 }

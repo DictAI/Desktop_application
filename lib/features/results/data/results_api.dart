@@ -30,7 +30,7 @@ final class ResultsApi {
   }) => _perform(() async {
     if (page < 1 || limit < 1) {
       throw const ValidationException(
-        'Номер страницы и размер должны быть положительными.',
+        'The page number and page size must be positive.',
       );
     }
     final response = await _dio.get<Object?>(
@@ -54,7 +54,7 @@ final class ResultsApi {
   Future<void> deleteResult(String audioId, {CancelToken? cancelToken}) =>
       _perform(() async {
         if (audioId.isEmpty) {
-          throw const ValidationException('Не указан идентификатор аудио.');
+          throw const ValidationException('The audio ID is missing.');
         }
         final response = await _dio.delete<Object?>(
           '/meetings/results/${Uri.encodeComponent(audioId)}',
@@ -110,7 +110,7 @@ final class ResultsApi {
       : ApiErrorMapper.fromDio(error) ?? _invalid;
 
   static final _invalid = ApiFailure(
-    'Не удалось прочитать ответ сервера.',
+    'Could not read the server response.',
     kind: ApiFailureKind.invalidResponse,
   );
 

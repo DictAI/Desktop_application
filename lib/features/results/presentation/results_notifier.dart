@@ -292,7 +292,7 @@ final class ResultsNotifier extends StateNotifier<ResultsState> {
         // erase the server page or offer a new POST for this receipt.
         if (_current && state.actionMessage == null) {
           state = state.copyWith(
-            actionMessage: 'Не удалось освободить место в журнале отправок.',
+            actionMessage: 'Could not free up space in upload history.',
             actionFailed: true,
           );
         }
@@ -326,7 +326,7 @@ final class ResultsNotifier extends StateNotifier<ResultsState> {
       // original key. An already accepted receipt returns without a new POST.
       await _session.submit(localId);
       if (!_current) return;
-      state = state.copyWith(actionMessage: 'Отправка принята сервером.');
+      state = state.copyWith(actionMessage: 'The server accepted the upload.');
       await refresh();
     } on AppException catch (error) {
       if (!_current) return;
@@ -433,7 +433,7 @@ final class ResultsNotifier extends StateNotifier<ResultsState> {
       if (_current) {
         state = state.copyWith(
           actionMessage:
-              'Результат удалён. Не удалось очистить локальный журнал.',
+              'The result was deleted, but local upload history could not be cleared.',
           actionFailed: true,
         );
       }

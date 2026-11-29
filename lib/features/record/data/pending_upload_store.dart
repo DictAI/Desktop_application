@@ -41,7 +41,7 @@ final class PendingUploadStore {
            applicationSupportDirectory ?? getApplicationSupportDirectory {
     if (!PendingUpload.validOwnerId(ownerId)) {
       throw const ValidationException(
-        'Недопустимый владелец журнала загрузок.',
+        'The upload history has an invalid owner.',
       );
     }
     if (maxEntries <= 0 || maxSourceBytes <= 0) {
@@ -63,17 +63,19 @@ final class PendingUploadStore {
   static final _submitting = <String>{};
   static final _random = Random.secure();
   static const _unavailable = ServerException(
-    'Не удалось открыть или сохранить журнал загрузок.',
+    'Could not read or save upload history.',
   );
   static const _entryUnavailable = ValidationException(
-    'Локальная запись отправки отсутствует или повреждена.',
+    'The local upload entry is missing or damaged.',
   );
   static const _sourceChanged = ValidationException(
-    'Сохранённый WAV отсутствует или изменён. Восстановление отправки недоступно.',
+    'The saved WAV file is missing or changed. This upload cannot be recovered.',
   );
-  static const _busy = ValidationException('Эта отправка уже выполняется.');
+  static const _busy = ValidationException(
+    'This upload is already in progress.',
+  );
   static const _conflict = ValidationException(
-    'Сохранённая отправка конфликтует с сервером. Повтор недоступен.',
+    'The saved upload conflicts with server data and cannot be retried.',
   );
 
   /// These local failures make this exact draft unsafe or impossible to send.
@@ -91,7 +93,7 @@ final class PendingUploadStore {
       (unit) => unit != 0x09 && (unit < 0x20 || unit > 0x7e),
     )) {
       throw const ValidationException(
-        'Ключ загрузки содержит символы, недопустимые в HTTP-заголовке.',
+        'The upload key contains characters that are not allowed in HTTP headers.',
       );
     }
     await _cleanup(owner);
@@ -100,19 +102,19 @@ final class PendingUploadStore {
       (entry) => entry.options.idempotencyKey == options.idempotencyKey,
     )) {
       throw const ValidationException(
-        'Отправка с этим ключом уже сохранена. Откройте её в журнале.',
+        'An upload with this key is already saved. Open it in upload history.',
       );
     }
     final length = await source.length();
     if (length <= 0 || length > WavValidator.maxFileBytes) {
       throw const ValidationException(
-        'Выберите непустой WAV размером до 1 GiB.',
+        'Select a non-empty WAV file up to 1 GiB.',
       );
     }
     final usage = await _usage(owner);
     if (usage.entries >= maxEntries || usage.bytes + length > maxSourceBytes) {
       throw const ValidationException(
-        'Журнал загрузок достиг лимита хранения.',
+        'Upload history has reached its storage limit.',
       );
     }
 
@@ -225,7 +227,7 @@ final class PendingUploadStore {
     _checkLocalId(localId);
     final entry = await _requireEntry(owner, localId);
     if (entry.state != PendingUploadState.accepted) {
-      throw const ValidationException('Исход отправки ещё не подтверждён.');
+      throw const ValidationException('The upload has not been confirmed yet.');
     }
     final directory = Directory('${owner.path}/$localId');
     _checkSession();
@@ -376,7 +378,7 @@ final class PendingUploadStore {
     );
     if (bytes.length > _maxMetadataBytes) {
       throw const ValidationException(
-        'Параметры загрузки превышают лимит журнала.',
+        'The upload settings exceed the history limit.',
       );
     }
     await file.writeAsBytes(bytes, flush: true);
@@ -526,7 +528,7 @@ Future<String> _readDigest(
   String? copyTo,
 ) async {
   const changed = ValidationException(
-    'Размер или содержимое WAV изменились при чтении.',
+    'The WAV file size or contents changed while it was being read.',
   );
   final source = File(path);
   final before = await source.stat();

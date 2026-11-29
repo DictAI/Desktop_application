@@ -425,6 +425,7 @@ void main() {
         'pagination': {'page': 1, 'limit': 20, 'total': 1, 'total_pages': 1},
       })
       ..accept();
+    reduceDecorativeMotion(tester);
     await tester.binding.setSurfaceSize(const Size(1280, 1000));
     addTearDown(() async {
       await tester.pumpWidget(const SizedBox.shrink());
@@ -446,8 +447,8 @@ void main() {
     await tester.tap(find.byIcon(Icons.stop_rounded));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
-    expect(find.text('Завершить запись?'), findsOneWidget);
-    await tester.tap(find.text('Продолжить запись'));
+    expect(find.text('Finish recording?'), findsOneWidget);
+    await tester.tap(find.text('Resume recording'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
     expect(capture.finishes, 0);
@@ -456,7 +457,7 @@ void main() {
     await tester.tap(find.byIcon(Icons.stop_rounded));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
-    await tester.tap(find.text('Завершить и отправить'));
+    await tester.tap(find.text('Finish and upload'));
     // Dialog futures use widget-test time. The real journal has filesystem
     // and isolate completions, so yield real I/O time between frames.
     for (
