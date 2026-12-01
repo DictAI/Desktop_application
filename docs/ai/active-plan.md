@@ -1,3 +1,32 @@
+# Разделение frontend/backend задач активации — 2026-12-01
+
+Уточнение пользователя: отдельные карточки для двух репозиториев. FE .29–.31
+сохраняют ID, только клиентский scope. Backend .47–.49 и supplemental plan
+подготовлены отдельно в `/tmp/sobrano-backend-email-activation` для переноса в
+read-only `/Users/verliiar/sobrano_backend`. Эти backend ID предварительные до
+повторной проверки/регистрации в исходном checkout. Только doc planning.
+Coordinator /root пишет FE карточки/план/реестр и пакет; reviewer — только отчёт.
+
+| ID | Owner | Path | State |
+|---|---|---|---|
+| REVIEW-FE-002.29-02 | /root/email_split_review | docs/ai/reviews/REVIEW-FE-002.29-02.md | created |
+
+# Планирование активации аккаунта по email — 2026-12-01
+
+Поручение пользователя: добавить задачи для обязательной активации после
+регистрации кодом из письма. Разрешено только планирование; реализация,
+изменение backend и публикация не выбраны. Исходный git status чистый,
+база frontend `3292041`, один worktree. Coordinator/planner /root единолично
+пишет эти три карточки, текущий план и реестр. Независимый reviewer получает
+только назначенный отчёт; исходники и остальные документы read-only.
+
+| ID | Owner | Path | State |
+|---|---|---|---|
+| TASK-FE-002.29 | /root | docs/ai/tasks/TASK-FE-002.29.md | created |
+| TASK-FE-002.30 | /root | docs/ai/tasks/TASK-FE-002.30.md | created |
+| TASK-FE-002.31 | /root | docs/ai/tasks/TASK-FE-002.31.md | created |
+| REVIEW-FE-002.29-01 | /root/email_activation_planning_review | docs/ai/reviews/REVIEW-FE-002.29-01.md | created |
+
 # Название и иконка Sobrano — 2026-12-01
 
 Поручение пользователя: название Sobrano, иконка из приложенного sobrano_logo.png.

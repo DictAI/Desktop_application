@@ -12,6 +12,57 @@ requirements_revision: "ios-2026-11-16"
 
 # PLAN-FE-002: DictAI для iOS/iPhone
 
+## Активация аккаунта кодом из письма — 2026-12-01
+
+Уточнение пользователя: задачи разделены между frontend и backend. FE .29 —
+только документ потребляемого API, FE .30 — клиентский API/state, FE .31 — UI/router.
+Backend .47 — модель/контракт, .48 — письма, .49 — обязательная активация/HTTP/E2E.
+Backend-карточки подготовлены отдельным пакетом `/tmp/sobrano-backend-email-activation`;
+в `/Users/verliiar/sobrano_backend` запись недоступна. До переноса ID предварительные.
+Новый review разделения: [REVIEW-FE-002.29-02](../reviews/REVIEW-FE-002.29-02.md).
+Историческое planning-review .29-01 относится к версии до разделения.
+
+Проверки разделения: Python 3 checker PASS для трёх FE и трёх BE карточек
+(frontmatter/ID/status/sections/dependencies/links), FE scopes/planned_paths
+и отсутствия локальных коллизий backend .47–.49. `git diff --check` PASS.
+Исходный backend status сопоставлен с baseline: посторонние staging/website/tools
+изменения сохранены, ни одного файла пакета туда не записано. Runtime checks
+NOT RUN: изменены только документы. Независимый review разделения завершён без actionable findings (.29-02).
+
+Пользователь поручил добавить задачи. Созданы только карточки; новые ID не входят
+в selected_tasks, реализация и изменения backend не выбраны. Planner/coordinator
+/root, будущие задачи draft до согласования контракта и готовности зависимостей.
+Отдельный план не создаётся: это продолжение auth в текущем iOS-плане.
+
+Текущий source baseline frontend `3292041`: регистрация возвращает в Sign In,
+pending/verify/resend отсутствуют. Read-only backend checkout sobrano_backend
+`377ed6b`: auth router не имеет verify/resend, login/refresh проверяют активность
+аккаунта, но это не evidence подтверждённого email. Production не проверен.
+
+| ID | Title | Status | Dependencies | Owner | Write scope |
+|---|---|---|---|---|---|
+| [TASK-FE-002.29](../tasks/TASK-FE-002.29.md) | Клиентский контракт готового API активации | draft | Backend TASK-002.47/.48/.49, внешние | /root | Новый документ контракта; точный path в карточке |
+| [TASK-FE-002.30](../tasks/TASK-FE-002.30.md) | API и состояния подтверждения email | draft | TASK-FE-002.29 | /root | AuthApi/DTO/state/interceptor и тесты; точные paths в карточке |
+| [TASK-FE-002.31](../tasks/TASK-FE-002.31.md) | Экран активации и полный сценарий | draft | TASK-FE-002.30 | /root | Login/screen/router и тесты/smoke; точные paths в карточке |
+
+Порядок: .29, затем .30, затем .31. Все общие auth/router файлы имеют одного
+последовательного writer; новые файлы перечислены в planned_paths. Завершение
+планирования не закрывает acceptance criteria будущих задач. Готовность backend,
+почты и физический E2E нельзя заменить тестами клиента. Backend task IDs .47–.49 подготовлены в отдельном пакете;
+код, инфраструктура и документы исходного backend checkout не меняются.
+
+### Verification / Result планирования активации
+
+Cwd всех doc checks: `/Users/verliiar/sobrano_frontend`, Git/Python 3.
+PASS: checker Python 3 проверил frontmatter/ID/статусы/owner, DAG .29 → .30 → .31,
+точные scopes/planned_paths, ссылки карточек, plan/registry и неизменность
+selected_tasks. `git diff --check` PASS; полный tracked diff и все три новых
+файла прочитаны через `git diff --no-index /dev/null <path>` (exit 1 означает
+наличие нового diff). Изменены только документы. Flutter/analyze/build/backend/mail/device: NOT RUN,
+это только документация. Независимый planning-review:
+[REVIEW-FE-002.29-01](../reviews/REVIEW-FE-002.29-01.md) завершён, actionable
+findings нет. Карточки остаются draft; функциональность не реализована.
+
 ## Название и иконка iOS — 2026-12-01
 
 Выбрана [TASK-FE-002.28](../tasks/TASK-FE-002.28.md), owner /root, status review.
