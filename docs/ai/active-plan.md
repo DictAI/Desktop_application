@@ -1,3 +1,51 @@
+# Название и иконка Sobrano — 2026-12-01
+
+Поручение пользователя: название Sobrano, иконка из приложенного sobrano_logo.png.
+Writer /root: ios/Runner/Info.plist, существующие PNG из
+ ios/Runner/Assets.xcassets/AppIcon.appiconset и task .28.
+Coordinator единолично пишет plan/registry. Reviewer только report .28-01.
+
+| ID | Owner | Path | State |
+|---|---|---|---|
+| TASK-FE-002.28 | /root | docs/ai/tasks/TASK-FE-002.28.md | created |
+| REVIEW-FE-002.28-01 | /root/ios_brand_review | docs/ai/reviews/REVIEW-FE-002.28-01.md | created |
+
+Файл sobrano_logo.png предоставлен локально; blocker получения bytes снят.
+Task status review: 15 PNG обновлены, actool/plist/размеры/opacity PASS;
+Simulator service недоступен, installed smoke NOT RUN.
+Owner полного review .28-02 /root/ios_icon_review; source scope прежний.
+
+| ID | Owner | Path | State |
+|---|---|---|---|
+| REVIEW-FE-002.28-02 | /root/ios_icon_review | docs/ai/reviews/REVIEW-FE-002.28-02.md | created |
+
+# Объединение реплик — 2026-12-01
+
+Прямое поручение пользователя. Status review: host tests 37/37 PASS, format PASS,
+analyze 42 info без errors/warnings. Независимое review завершено без findings.
+Physical NOT RUN.
+Coordinator/implementer /root, source write scope:
+lib/features/results/presentation/transcript_view.dart и
+ test/features/results/ios_transcript_test.dart. Учётные файлы пишет coordinator.
+
+| ID | Owner | Path | State |
+|---|---|---|---|
+| TASK-FE-002.27 | /root | docs/ai/tasks/TASK-FE-002.27.md | created |
+| REVIEW-FE-002.27-01 | /root/transcript_merge_review | docs/ai/reviews/REVIEW-FE-002.27-01.md | created |
+
+# Отдельная прокрутка результатов — 2026-12-01
+
+Поручение пользователя: отдельная прокрутка транскрипта и суммаризации.
+Status review: host runner 33/33 PASS; format PASS; analyze без errors/warnings
+(42 info). Physical smoke NOT RUN. Независимый review завершён, открытых findings нет.
+Owner /root; scope реализации: result_detail_screen.dart и ios_result_detail_test.dart
+в существующих results-каталогах. Учётные файлы — coordinator /root.
+
+| ID | Owner | Path | State |
+|---|---|---|---|
+| TASK-FE-002.26 | /root | docs/ai/tasks/TASK-FE-002.26.md | created |
+| REVIEW-FE-002.26-01 | /root/result_scroll_review | docs/ai/reviews/REVIEW-FE-002.26-01.md | created |
+
 # Интерфейс записи Sobrano — 2026-11-29
 
 Выбран пользователем в текущем поручении. Реализация и проверки завершены.

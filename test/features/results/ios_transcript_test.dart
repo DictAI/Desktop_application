@@ -17,10 +17,11 @@ Map<String, dynamic> _segment(
   String text, {
   int start = 0,
   int end = 1000000,
+  String speaker = 'UNKNOWN',
 }) => {
   'start_us': start,
   'end_us': end,
-  'speaker_id': 'UNKNOWN',
+  'speaker_id': speaker,
   'text': text,
   'confidence': null,
   'language': null,
@@ -111,6 +112,138 @@ void main() {
       semantics.dispose();
     },
   );
+
+  testWidgets('adjacent known speaker segments share text and time range', (
+    tester,
+  ) async {
+    final json = _fixture()
+      ..['duration_us'] = 10000000
+      ..['speakers'] = [(_fixture()['speakers'] as List).first]
+      ..['segments'] = [
+        _segment('Первая реплика.', speaker: 'speaker_1'),
+        _segment(
+          'Вторая реплика.',
+          speaker: 'speaker_1',
+          start: 1000000,
+          end: 2000000,
+        ),
+      ];
+    final original = jsonEncode(json);
+    final transcript = CanonicalTranscriptDto.fromJson(json);
+    await mount(tester, transcript, size: const Size(800, 1200));
+    expect(find.text('Speaker 1'), findsOneWidget);
+    expect(find.text('Первая реплика. Вторая реплика.'), findsOneWidget);
+    expect(find.text('00:00:00.000000 — 00:00:02.000000'), findsOneWidget);
+    expect(find.text('Overlapping speech'), findsNothing);
+    expect(transcript.segments, hasLength(2));
+    expect(transcript.segments.first.text, 'Первая реплика.');
+    expect(jsonEncode(json), original);
+    final editable = tester.state<EditableTextState>(
+      find.byType(EditableText).first,
+    );
+    expect(editable.widget.controller.text, 'Первая реплика. Вторая реплика.');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('speaker identity and interruptions preserve separate blocks', (
+    tester,
+  ) async {
+    final json = _fixture();
+    json['segments'] = [
+      _segment('One', speaker: 'speaker_1'),
+      _segment('Two', speaker: 'speaker_2', start: 1000000, end: 2000000),
+      _segment('Three', speaker: 'speaker_1', start: 2000000, end: 3000000),
+      _segment('Unknown one', start: 3000000, end: 4000000),
+      _segment('Unknown two', start: 4000000, end: 5000000),
+    ];
+    await mount(
+      tester,
+      CanonicalTranscriptDto.fromJson(json),
+      size: const Size(800, 1800),
+    );
+    expect(
+      tester
+          .widgetList<SelectableText>(find.byType(SelectableText))
+          .map((w) => w.data),
+      ['One', 'Two', 'Three', 'Unknown one', 'Unknown two'],
+    );
+    expect(find.text('Speaker 1'), findsNWidgets(2));
+    expect(find.text('Speaker 2'), findsOneWidget);
+    expect(find.text('UNKNOWN'), findsNWidgets(2));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('merged text remains bounded and preserves UTF-16 at joins', (
+    tester,
+  ) async {
+    final first = 'a' * (TranscriptView.textChunkLength - 2);
+    final json = _fixture()
+      ..['speakers'] = [(_fixture()['speakers'] as List).first]
+      ..['segments'] = [
+        _segment(first, speaker: 'speaker_1'),
+        _segment('😀b', speaker: 'speaker_1', start: 1000000, end: 2000000),
+      ];
+    await mount(
+      tester,
+      CanonicalTranscriptDto.fromJson(json),
+      size: const Size(1500, 1600),
+    );
+    final parts = tester
+        .widgetList<SelectableText>(find.byType(SelectableText))
+        .map((w) => w.data!)
+        .toList();
+    expect(parts, hasLength(2));
+    expect(parts.join(), '$first 😀b');
+    expect(
+      parts.every((part) => utf8.decode(utf8.encode(part)) == part),
+      isTrue,
+    );
+    expect(find.text('Speaker 1'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('large same-speaker run keeps lazy bounded visible chunks', (
+    tester,
+  ) async {
+    final json = _fixture()
+      ..['duration_us'] = 10000000000
+      ..['speakers'] = [(_fixture()['speakers'] as List).first]
+      ..['segments'] = List.generate(
+        10000,
+        (i) => _segment(
+          'Реплика $i.',
+          speaker: 'speaker_1',
+          start: i * 1000000,
+          end: (i + 1) * 1000000,
+        ),
+      );
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    await mount(
+      tester,
+      CanonicalTranscriptDto.fromJson(json),
+      controller: controller,
+    );
+    var parts = tester
+        .widgetList<SelectableText>(find.byType(SelectableText))
+        .toList();
+    expect(parts.length, lessThan(10));
+    expect(
+      parts.every((w) => w.data!.length <= TranscriptView.textChunkLength + 1),
+      isTrue,
+    );
+    expect(parts.first.data, startsWith('Реплика 0. Реплика 1.'));
+    for (var i = 0; i < 4; i++) {
+      controller.jumpTo(controller.position.maxScrollExtent);
+      await tester.pumpAndSettle();
+    }
+    parts = tester
+        .widgetList<SelectableText>(find.byType(SelectableText))
+        .toList();
+    expect(parts.last.data, endsWith('Реплика 9999.'));
+    expect(parts.length, lessThan(10));
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
     'microsecond offsets remain exact at the maximum schema integer',
@@ -219,7 +352,7 @@ void main() {
         isTrue,
       );
       expect(find.text('Continued'), findsOneWidget);
-      expect(find.text('00:00:00.000000 — 00:00:01.000000'), findsNWidgets(2));
+      expect(find.text('00:00:00.000000 — 00:00:01.000000'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

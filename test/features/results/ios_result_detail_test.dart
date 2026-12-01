@@ -45,6 +45,7 @@ class _DetailAdapter extends ScriptedAdapter {
   String summary = 'pending';
   String jobState = 'completed';
   bool noSpeech = false;
+  bool longTranscript = false;
   int structuredStatus = 200;
   int statusCode = 200;
   int summaryCode = 200;
@@ -67,6 +68,9 @@ class _DetailAdapter extends ScriptedAdapter {
         (jsonDecode(File('test/fixtures/canonical_v1.json').readAsStringSync())
                 as Map)[noSpeech ? 'no_speech' : 'speech']
             as Map<String, dynamic>;
+    if (longTranscript) {
+      fixture['segments'][0]['text'] = 'Long transcript line. ' * 2000;
+    }
     fixture['recording_id'] = _audio;
     fixture['job_id'] = jobId;
     fixture['processing_version'] = 'fixture-v1';
@@ -710,12 +714,30 @@ void main() {
     expect(uri.queryParameters, {'job_id': 'job?one&two'});
   });
 
-  Future<_Harness> mount(WidgetTester tester, {bool noSpeech = false}) async {
+  Future<_Harness> mount(
+    WidgetTester tester, {
+    bool noSpeech = false,
+    bool longContent = false,
+  }) async {
     await tester.binding.setSurfaceSize(const Size(320, 568));
     final h = (await tester.runAsync(_Harness.create))!;
     h.adapter
       ..noSpeech = noSpeech
-      ..summary = 'failed';
+      ..longTranscript = longContent
+      ..summary = longContent ? 'ready' : 'failed';
+    if (longContent) {
+      h.adapter.summaryText = '${'Summary line.\n' * 200}Summary end.';
+    }
+    final subscription = longContent
+        ? await tester.runAsync(() async {
+            final sub = h.container.listen(
+              resultDetailNotifierProvider(h.request()),
+              (_, __) {},
+            );
+            await h.until(h.request(), (s) => s.summary.asData?.value != null);
+            return sub;
+          })
+        : null;
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: h.container,
@@ -734,6 +756,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    subscription?.close();
     addTearDown(() async {
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.runAsync(h.close);
@@ -773,6 +796,78 @@ void main() {
           .speechState,
       CanonicalSpeechState.noSpeech,
     );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('summary and transcript scroll independently of the page', (
+    tester,
+  ) async {
+    final h = await mount(tester, longContent: true);
+    await tester.runAsync(
+      () => h.until(h.request(), (s) => s.summary.asData?.value != null),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      h.container
+          .read(resultDetailNotifierProvider(h.request()))
+          .progress!
+          .canonical!
+          .segments
+          .first
+          .text
+          .length,
+      greaterThan(40000),
+    );
+
+    ScrollableState scrollState(String key) => tester.state<ScrollableState>(
+      find
+          .descendant(
+            of: find.byKey(Key(key)),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+
+    final page = scrollState('result-detail-scroll').position;
+    final summary = scrollState('result-summary-scroll').position;
+    final transcript = scrollState('result-transcript-scroll').position;
+    for (final key in ['result-summary-scroll', 'result-transcript-scroll']) {
+      final view = find.byKey(Key(key));
+      final scrollbar = tester.widget<Scrollbar>(
+        find.ancestor(of: view, matching: find.byType(Scrollbar)).first,
+      );
+      expect(scrollbar.controller, isNotNull);
+      expect(scrollbar.controller!.positions.single, scrollState(key).position);
+    }
+    expect(summary.maxScrollExtent, greaterThan(0));
+    expect(transcript.maxScrollExtent, greaterThan(0));
+
+    await tester.ensureVisible(find.byKey(const Key('result-summary-scroll')));
+    await tester.pumpAndSettle();
+    final pageBeforeSummary = page.pixels;
+    await tester.drag(
+      find.byKey(const Key('result-summary-scroll')),
+      const Offset(0, -120),
+    );
+    await tester.pumpAndSettle();
+    expect(summary.pixels, greaterThan(0));
+    expect(transcript.pixels, 0);
+    expect(page.pixels, pageBeforeSummary);
+
+    await tester.ensureVisible(
+      find.byKey(const Key('result-transcript-scroll')),
+    );
+    await tester.pumpAndSettle();
+    final pageBeforeTranscript = page.pixels;
+    final summaryBeforeTranscript = summary.pixels;
+    await tester.drag(
+      find.byKey(const Key('result-transcript-scroll')),
+      const Offset(0, -120),
+    );
+    await tester.pumpAndSettle();
+    expect(transcript.pixels, greaterThan(0));
+    expect(summary.pixels, summaryBeforeTranscript);
+    expect(page.pixels, pageBeforeTranscript);
     expect(tester.takeException(), isNull);
   });
 

@@ -52,12 +52,29 @@ class ResultDetailScreen extends ConsumerWidget {
       );
 }
 
-class _Detail extends ConsumerWidget {
+class _Detail extends ConsumerStatefulWidget {
   const _Detail({required this.request});
   final ResultDetailKey request;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_Detail> createState() => _DetailState();
+}
+
+class _DetailState extends ConsumerState<_Detail> {
+  final _summaryController = ScrollController();
+  final _transcriptController = ScrollController();
+
+  ResultDetailKey get request => widget.request;
+
+  @override
+  void dispose() {
+    _summaryController.dispose();
+    _transcriptController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final provider = resultDetailNotifierProvider(request);
     final state = ref.watch(provider);
     final notifier = ref.read(provider.notifier);
@@ -207,9 +224,25 @@ class _Detail extends ConsumerWidget {
                               label: 'Summary',
                             ),
                             const SizedBox(height: 10),
-                            _Summary(
-                              state: state,
-                              retry: notifier.retrySummary,
+                            ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxHeight: (constraints.maxHeight * 0.45).clamp(
+                                  200.0,
+                                  480.0,
+                                ),
+                              ),
+                              child: Scrollbar(
+                                controller: _summaryController,
+                                child: SingleChildScrollView(
+                                  controller: _summaryController,
+                                  key: const Key('result-summary-scroll'),
+                                  primary: false,
+                                  child: _Summary(
+                                    state: state,
+                                    retry: notifier.retrySummary,
+                                  ),
+                                ),
+                              ),
                             ),
                           ],
                         ),
@@ -219,7 +252,29 @@ class _Detail extends ConsumerWidget {
                         icon: Icons.subject_rounded,
                         label: 'Transcript',
                       ),
-                      if (transcript == null) ...[
+                      if (transcript != null) ...[
+                        const SizedBox(height: 8),
+                        SizedBox(
+                          height: (constraints.maxHeight * 0.55).clamp(
+                            240.0,
+                            600.0,
+                          ),
+                          child: Scrollbar(
+                            controller: _transcriptController,
+                            child: CustomScrollView(
+                              controller: _transcriptController,
+                              key: const Key('result-transcript-scroll'),
+                              primary: false,
+                              slivers: [
+                                TranscriptView(
+                                  transcript: transcript,
+                                  padding: EdgeInsets.zero,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ] else ...[
                         const SizedBox(height: 8),
                         const _ResultPanel(
                           child: Text('The transcript is not available yet.'),
@@ -229,11 +284,6 @@ class _Detail extends ConsumerWidget {
                   ),
                 ),
               ),
-              if (transcript != null)
-                TranscriptView(
-                  transcript: transcript,
-                  padding: EdgeInsets.fromLTRB(gutter, 0, gutter, 20),
-                ),
             ],
           ),
         );

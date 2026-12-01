@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_colors.dart';
@@ -28,7 +26,8 @@ class TranscriptView extends StatefulWidget {
 class _TranscriptViewState extends State<TranscriptView> {
   late Map<String, String> _labels;
   late List<int> _rowStarts;
-  late Uint8List _overlaps;
+  late List<_SpeakerRun> _runs;
+  late List<int> _textStarts;
 
   @override
   void initState() {
@@ -53,23 +52,43 @@ class _TranscriptViewState extends State<TranscriptView> {
           CanonicalTranscriptDto.unknownSpeaker,
     };
     final segments = transcript.segments;
-    _rowStarts = List<int>.filled(segments.length + 1, 0);
-    _overlaps = Uint8List(segments.length);
+    _runs = [];
+    _textStarts = List<int>.filled(segments.length, 0);
     var previousMaxEnd = 0;
     for (var index = 0; index < segments.length; index++) {
       final segment = segments[index];
-      _rowStarts[index + 1] =
-          _rowStarts[index] +
-          (segment.text.length + TranscriptView.textChunkLength - 1) ~/
-              TranscriptView.textChunkLength;
-      if (segment.startUs < previousMaxEnd) _overlaps[index] = 1;
+      // UNKNOWN is not a person identity: adjacent unknown voices may differ.
+      final sameSpeaker =
+          index > 0 &&
+          segment.speakerId != CanonicalTranscriptDto.unknownSpeaker &&
+          segment.speakerId == segments[index - 1].speakerId;
+      if (!sameSpeaker) {
+        _runs.add(_SpeakerRun(index, segment.endUs));
+      }
+      final run = _runs.last;
+      if (sameSpeaker) {
+        _textStarts[index] = run.textLength + 1;
+        run.textLength++;
+      }
+      run.lastSegment = index;
+      run.textLength += segment.text.length;
+      if (segment.endUs > run.endUs) run.endUs = segment.endUs;
+      if (segment.startUs < previousMaxEnd) run.overlap = true;
       if (segment.endUs > previousMaxEnd) previousMaxEnd = segment.endUs;
+    }
+    _rowStarts = [0];
+    for (final run in _runs) {
+      _rowStarts.add(
+        _rowStarts.last +
+            (run.textLength + TranscriptView.textChunkLength - 1) ~/
+                TranscriptView.textChunkLength,
+      );
     }
   }
 
-  int _segmentForRow(int row) {
+  int _runForRow(int row) {
     var low = 0;
-    var high = widget.transcript.segments.length;
+    var high = _runs.length;
     while (low + 1 < high) {
       final middle = (low + high) ~/ 2;
       if (_rowStarts[middle] <= row) {
@@ -81,11 +100,42 @@ class _TranscriptViewState extends State<TranscriptView> {
     return low;
   }
 
-  static int _boundary(String text, int offset) {
-    if (offset >= text.length) return text.length;
+  // Materialize only the requested visible chunk, never an entire speaker run.
+  String _slice(_SpeakerRun run, int start, int end) {
+    var low = run.firstSegment;
+    var high = run.lastSegment + 1;
+    while (low + 1 < high) {
+      final middle = (low + high) ~/ 2;
+      if (_textStarts[middle] <= start) {
+        low = middle;
+      } else {
+        high = middle;
+      }
+    }
+    final buffer = StringBuffer();
+    var cursor = start;
+    for (var index = low; index <= run.lastSegment && cursor < end; index++) {
+      final text = widget.transcript.segments[index].text;
+      final localStart = cursor - _textStarts[index];
+      if (localStart < text.length) {
+        final localEnd = (end - _textStarts[index]).clamp(0, text.length);
+        buffer.write(text.substring(localStart, localEnd));
+        cursor += localEnd - localStart;
+      }
+      if (cursor < end && index < run.lastSegment) {
+        buffer.write(' ');
+        cursor++;
+      }
+    }
+    return buffer.toString();
+  }
+
+  int _boundary(_SpeakerRun run, int offset) {
+    if (offset >= run.textLength) return run.textLength;
     if (offset > 0) {
-      final previous = text.codeUnitAt(offset - 1);
-      final current = text.codeUnitAt(offset);
+      final pair = _slice(run, offset - 1, offset + 1);
+      final previous = pair.codeUnitAt(0);
+      final current = pair.codeUnitAt(1);
       if (previous >= 0xD800 &&
           previous <= 0xDBFF &&
           current >= 0xDC00 &&
@@ -97,30 +147,30 @@ class _TranscriptViewState extends State<TranscriptView> {
   }
 
   Widget _row(BuildContext context, int row) {
-    final segmentIndex = _segmentForRow(row);
+    final runIndex = _runForRow(row);
+    final run = _runs[runIndex];
+    final segmentIndex = run.firstSegment;
     final segment = widget.transcript.segments[segmentIndex];
-    final chunk = row - _rowStarts[segmentIndex];
-    final start = _boundary(
-      segment.text,
-      chunk * TranscriptView.textChunkLength,
-    );
-    final end = _boundary(
-      segment.text,
-      (chunk + 1) * TranscriptView.textChunkLength,
-    );
+    final chunk = row - _rowStarts[runIndex];
+    final start = _boundary(run, chunk * TranscriptView.textChunkLength);
+    final end = _boundary(run, (chunk + 1) * TranscriptView.textChunkLength);
     final label = _labels[segment.speakerId]!;
     final identity = label == segment.speakerId
         ? label
         : '$label (${segment.speakerId})';
-    final interval = '${_time(segment.startUs)} — ${_time(segment.endUs)}';
-    final overlap = _overlaps[segmentIndex] != 0;
+    final interval = '${_time(segment.startUs)} — ${_time(run.endUs)}';
+    final overlap = run.overlap;
+    final lastChunk = row + 1 == _rowStarts[runIndex + 1];
     return Container(
       key: ValueKey('transcript-row-$segmentIndex-$chunk'),
-      margin: const EdgeInsets.only(bottom: 8),
+      margin: EdgeInsets.only(bottom: lastChunk ? 8 : 0),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: const Color(0xFF211E32),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(chunk == 0 ? 16 : 0),
+          bottom: Radius.circular(lastChunk ? 16 : 0),
+        ),
         border: Border.all(color: const Color(0x338F7CCC)),
       ),
       child: Semantics(
@@ -138,23 +188,25 @@ class _TranscriptViewState extends State<TranscriptView> {
                 runSpacing: 4,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Text(
-                    label,
-                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                      color: const Color(0xFFD1C2FF),
-                      fontWeight: FontWeight.w700,
+                  if (chunk == 0)
+                    Text(
+                      label,
+                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                        color: const Color(0xFFD1C2FF),
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
-                  ),
-                  if (label != segment.speakerId)
+                  if (chunk == 0 && label != segment.speakerId)
                     Text(
                       segment.speakerId,
                       style: Theme.of(context).textTheme.labelMedium,
                     ),
-                  Text(
-                    interval,
-                    style: Theme.of(context).textTheme.labelMedium,
-                  ),
-                  if (overlap)
+                  if (chunk == 0)
+                    Text(
+                      interval,
+                      style: Theme.of(context).textTheme.labelMedium,
+                    ),
+                  if (chunk == 0 && overlap)
                     Text(
                       'Overlapping speech',
                       style: Theme.of(context).textTheme.labelMedium,
@@ -169,7 +221,7 @@ class _TranscriptViewState extends State<TranscriptView> {
             ),
             const SizedBox(height: 8),
             SelectableText(
-              segment.text.substring(start, end),
+              _slice(run, start, end),
               style: const TextStyle(color: AppColors.textPrimary, height: 1.5),
             ),
           ],
@@ -194,6 +246,16 @@ class _TranscriptViewState extends State<TranscriptView> {
             addAutomaticKeepAlives: false,
           ),
   );
+}
+
+class _SpeakerRun {
+  _SpeakerRun(this.firstSegment, this.endUs) : lastSegment = firstSegment;
+
+  final int firstSegment;
+  int lastSegment;
+  int endUs;
+  int textLength = 0;
+  bool overlap = false;
 }
 
 // Integer microseconds stay exact all the way to the UI, including large

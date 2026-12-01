@@ -3,7 +3,7 @@ id: "PLAN-FE-002"
 title: "DictAI для iOS/iPhone на существующем Flutter и batch API"
 status: "in_progress"
 owner: "primary-agent"
-selected_tasks: ["TASK-FE-002.01", "TASK-FE-002.02", "TASK-FE-002.03", "TASK-FE-002.04", "TASK-FE-002.05", "TASK-FE-002.06", "TASK-FE-002.07", "TASK-FE-002.08", "TASK-FE-002.09", "TASK-FE-002.10", "TASK-FE-002.11", "TASK-FE-002.12", "TASK-FE-002.13", "TASK-FE-002.14", "TASK-FE-002.15", "TASK-FE-002.16", "TASK-FE-002.17", "TASK-FE-002.18", "TASK-FE-002.19", "TASK-FE-002.20", "TASK-FE-002.21", "TASK-FE-002.22", "TASK-FE-002.23", "TASK-FE-002.24"]
+selected_tasks: ["TASK-FE-002.01", "TASK-FE-002.02", "TASK-FE-002.03", "TASK-FE-002.04", "TASK-FE-002.05", "TASK-FE-002.06", "TASK-FE-002.07", "TASK-FE-002.08", "TASK-FE-002.09", "TASK-FE-002.10", "TASK-FE-002.11", "TASK-FE-002.12", "TASK-FE-002.13", "TASK-FE-002.14", "TASK-FE-002.15", "TASK-FE-002.16", "TASK-FE-002.17", "TASK-FE-002.18", "TASK-FE-002.19", "TASK-FE-002.20", "TASK-FE-002.21", "TASK-FE-002.22", "TASK-FE-002.23", "TASK-FE-002.24", "TASK-FE-002.26", "TASK-FE-002.27", "TASK-FE-002.28"]
 planning_authorized: true
 implementation_authorized: true
 frontend_commit: "44ace4d"
@@ -11,6 +11,29 @@ requirements_revision: "ios-2026-11-16"
 ---
 
 # PLAN-FE-002: DictAI для iOS/iPhone
+
+## Название и иконка iOS — 2026-12-01
+
+Выбрана [TASK-FE-002.28](../tasks/TASK-FE-002.28.md), owner /root, status review.
+Установлены название Sobrano и все 15 PNG из предоставленного локального логотипа.
+actool compilation/plist/размеры/opacity PASS; Simulator service недоступен,
+полная сборка и installed smoke NOT RUN. Независимый [полный review](../reviews/REVIEW-FE-002.28-02.md) завершён без findings.
+
+## Объединение соседних реплик — 2026-12-01
+
+Выбрана [TASK-FE-002.27](../tasks/TASK-FE-002.27.md), owner /root, status review.
+Группировка по одинаковым соседним известным speaker ID только в отображении;
+DTO/API/экспорт сохраняются. Host tests 37/37, format PASS; analyze без
+errors/warnings (42 info). Независимое [review](../reviews/REVIEW-FE-002.27-01.md) завершено без findings;
+physical NOT RUN.
+
+## Отдельная прокрутка результатов — 2026-12-01
+
+Пользователь выбрал [TASK-FE-002.26](../tasks/TASK-FE-002.26.md): отдельные
+области прокрутки Summary и Transcript на экране результата. Owner /root,
+status review; host runner 33/33 PASS, format PASS, analyze без errors/warnings
+(42 SDK deprecation info). Независимый [review](../reviews/REVIEW-FE-002.26-01.md) завершён, открытых findings нет;
+physical smoke NOT RUN.
 
 ## Интерфейс Sobrano — 2026-11-29
 
