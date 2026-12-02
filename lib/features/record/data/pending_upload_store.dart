@@ -237,6 +237,17 @@ final class PendingUploadStore {
 
   Future<void> cleanup() => _withOwner(_cleanup);
 
+  /// Only after server-confirmed account deletion, using a separate live
+  /// cleanup lease after the upload session has been cancelled. The owner lock
+  /// serializes against any finishing journal writes. Never follows links.
+  Future<void> deleteAccountData() => _withOwner((owner) async {
+    await for (final entity in owner.list(followLinks: false)) {
+      _checkSession();
+      if (_basename(entity) == 'journal.lock') continue;
+      await entity.delete(recursive: true);
+    }
+  });
+
   Future<PendingUpload> _saveOutcome(Directory owner, PendingUpload entry) =>
       _lockOwner(owner, () async {
         final path = '${owner.path}/${entry.localId}/$_metadataName';

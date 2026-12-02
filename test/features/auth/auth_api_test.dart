@@ -87,14 +87,20 @@ void main() {
     () async {
       adapter.enqueue(201, {'message': 'password changed successfully'});
       adapter.enqueue(201, {'message': 'email changed successfully'});
-      await api.changePassword('  new password  ');
+      await api.changePassword(
+        '  new password  ',
+        currentPassword: '  old password  ',
+      );
       await api.changeEmail('new@example.invalid');
       expect(adapter.requests.map((r) => r.path), [
         '/auth/change-password',
         '/auth/change-email',
       ]);
       expect(adapter.requests.map((r) => r.data), [
-        {'new_password': '  new password  '},
+        {
+          'current_password': '  old password  ',
+          'new_password': '  new password  ',
+        },
         {'new_email': 'new@example.invalid'},
       ]);
       expect(

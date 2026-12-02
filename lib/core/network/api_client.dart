@@ -8,6 +8,7 @@ Dio createDio({
   required String baseUrl,
   required SecureStorage storage,
   Future<void> Function()? onUnauthorized,
+  bool Function(SessionCredential)? isDeletingCredential,
   bool enableNetworkDiagnostics = false,
   bool isDebugBuild = kDebugMode,
   void Function(String)? diagnosticSink,
@@ -31,7 +32,11 @@ Dio createDio({
 
   dio.interceptors.add(_GatewayPolicy(config));
   dio.interceptors.add(
-    AuthInterceptor(storage, onUnauthorized: onUnauthorized),
+    AuthInterceptor(
+      storage,
+      onUnauthorized: onUnauthorized,
+      isDeletingCredential: isDeletingCredential,
+    ),
   );
   if (kDebugMode && isDebugBuild && enableNetworkDiagnostics) {
     dio.interceptors.add(_SafeDiagnostics(diagnosticSink ?? debugPrint));

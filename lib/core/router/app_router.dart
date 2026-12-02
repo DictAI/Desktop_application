@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../shell/main_shell.dart';
 import '../../features/auth/presentation/login_screen.dart';
+import '../../features/auth/presentation/profile_screen.dart';
 import '../../features/record/presentation/record_exit_guard.dart';
 import '../../features/record/presentation/record_screen.dart';
 import '../../features/workspace/presentation/workspaces_screen.dart';
@@ -23,6 +24,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       final onLogin = state.matchedLocation == '/login';
 
       if (!hasToken && !onLogin) return '/login';
+      if (hasToken &&
+          ref.read(authNotifierProvider).deletingAccount &&
+          state.matchedLocation != '/profile') {
+        return '/profile';
+      }
       if (hasToken && onLogin) return '/record';
       return null;
     },
@@ -31,6 +37,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       ShellRoute(
         builder: (context, state, child) => MainShell(child: child),
         routes: [
+          GoRoute(
+            path: '/profile',
+            pageBuilder: (_, __) =>
+                const NoTransitionPage(child: ProfileScreen()),
+          ),
           GoRoute(
             path: '/record',
             onExit: (context) =>

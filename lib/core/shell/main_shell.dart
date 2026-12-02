@@ -36,11 +36,18 @@ class MainShell extends ConsumerWidget {
       path: '/results',
       accent: Color(0xFFB7A4FF),
     ),
+    _NavItem(
+      icon: Icons.person_outline_rounded,
+      label: 'Profile',
+      path: '/profile',
+      accent: Color(0xFFBEAAFF),
+    ),
   ];
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final router = GoRouter.of(context);
+    final deleting = ref.watch(authNotifierProvider).deletingAccount;
 
     final noticeHost = SystemNoticeHost.of(context);
     final layout = ListenableBuilder(
@@ -74,6 +81,7 @@ class MainShell extends ConsumerWidget {
                   items: _items,
                   selectedIndex: selectedIndex,
                   onSelected: (index) {
+                    if (deleting) return;
                     // Повторное нажатие сохраняет detail route и workspace query.
                     if (index != selectedIndex) context.go(_items[index].path);
                   },
@@ -119,6 +127,12 @@ class _ShellNotices extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final notices = SystemNoticeHost.of(context);
     ref.listen(batchSessionProvider, (previous, next) {
+      // Account deletion deliberately closes the ordinary batch session while
+      // preserving its signed DELETE retry identity. This is not auth expiry.
+      if (ref.read(authNotifierProvider).deletingAccount) {
+        notices?.clear();
+        return;
+      }
       final oldSession = previous?.asData?.value;
       if (oldSession != null && oldSession != next.asData?.value) {
         notices?.clear();
@@ -133,7 +147,9 @@ class _ShellNotices extends ConsumerWidget {
       }
     });
     ref.listen(authNotifierProvider, (_, next) {
-      if (next.status == AuthStatus.idle || next.status == AuthStatus.expired) {
+      if (next.deletingAccount ||
+          next.status == AuthStatus.idle ||
+          next.status == AuthStatus.expired) {
         notices?.clear();
       }
     });

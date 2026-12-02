@@ -442,6 +442,8 @@ void main() {
     await tester.tap(find.text('No workspace'));
     await tester.pumpAndSettle();
     expect(state().anonymous, isTrue);
+    await tester.ensureVisible(find.text('Upload Audio'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Upload Audio'));
     await tester.pumpAndSettle();
     expect(find.text('Drop a WAV file here'), findsOneWidget);

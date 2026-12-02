@@ -42,6 +42,7 @@ class _NavigationAdapter extends ScriptedAdapter {
       throw StateError('Unexpected mutation in navigation test');
     }
     return ScriptedAdapter.reply(200, switch (options.path) {
+      '/auth/me' => {'user_id': _ownerId, 'email': 'owner@example.invalid'},
       '/workspaces/' => {
         'data': [workspace],
         'pagination': {'page': 1, 'limit': 20, 'total': 1, 'total_pages': 1},
@@ -100,6 +101,10 @@ void main() {
               ],
             ),
             GoRoute(
+              path: '/profile',
+              builder: (_, __) => const SizedBox.expand(key: _content),
+            ),
+            GoRoute(
               path: '/results',
               builder: (_, __) => const SizedBox.expand(key: _content),
             ),
@@ -152,7 +157,7 @@ void main() {
     ) async {
       final router = await mount(tester, width: width);
       expect(find.byType(NavigationBar), findsOneWidget);
-      expect(find.byType(NavigationDestination), findsNWidgets(3));
+      expect(find.byType(NavigationDestination), findsNWidgets(4));
       expect(find.byTooltip('Log out'), findsOneWidget);
       expect(find.text('Log out'), findsNothing);
       expect(selected(tester), 0);
@@ -205,6 +210,7 @@ void main() {
         Icons.mic_rounded,
         Icons.folder_open_rounded,
         Icons.description_rounded,
+        Icons.person_outline_rounded,
       ];
       void expectGlowAt(int selectedIndex) {
         for (final (index, icon) in icons.indexed) {
@@ -235,6 +241,7 @@ void main() {
       for (final (index, path) in [
         (1, '/workspaces'),
         (2, '/results'),
+        (3, '/profile'),
         (0, '/record'),
       ]) {
         final previousX = tester.getCenter(dot).dx;
@@ -459,6 +466,11 @@ void main() {
         hasLength(1),
       );
       expect(adapter.requests.every((r) => r.method == 'GET'), isTrue);
+      await tester.tap(find.byType(NavigationDestination).at(3));
+      await tester.pumpAndSettle();
+      expect(router.routeInformationProvider.value.uri.path, '/profile');
+      expect(find.text('owner@example.invalid'), findsOneWidget);
+      expect(selected(tester), 3);
       await tester.tap(find.byTooltip('Log out'));
       await tester.pumpAndSettle();
       expect(router.routeInformationProvider.value.uri.path, '/login');

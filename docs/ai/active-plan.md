@@ -1,3 +1,36 @@
+# Повторная проверка стандартным Flutter runner — 2026-12-02
+
+Пользователь прислал полный terminal output: `flutter analyze --no-fatal-infos`
+PASS (44 info), `flutter test` FAIL (840 passed / 1 failed). Единственный
+failure: anonymous_flow_test.dart:447, Upload Audio вне viewport, поэтому tap
+не открывает modal. Git add/continue/push из цепочки && не выполнялись.
+В рамках текущего исправления интеграции /root добавляет ensureVisible перед
+этим tap, сохраняет все ожидания; source приложения не меняется.
+Reviewer /root/rebase_review — read-only delta, findings фиксирует coordinator
+в существующем REVIEW-FE-002.25-02. Scope расширен только на две строки fixture,
+обновлённый source/test diff и evidence текущего rebase. Приёмка не назначается.
+
+# Разрешение rebase 8201bb1 — 2026-12-02
+
+Поручение пользователя: сохранить обе стороны, выполнить проверки и независимый
+read-only review, завершить rebase и push origin main без force/skip.
+База origin/main b19d2f9; локальный commit 8201bb1; autostash ac38c25 (.DS_Store).
+Coordinator/implementer /root — единственный writer конфликтов и учётных файлов.
+Reviewer /root/rebase_review — полностью read-only, findings передаёт координатору.
+Scope: девять конфликтующих файлов, весь автоматически объединённый diff
+8201bb1 поверх b19d2f9, сохранность задач .25–.31 и platform config.
+Новые задачи реализации не выбраны; .25 остаётся review, .29–.31 planning only.
+
+| ID | Owner | Path | Reservation |
+|---|---|---|---|
+| REVIEW-FE-002.25-02 | /root/rebase_review | docs/ai/reviews/REVIEW-FE-002.25-02.md | created |
+
+Проверки объединения: direct Dart analyze 0 errors/warnings (44 info);
+49 isolated host suites: 840 PASS / 1 environment socket FAIL. Обычные Flutter
+analyze/test blocked environment. Итоговый [review](reviews/REVIEW-FE-002.25-02.md)
+и [source/test/platform diff](reviews/DIFF-REBASE-8201bb1.patch) сохранены.
+Git staging отказал: `.git/index.lock` Operation not permitted, rebase/push blocked.
+
 # Разделение frontend/backend задач активации — 2026-12-01
 
 Уточнение пользователя: отдельные карточки для двух репозиториев. FE .29–.31
@@ -74,6 +107,21 @@ Owner /root; scope реализации: result_detail_screen.dart и ios_result
 |---|---|---|---|
 | TASK-FE-002.26 | /root | docs/ai/tasks/TASK-FE-002.26.md | created |
 | REVIEW-FE-002.26-01 | /root/result_scroll_review | docs/ai/reviews/REVIEW-FE-002.26-01.md | created |
+
+# Profile — 2026-11-30
+
+Пользователь выбрал страницу Profile: email, смена пароля и удаление аккаунта
+по актуальному backend 377ed6b. Coordinator/implementer: /root; sole writer
+общих router/shell/providers/auth/network и учётных документов. Реализация
+в review: 106 host tests PASS, analyzer без errors/warnings; independent delta review
+завершён, F01–F04 fixed, открытых findings нет. Status review, не accepted.
+[Отчёт](reviews/REVIEW-FE-002.25-01.md), исторический локальный diff `reviews/DIFF-FE-002.25.patch` (untracked). Посторонние
+изменения сохранены; baseline `/tmp/sobrano-profile-baseline`.
+
+| ID | Owner | Path | Reservation |
+|---|---|---|---|
+| TASK-FE-002.25 | /root | docs/ai/tasks/TASK-FE-002.25.md | created |
+| REVIEW-FE-002.25-01 | /root/profile_review | docs/ai/reviews/REVIEW-FE-002.25-01.md | created |
 
 # Интерфейс записи Sobrano — 2026-11-29
 

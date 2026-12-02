@@ -3,7 +3,7 @@ id: "PLAN-FE-002"
 title: "DictAI для iOS/iPhone на существующем Flutter и batch API"
 status: "in_progress"
 owner: "primary-agent"
-selected_tasks: ["TASK-FE-002.01", "TASK-FE-002.02", "TASK-FE-002.03", "TASK-FE-002.04", "TASK-FE-002.05", "TASK-FE-002.06", "TASK-FE-002.07", "TASK-FE-002.08", "TASK-FE-002.09", "TASK-FE-002.10", "TASK-FE-002.11", "TASK-FE-002.12", "TASK-FE-002.13", "TASK-FE-002.14", "TASK-FE-002.15", "TASK-FE-002.16", "TASK-FE-002.17", "TASK-FE-002.18", "TASK-FE-002.19", "TASK-FE-002.20", "TASK-FE-002.21", "TASK-FE-002.22", "TASK-FE-002.23", "TASK-FE-002.24", "TASK-FE-002.26", "TASK-FE-002.27", "TASK-FE-002.28"]
+selected_tasks: ["TASK-FE-002.01", "TASK-FE-002.02", "TASK-FE-002.03", "TASK-FE-002.04", "TASK-FE-002.05", "TASK-FE-002.06", "TASK-FE-002.07", "TASK-FE-002.08", "TASK-FE-002.09", "TASK-FE-002.10", "TASK-FE-002.11", "TASK-FE-002.12", "TASK-FE-002.13", "TASK-FE-002.14", "TASK-FE-002.15", "TASK-FE-002.16", "TASK-FE-002.17", "TASK-FE-002.18", "TASK-FE-002.19", "TASK-FE-002.20", "TASK-FE-002.21", "TASK-FE-002.22", "TASK-FE-002.23", "TASK-FE-002.24", "TASK-FE-002.25", "TASK-FE-002.26", "TASK-FE-002.27", "TASK-FE-002.28"]
 planning_authorized: true
 implementation_authorized: true
 frontend_commit: "44ace4d"
@@ -85,6 +85,21 @@ physical NOT RUN.
 status review; host runner 33/33 PASS, format PASS, analyze без errors/warnings
 (42 SDK deprecation info). Независимый [review](../reviews/REVIEW-FE-002.26-01.md) завершён, открытых findings нет;
 physical smoke NOT RUN.
+
+## Согласование rebase — 2026-12-02
+
+Локальная .25 интегрирована с upstream .26–.31; статусы новых задач сохранены.
+Direct Dart analyze: 0 errors/warnings, 44 info; 49 isolated host suites:
+840 PASS / 1 socket environment FAIL. Обычные Flutter analyze/test ограничены
+средой. [Review текущего объединения](../reviews/REVIEW-FE-002.25-02.md).
+Git index остаётся unmerged: среда запрещает запись `.git/index.lock`;
+rebase/push не завершены. Status accepted не назначается.
+
+## Profile — 2026-11-30
+
+| Task | Status | Scope |
+|---|---|---|
+| [TASK-FE-002.25](../tasks/TASK-FE-002.25.md) | review | Profile, password, account deletion по backend 377ed6b; 106 tests PASS, independent review complete |
 
 ## Интерфейс Sobrano — 2026-11-29
 

@@ -5,8 +5,13 @@ import '../error/app_exception.dart';
 final class AuthInterceptor extends Interceptor {
   final SecureStorage _storage;
   final Future<void> Function()? onUnauthorized;
+  final bool Function(SessionCredential)? isDeletingCredential;
 
-  AuthInterceptor(this._storage, {this.onUnauthorized});
+  AuthInterceptor(
+    this._storage, {
+    this.onUnauthorized,
+    this.isDeletingCredential,
+  });
 
   static const _publicPaths = {'/auth/login', '/auth/register'};
   static const _revisionKey = 'dictai.credentialRevision';
@@ -53,6 +58,15 @@ final class AuthInterceptor extends Interceptor {
           header is String &&
           header.startsWith('Bearer ')) {
         final credential = (token: header.substring(7), revision: revision);
+        // Deletion revokes ordinary routes immediately. Their late 401 must
+        // not destroy the signed identity needed for idempotent DELETE retry.
+        // A rejected DELETE still follows the normal expiry/logout path.
+        if (!(err.requestOptions.method == 'DELETE' &&
+                err.requestOptions.uri.path == '/auth/me') &&
+            isDeletingCredential?.call(credential) == true) {
+          handler.next(err);
+          return;
+        }
         await _storage.deleteCredentialIfCurrent(
           credential,
           onMatch: () => matched = true,

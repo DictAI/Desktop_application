@@ -17,11 +17,13 @@ class AuthState {
   final AuthStatus status;
   final String? errorMessage;
   final ApiFailureKind? failureKind;
+  final bool deletingAccount;
 
   const AuthState({
     this.status = AuthStatus.idle,
     this.errorMessage,
     this.failureKind,
+    this.deletingAccount = false,
   });
 }
 
@@ -39,6 +41,52 @@ class AuthNotifier extends StateNotifier<AuthState> {
   int _operation = 0;
   bool _locallySignedOut = false;
   bool _refreshing = false;
+  SessionCredential? _deletingCredential;
+
+  bool isDeletingCredential(SessionCredential credential) =>
+      _deletingCredential == credential;
+
+  /// Stop capture, polling, cached views and renewal before DELETE can revoke
+  /// ordinary routes. The existing JWT is retained for explicit retries only.
+  Future<SessionCredential?> beginAccountDeletion({
+    bool Function()? isCurrent,
+  }) async {
+    final operation = ++_operation;
+    _renewal?.cancel();
+    _renewal = null;
+    // A failed storage read must allow the next validity probe to rearm renewal.
+    _scheduledRevision = null;
+    // Fence refresh BEFORE reading. A credential CAS already queued in secure
+    // storage drains before this read; a later refresh reply cannot enqueue one.
+    final credential = await _storage.readCredential();
+    if (!_current(operation) || _locallySignedOut || credential == null) {
+      return null;
+    }
+    if (isCurrent?.call() == false) {
+      // Preparation outlived its caller without starting server deletion.
+      // Restore renewal for the unchanged live login session.
+      final claims = _claims(credential.token);
+      if (_deletingCredential == null && claims != null) {
+        _scheduledRevision = null;
+        _schedule(credential, claims.expiration);
+      }
+      return null;
+    }
+    _deletingCredential = credential;
+    _expiration?.cancel();
+    _scheduledRevision = null;
+    final claims = _claims(credential.token);
+    if (claims != null) {
+      final remaining = claims.expiration.difference(_now());
+      _expiration = Timer(
+        remaining.isNegative ? Duration.zero : remaining,
+        () => unawaited(_expire(credential)),
+      );
+    }
+    state = const AuthState(status: AuthStatus.loading, deletingAccount: true);
+    return credential;
+  }
+
   static const _lead = Duration(minutes: 5);
   static const _expired = AuthState(
     status: AuthStatus.expired,
@@ -60,7 +108,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
         unawaited(_expire(credential));
         return false;
       }
-      _schedule(credential, claims.expiration);
+      if (_deletingCredential == null) _schedule(credential, claims.expiration);
       return true;
     } on AppException {
       return false;
@@ -109,6 +157,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
     if (!_current(operation)) return;
     _locallySignedOut = false;
+    _deletingCredential = null;
     state = const AuthState(status: AuthStatus.success);
     onSuccess();
   }
@@ -146,6 +195,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
   Future<void> logout() async {
     final operation = ++_operation;
     _locallySignedOut = true;
+    _deletingCredential = null;
     _clearTimers();
     state = const AuthState(status: AuthStatus.loading);
     try {
@@ -172,7 +222,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
     if (_current(operation) &&
         !_locallySignedOut &&
-        state.status != AuthStatus.loading) {
+        (state.status != AuthStatus.loading || state.deletingAccount)) {
       _locallySignedOut = true;
       _clearTimers();
       state = _storage.credentialCleanupPending
@@ -191,16 +241,18 @@ class AuthNotifier extends StateNotifier<AuthState> {
       if (await _storage.deleteCredentialIfCurrent(credential) &&
           _current(operation) &&
           !_locallySignedOut &&
-          state.status != AuthStatus.loading) {
+          (state.status != AuthStatus.loading || state.deletingAccount)) {
         _locallySignedOut = true;
+        _deletingCredential = null;
         _clearTimers();
         state = _expired;
       }
     } on AppException catch (error) {
       if (_current(operation) &&
           !_locallySignedOut &&
-          state.status != AuthStatus.loading) {
+          (state.status != AuthStatus.loading || state.deletingAccount)) {
         _locallySignedOut = true;
+        _deletingCredential = null;
         _clearTimers();
         state = AuthState(
           status: AuthStatus.error,
@@ -257,6 +309,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       // A confirmed unchanged credential retains its expiry timer.
       if (_current(operation) && _storage.credentialCleanupPending) {
         _locallySignedOut = true;
+        _deletingCredential = null;
         _clearTimers();
         state = AuthState(
           status: AuthStatus.error,

@@ -1,0 +1,2002 @@
+diff --git a/lib/core/network/api_client.dart b/lib/core/network/api_client.dart
+index f7c506d..b68c617 100644
+--- a/lib/core/network/api_client.dart
++++ b/lib/core/network/api_client.dart
+@@ -8,6 +8,7 @@ Dio createDio({
+   required String baseUrl,
+   required SecureStorage storage,
+   Future<void> Function()? onUnauthorized,
++  bool Function(SessionCredential)? isDeletingCredential,
+   bool enableNetworkDiagnostics = false,
+   bool isDebugBuild = kDebugMode,
+   void Function(String)? diagnosticSink,
+@@ -31,7 +32,11 @@ Dio createDio({
+ 
+   dio.interceptors.add(_GatewayPolicy(config));
+   dio.interceptors.add(
+-    AuthInterceptor(storage, onUnauthorized: onUnauthorized),
++    AuthInterceptor(
++      storage,
++      onUnauthorized: onUnauthorized,
++      isDeletingCredential: isDeletingCredential,
++    ),
+   );
+   if (kDebugMode && isDebugBuild && enableNetworkDiagnostics) {
+     dio.interceptors.add(_SafeDiagnostics(diagnosticSink ?? debugPrint));
+diff --git a/lib/core/network/auth_interceptor.dart b/lib/core/network/auth_interceptor.dart
+index 1f4a9cd..7ed7c5f 100644
+--- a/lib/core/network/auth_interceptor.dart
++++ b/lib/core/network/auth_interceptor.dart
+@@ -5,8 +5,13 @@ import '../error/app_exception.dart';
+ final class AuthInterceptor extends Interceptor {
+   final SecureStorage _storage;
+   final Future<void> Function()? onUnauthorized;
++  final bool Function(SessionCredential)? isDeletingCredential;
+ 
+-  AuthInterceptor(this._storage, {this.onUnauthorized});
++  AuthInterceptor(
++    this._storage, {
++    this.onUnauthorized,
++    this.isDeletingCredential,
++  });
+ 
+   static const _publicPaths = {'/auth/login', '/auth/register'};
+   static const _revisionKey = 'dictai.credentialRevision';
+@@ -53,6 +58,15 @@ final class AuthInterceptor extends Interceptor {
+           header is String &&
+           header.startsWith('Bearer ')) {
+         final credential = (token: header.substring(7), revision: revision);
++        // Deletion revokes ordinary routes immediately. Their late 401 must
++        // not destroy the signed identity needed for idempotent DELETE retry.
++        // A rejected DELETE still follows the normal expiry/logout path.
++        if (!(err.requestOptions.method == 'DELETE' &&
++                err.requestOptions.uri.path == '/auth/me') &&
++            isDeletingCredential?.call(credential) == true) {
++          handler.next(err);
++          return;
++        }
+         await _storage.deleteCredentialIfCurrent(
+           credential,
+           onMatch: () => matched = true,
+diff --git a/lib/core/router/app_router.dart b/lib/core/router/app_router.dart
+index 7efe0ec..2f8bb0a 100644
+--- a/lib/core/router/app_router.dart
++++ b/lib/core/router/app_router.dart
+@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
+ import 'package:go_router/go_router.dart';
+ import '../shell/main_shell.dart';
+ import '../../features/auth/presentation/login_screen.dart';
++import '../../features/auth/presentation/profile_screen.dart';
+ import '../../features/record/presentation/record_exit_guard.dart';
+ import '../../features/record/presentation/record_screen.dart';
+ import '../../features/workspace/presentation/workspaces_screen.dart';
+@@ -23,6 +24,11 @@ final routerProvider = Provider<GoRouter>((ref) {
+       final onLogin = state.matchedLocation == '/login';
+ 
+       if (!hasToken && !onLogin) return '/login';
++      if (hasToken &&
++          ref.read(authNotifierProvider).deletingAccount &&
++          state.matchedLocation != '/profile') {
++        return '/profile';
++      }
+       if (hasToken && onLogin) return '/record';
+       return null;
+     },
+@@ -31,6 +37,11 @@ final routerProvider = Provider<GoRouter>((ref) {
+       ShellRoute(
+         builder: (context, state, child) => MainShell(child: child),
+         routes: [
++          GoRoute(
++            path: '/profile',
++            pageBuilder: (_, __) =>
++                const NoTransitionPage(child: ProfileScreen()),
++          ),
+           GoRoute(
+             path: '/record',
+             onExit: (context) =>
+diff --git a/lib/core/shell/main_shell.dart b/lib/core/shell/main_shell.dart
+index a51a3ce..55c2efd 100644
+--- a/lib/core/shell/main_shell.dart
++++ b/lib/core/shell/main_shell.dart
+@@ -36,11 +36,18 @@ class MainShell extends ConsumerWidget {
+       path: '/results',
+       accent: Color(0xFFB7A4FF),
+     ),
++    _NavItem(
++      icon: Icons.person_outline_rounded,
++      label: 'Profile',
++      path: '/profile',
++      accent: Color(0xFFBEAAFF),
++    ),
+   ];
+ 
+   @override
+   Widget build(BuildContext context, WidgetRef ref) {
+     final router = GoRouter.of(context);
++    final deleting = ref.watch(authNotifierProvider).deletingAccount;
+ 
+     final noticeHost = SystemNoticeHost.of(context);
+     final layout = ListenableBuilder(
+@@ -74,6 +81,7 @@ class MainShell extends ConsumerWidget {
+                   items: _items,
+                   selectedIndex: selectedIndex,
+                   onSelected: (index) {
++                    if (deleting) return;
+                     // Повторное нажатие сохраняет detail route и workspace query.
+                     if (index != selectedIndex) context.go(_items[index].path);
+                   },
+@@ -119,6 +127,12 @@ class _ShellNotices extends ConsumerWidget {
+   Widget build(BuildContext context, WidgetRef ref) {
+     final notices = SystemNoticeHost.of(context);
+     ref.listen(batchSessionProvider, (previous, next) {
++      // Account deletion deliberately closes the ordinary batch session while
++      // preserving its signed DELETE retry identity. This is not auth expiry.
++      if (ref.read(authNotifierProvider).deletingAccount) {
++        notices?.clear();
++        return;
++      }
+       final oldSession = previous?.asData?.value;
+       if (oldSession != null && oldSession != next.asData?.value) {
+         notices?.clear();
+@@ -133,7 +147,9 @@ class _ShellNotices extends ConsumerWidget {
+       }
+     });
+     ref.listen(authNotifierProvider, (_, next) {
+-      if (next.status == AuthStatus.idle || next.status == AuthStatus.expired) {
++      if (next.deletingAccount ||
++          next.status == AuthStatus.idle ||
++          next.status == AuthStatus.expired) {
+         notices?.clear();
+       }
+     });
+diff --git a/lib/features/auth/data/auth_api.dart b/lib/features/auth/data/auth_api.dart
+index 3d8d4bd..2c497c0 100644
+--- a/lib/features/auth/data/auth_api.dart
++++ b/lib/features/auth/data/auth_api.dart
+@@ -4,6 +4,7 @@ import '../../../core/network/api_error_mapper.dart';
+ import 'dto/login_request.dart';
+ import 'dto/login_response.dart';
+ import 'dto/register_request.dart';
++import 'dto/account_profile.dart';
+ 
+ /// A01–A05 through shared authenticated Dio. No token storage or auto-login.
+ final class AuthApi {
+@@ -24,11 +25,38 @@ final class AuthApi {
+     return LoginResponse.fromJson(data);
+   });
+ 
+-  Future<void> changePassword(String newPassword) => _message(
+-    '/auth/change-password',
+-    {'new_password': newPassword},
+-    status: 201,
+-  );
++  Future<void> changePassword(
++    String newPassword, {
++    required String currentPassword,
++  }) => _message('/auth/change-password', {
++    'current_password': currentPassword,
++    'new_password': newPassword,
++  }, status: 201);
++
++  Future<AccountProfile> profile({CancelToken? cancelToken}) =>
++      _perform(() async {
++        final response = await _dio.get<Object?>(
++          '/auth/me',
++          cancelToken: cancelToken,
++        );
++        if (response.statusCode != 200 ||
++            response.data is! Map<String, dynamic>) {
++          throw const FormatException('Invalid profile response');
++        }
++        return AccountProfile.fromJson(response.data! as Map<String, dynamic>);
++      });
++
++  Future<void> deleteAccount({CancelToken? cancelToken}) => _perform(() async {
++    final response = await _dio.delete<Object?>(
++      '/auth/me',
++      cancelToken: cancelToken,
++    );
++    if (response.statusCode != 200 ||
++        response.data is! Map ||
++        (response.data! as Map)['status'] != 'deleted') {
++      throw const FormatException('Unconfirmed account deletion');
++    }
++  });
+ 
+   Future<void> changeEmail(String newEmail) =>
+       _message('/auth/change-email', {'new_email': newEmail}, status: 201);
+@@ -64,6 +92,12 @@ final class AuthApi {
+       rethrow;
+     } on DioException catch (error) {
+       if (error.error is AppException) throw error.error! as AppException;
++      if (error.response?.statusCode == 400 &&
++          error.requestOptions.path == '/auth/change-password' &&
++          error.response?.data is Map &&
++          (error.response!.data as Map)['code'] == 'invalid_current_password') {
++        throw const ValidationException('The current password is incorrect.');
++      }
+       throw ApiErrorMapper.fromDio(error) ?? _invalid;
+     } on FormatException {
+       throw _invalid;
+diff --git a/lib/features/auth/data/dto/account_profile.dart b/lib/features/auth/data/dto/account_profile.dart
+new file mode 100644
+index 0000000..277d163
+--- /dev/null
++++ b/lib/features/auth/data/dto/account_profile.dart
+@@ -0,0 +1,20 @@
++final class AccountProfile {
++  const AccountProfile({required this.userId, required this.email});
++
++  final String userId;
++  final String email;
++
++  factory AccountProfile.fromJson(Map<String, dynamic> json) {
++    final id = json['user_id'];
++    final email = json['email'];
++    if (id is! String ||
++        !RegExp(
++          r'^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$',
++        ).hasMatch(id) ||
++        email is! String ||
++        email.trim().isEmpty) {
++      throw const FormatException('Invalid account profile');
++    }
++    return AccountProfile(userId: id, email: email);
++  }
++}
+diff --git a/lib/features/auth/presentation/auth_notifier.dart b/lib/features/auth/presentation/auth_notifier.dart
+index 47382c2..0bb7517 100644
+--- a/lib/features/auth/presentation/auth_notifier.dart
++++ b/lib/features/auth/presentation/auth_notifier.dart
+@@ -17,11 +17,13 @@ class AuthState {
+   final AuthStatus status;
+   final String? errorMessage;
+   final ApiFailureKind? failureKind;
++  final bool deletingAccount;
+ 
+   const AuthState({
+     this.status = AuthStatus.idle,
+     this.errorMessage,
+     this.failureKind,
++    this.deletingAccount = false,
+   });
+ }
+ 
+@@ -39,6 +41,52 @@ class AuthNotifier extends StateNotifier<AuthState> {
+   int _operation = 0;
+   bool _locallySignedOut = false;
+   bool _refreshing = false;
++  SessionCredential? _deletingCredential;
++
++  bool isDeletingCredential(SessionCredential credential) =>
++      _deletingCredential == credential;
++
++  /// Stop capture, polling, cached views and renewal before DELETE can revoke
++  /// ordinary routes. The existing JWT is retained for explicit retries only.
++  Future<SessionCredential?> beginAccountDeletion({
++    bool Function()? isCurrent,
++  }) async {
++    final operation = ++_operation;
++    _renewal?.cancel();
++    _renewal = null;
++    // A failed storage read must allow the next validity probe to rearm renewal.
++    _scheduledRevision = null;
++    // Fence refresh BEFORE reading. A credential CAS already queued in secure
++    // storage drains before this read; a later refresh reply cannot enqueue one.
++    final credential = await _storage.readCredential();
++    if (!_current(operation) || _locallySignedOut || credential == null) {
++      return null;
++    }
++    if (isCurrent?.call() == false) {
++      // Preparation outlived its caller without starting server deletion.
++      // Restore renewal for the unchanged live login session.
++      final claims = _claims(credential.token);
++      if (_deletingCredential == null && claims != null) {
++        _scheduledRevision = null;
++        _schedule(credential, claims.expiration);
++      }
++      return null;
++    }
++    _deletingCredential = credential;
++    _expiration?.cancel();
++    _scheduledRevision = null;
++    final claims = _claims(credential.token);
++    if (claims != null) {
++      final remaining = claims.expiration.difference(_now());
++      _expiration = Timer(
++        remaining.isNegative ? Duration.zero : remaining,
++        () => unawaited(_expire(credential)),
++      );
++    }
++    state = const AuthState(status: AuthStatus.loading, deletingAccount: true);
++    return credential;
++  }
++
+   static const _lead = Duration(minutes: 5);
+   static const _expired = AuthState(
+     status: AuthStatus.expired,
+@@ -60,7 +108,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
+         unawaited(_expire(credential));
+         return false;
+       }
+-      _schedule(credential, claims.expiration);
++      if (_deletingCredential == null) _schedule(credential, claims.expiration);
+       return true;
+     } on AppException {
+       return false;
+@@ -109,6 +157,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
+     }
+     if (!_current(operation)) return;
+     _locallySignedOut = false;
++    _deletingCredential = null;
+     state = const AuthState(status: AuthStatus.success);
+     onSuccess();
+   }
+@@ -146,6 +195,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
+   Future<void> logout() async {
+     final operation = ++_operation;
+     _locallySignedOut = true;
++    _deletingCredential = null;
+     _clearTimers();
+     state = const AuthState(status: AuthStatus.loading);
+     try {
+@@ -172,7 +222,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
+     }
+     if (_current(operation) &&
+         !_locallySignedOut &&
+-        state.status != AuthStatus.loading) {
++        (state.status != AuthStatus.loading || state.deletingAccount)) {
+       _locallySignedOut = true;
+       _clearTimers();
+       state = _storage.credentialCleanupPending
+@@ -191,16 +241,18 @@ class AuthNotifier extends StateNotifier<AuthState> {
+       if (await _storage.deleteCredentialIfCurrent(credential) &&
+           _current(operation) &&
+           !_locallySignedOut &&
+-          state.status != AuthStatus.loading) {
++          (state.status != AuthStatus.loading || state.deletingAccount)) {
+         _locallySignedOut = true;
++        _deletingCredential = null;
+         _clearTimers();
+         state = _expired;
+       }
+     } on AppException catch (error) {
+       if (_current(operation) &&
+           !_locallySignedOut &&
+-          state.status != AuthStatus.loading) {
++          (state.status != AuthStatus.loading || state.deletingAccount)) {
+         _locallySignedOut = true;
++        _deletingCredential = null;
+         _clearTimers();
+         state = AuthState(
+           status: AuthStatus.error,
+@@ -257,6 +309,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
+       // A confirmed unchanged credential retains its expiry timer.
+       if (_current(operation) && _storage.credentialCleanupPending) {
+         _locallySignedOut = true;
++        _deletingCredential = null;
+         _clearTimers();
+         state = AuthState(
+           status: AuthStatus.error,
+diff --git a/lib/features/auth/presentation/profile_notifier.dart b/lib/features/auth/presentation/profile_notifier.dart
+new file mode 100644
+index 0000000..422085b
+--- /dev/null
++++ b/lib/features/auth/presentation/profile_notifier.dart
+@@ -0,0 +1,195 @@
++import 'dart:async';
++import 'package:dio/dio.dart';
++import 'package:flutter_riverpod/flutter_riverpod.dart';
++import '../../../core/error/app_exception.dart';
++import '../../../core/storage/secure_storage.dart';
++import '../../../shared/providers/providers.dart';
++import '../../record/data/pending_upload_store.dart';
++import '../data/auth_api.dart';
++import '../data/dto/account_profile.dart';
++import 'auth_notifier.dart';
++
++class ProfileState {
++  const ProfileState({
++    this.profile,
++    this.loading = false,
++    this.busy = false,
++    this.deletionPending = false,
++    this.error,
++    this.notice,
++  });
++  final AccountProfile? profile;
++  final bool loading, busy, deletionPending;
++  final String? error, notice;
++}
++
++class ProfileNotifier extends StateNotifier<ProfileState> {
++  ProfileNotifier(
++    this._api,
++    this._storage,
++    this._auth, {
++    required Future<void> Function(String, bool Function()) clearLocalData,
++  }) : _clearLocalData = clearLocalData,
++       super(const ProfileState());
++  final AuthApi _api;
++  final SecureStorage _storage;
++  final AuthNotifier _auth;
++  final Future<void> Function(String, bool Function()) _clearLocalData;
++  final _cancel = CancelToken();
++  int _generation = 0;
++  bool _closed = false;
++  bool _confirmedDeleted = false;
++  SessionCredential? _credential;
++  bool _current(int generation) =>
++      mounted && !_closed && generation == _generation;
++
++  Future<void> load() async {
++    if (state.loading || state.busy || state.deletionPending || _closed) return;
++    final generation = ++_generation;
++    state = const ProfileState(loading: true);
++    try {
++      final profile = await _api.profile(cancelToken: _cancel);
++      if (_current(generation)) state = ProfileState(profile: profile);
++    } on AppException catch (error) {
++      if (_current(generation)) state = ProfileState(error: error.message);
++    }
++  }
++
++  Future<bool> changePassword(String current, String password) async {
++    if (state.busy || state.deletionPending || _closed) return false;
++    final generation = ++_generation;
++    final profile = state.profile;
++    state = ProfileState(profile: profile, busy: true);
++    try {
++      await _api.changePassword(password, currentPassword: current);
++      if (!_current(generation)) return false;
++      state = ProfileState(
++        profile: profile,
++        notice: 'Password changed successfully.',
++      );
++      return true;
++    } on AppException catch (error) {
++      if (_current(generation)) {
++        state = ProfileState(profile: profile, error: error.message);
++      }
++      return false;
++    }
++  }
++
++  /// Called only by explicit confirmation, or the explicit retry control.
++  Future<void> deleteAccount() async {
++    if (state.busy || state.loading || _closed) return;
++    final generation = ++_generation;
++    final profile = state.profile;
++    if (profile == null) return;
++    state = ProfileState(
++      profile: profile,
++      busy: true,
++      deletionPending: state.deletionPending,
++    );
++    try {
++      final credential = await _auth.beginAccountDeletion(
++        isCurrent: () => _current(generation),
++      );
++      if (!_current(generation)) return;
++      if (credential == null ||
++          (_credential != null && _credential != credential)) {
++        throw const UnauthorizedException();
++      }
++      _credential = credential;
++      state = ProfileState(profile: profile, busy: true, deletionPending: true);
++      if (!_confirmedDeleted) {
++        await _api.deleteAccount(cancelToken: _cancel);
++        if (!_current(generation)) return;
++        _confirmedDeleted = true;
++      }
++      // No journal/cache cleanup before the authoritative deleted response.
++      await _clearLocalData(profile.userId, () => _current(generation));
++      if (!_current(generation)) return;
++      if (await _storage.readCredential() != credential ||
++          !_current(generation)) {
++        return;
++      }
++      // Existing logout closes session providers and removes JWT/email/key.
++      await _auth.logout();
++    } on AppException catch (error) {
++      if (!_current(generation)) return;
++      state = ProfileState(
++        profile: profile,
++        deletionPending: _credential != null,
++        error: _confirmedDeleted
++            ? 'Your account was deleted. Local data could not be cleared. Retry cleanup.'
++            : '${error.message} Deletion is not confirmed. Retry deletion to check or complete it.',
++      );
++    } catch (_) {
++      if (_current(generation)) {
++        state = ProfileState(
++          profile: profile,
++          deletionPending: _credential != null,
++          error: _confirmedDeleted
++              ? 'Your account was deleted. Local data could not be cleared. Retry cleanup.'
++              : 'Deletion is not confirmed. Retry deletion to check or complete it.',
++        );
++      }
++    }
++  }
++
++  void closeSession() {
++    if (_closed) return;
++    _closed = true;
++    _generation++;
++    _cancel.cancel();
++    state = const ProfileState();
++  }
++
++  @override
++  void dispose() {
++    _closed = true;
++    _generation++;
++    _cancel.cancel();
++    super.dispose();
++  }
++}
++
++// Kept alive during a pending deletion, even if a browser/back navigation tries
++// to leave the page. Auth redirects route that session back to Profile.
++final profileNotifierProvider =
++    StateNotifierProvider.autoDispose<ProfileNotifier, ProfileState>((ref) {
++      final support = ref.read(batchApplicationSupportDirectoryProvider);
++      final policy = ref.read(iosFilePolicyProvider);
++      final notifier = ProfileNotifier(
++        ref.read(authApiProvider),
++        ref.read(secureStorageProvider),
++        ref.read(authNotifierProvider.notifier),
++        clearLocalData: (owner, isCurrent) => PendingUploadStore(
++          ownerId: owner,
++          isCurrentSession: isCurrent,
++          applicationSupportDirectory: support,
++          filePolicy: policy,
++        ).deleteAccountData(),
++      );
++      KeepAliveLink? deletionLease;
++      // Retain the controller before the first secure-storage await. Otherwise
++      // leaving Profile during preparation could dispose the only DELETE caller.
++      final removeActivityListener = notifier.addListener((state) {
++        if (state.busy || state.deletionPending) {
++          deletionLease ??= ref.keepAlive();
++        } else {
++          deletionLease?.close();
++          deletionLease = null;
++        }
++      }, fireImmediately: false);
++      ref.onDispose(removeActivityListener);
++      ref.listen(authNotifierProvider, (_, next) {
++        if (next.deletingAccount) {
++          deletionLease ??= ref.keepAlive();
++        } else {
++          notifier.closeSession();
++          deletionLease?.close();
++          if (next.status == AuthStatus.success) ref.invalidateSelf();
++        }
++      });
++      ref.listen(sessionNotifierProvider, (_, __) => notifier.closeSession());
++      unawaited(notifier.load());
++      return notifier;
++    });
+diff --git a/lib/features/auth/presentation/profile_screen.dart b/lib/features/auth/presentation/profile_screen.dart
+new file mode 100644
+index 0000000..09c2858
+--- /dev/null
++++ b/lib/features/auth/presentation/profile_screen.dart
+@@ -0,0 +1,270 @@
++import 'dart:convert';
++import 'package:flutter/material.dart';
++import 'package:flutter_riverpod/flutter_riverpod.dart';
++import '../../../core/theme/app_colors.dart';
++import '../../../core/theme/glass_widgets.dart';
++import 'profile_notifier.dart';
++
++class ProfileScreen extends ConsumerStatefulWidget {
++  const ProfileScreen({super.key});
++  @override
++  ConsumerState<ProfileScreen> createState() => _ProfileScreenState();
++}
++
++class _ProfileScreenState extends ConsumerState<ProfileScreen> {
++  final _form = GlobalKey<FormState>();
++  final _current = TextEditingController();
++  final _password = TextEditingController();
++  final _confirm = TextEditingController();
++  final _visible = [false, false, false];
++
++  @override
++  void dispose() {
++    _current.dispose();
++    _password.dispose();
++    _confirm.dispose();
++    super.dispose();
++  }
++
++  Future<void> _changePassword() async {
++    if (!_form.currentState!.validate()) return;
++    FocusScope.of(context).unfocus();
++    final changed = await ref
++        .read(profileNotifierProvider.notifier)
++        .changePassword(_current.text, _password.text);
++    if (!mounted || !changed) return;
++    _current.clear();
++    _password.clear();
++    _confirm.clear();
++    _form.currentState!.reset();
++  }
++
++  Future<void> _delete() async {
++    FocusScope.of(context).unfocus();
++    final confirmed = await showDialog<bool>(
++      context: context,
++      builder: (context) => GlassDialog(
++        title: 'Delete account?',
++        content: const Text(
++          'This permanently deletes your account, your workspaces, recordings, transcripts and summaries. Workspaces owned by other people are kept. This cannot be undone.',
++        ),
++        actions: [
++          GlassAction(
++            onPressed: () => Navigator.pop(context, false),
++            child: const Text('Cancel'),
++          ),
++          GlassAction(
++            onPressed: () => Navigator.pop(context, true),
++            highlight: glassError,
++            child: const Text('Delete permanently'),
++          ),
++        ],
++      ),
++    );
++    if (mounted && confirmed == true) {
++      _current.clear();
++      _password.clear();
++      _confirm.clear();
++      await ref.read(profileNotifierProvider.notifier).deleteAccount();
++    }
++  }
++
++  Widget _field(
++    String label,
++    TextEditingController controller,
++    int index,
++    String? Function(String?) validator,
++    bool enabled,
++  ) => GlassTextField(
++    inputKey: ValueKey(label),
++    controller: controller,
++    label: label,
++    enabled: enabled,
++    leadingIcon: Icons.lock_outline_rounded,
++    obscureText: !_visible[index],
++    textInputAction: index == 2 ? TextInputAction.done : TextInputAction.next,
++    validator: validator,
++    onFieldSubmitted: index == 2 && enabled ? (_) => _changePassword() : null,
++    suffixIcon: IconButton(
++      tooltip: _visible[index] ? 'Hide $label' : 'Show $label',
++      onPressed: enabled
++          ? () => setState(() => _visible[index] = !_visible[index])
++          : null,
++      icon: Icon(
++        _visible[index]
++            ? Icons.visibility_off_outlined
++            : Icons.visibility_outlined,
++      ),
++    ),
++  );
++
++  @override
++  Widget build(BuildContext context) {
++    final state = ref.watch(profileNotifierProvider);
++    final notifier = ref.read(profileNotifierProvider.notifier);
++    final enabled = !state.busy && !state.deletionPending;
++    return SingleChildScrollView(
++      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
++      padding: const EdgeInsets.all(16),
++      child: Center(
++        child: ConstrainedBox(
++          constraints: const BoxConstraints(maxWidth: 560),
++          child: Column(
++            crossAxisAlignment: CrossAxisAlignment.stretch,
++            children: [
++              const SectionTitle('Profile'),
++              const SizedBox(height: 8),
++              const Text(
++                'Your account and security',
++                style: TextStyle(color: AppColors.textSecondary),
++              ),
++              const SizedBox(height: 24),
++              if (state.loading)
++                const Center(child: CircularProgressIndicator())
++              else if (state.profile case final profile?) ...[
++                GlassSurface(
++                  radius: 24,
++                  child: Padding(
++                    padding: const EdgeInsets.all(20),
++                    child: Column(
++                      crossAxisAlignment: CrossAxisAlignment.start,
++                      children: [
++                        const Text(
++                          'Email',
++                          style: TextStyle(color: AppColors.textSecondary),
++                        ),
++                        const SizedBox(height: 8),
++                        SelectableText(profile.email),
++                      ],
++                    ),
++                  ),
++                ),
++                const SizedBox(height: 24),
++                if (!state.deletionPending) ...[
++                  Text(
++                    'Change password',
++                    style: Theme.of(context).textTheme.titleLarge,
++                  ),
++                  const SizedBox(height: 8),
++                  const Text(
++                    'Choose a new password. Your current sessions will stay signed in.',
++                    style: TextStyle(color: AppColors.textSecondary),
++                  ),
++                  const SizedBox(height: 8),
++                  Form(
++                    key: _form,
++                    child: Column(
++                      crossAxisAlignment: CrossAxisAlignment.stretch,
++                      children: [
++                        _field(
++                          'Current password',
++                          _current,
++                          0,
++                          (value) => value == null || value.isEmpty
++                              ? 'Enter your current password'
++                              : null,
++                          enabled,
++                        ),
++                        _field('New password', _password, 1, (value) {
++                          final length = utf8.encode(value ?? '').length;
++                          return length < 8
++                              ? 'Password is too short'
++                              : length > 72
++                              ? 'Password is too long. Use fewer characters'
++                              : null;
++                        }, enabled),
++                        _field(
++                          'Confirm password',
++                          _confirm,
++                          2,
++                          (value) => value == null || value.isEmpty
++                              ? 'Confirm your new password'
++                              : value != _password.text
++                              ? 'Passwords do not match'
++                              : null,
++                          enabled,
++                        ),
++                        const SizedBox(height: 12),
++                        GlassAction(
++                          onPressed: enabled ? _changePassword : null,
++                          highlight: AppColors.accent,
++                          child: const Text('Save password'),
++                        ),
++                      ],
++                    ),
++                  ),
++                  const SizedBox(height: 32),
++                  Text(
++                    'Delete account',
++                    style: Theme.of(context).textTheme.titleLarge,
++                  ),
++                  const SizedBox(height: 8),
++                  const Text(
++                    'Permanently remove your account and all data you own.',
++                    style: TextStyle(color: AppColors.textSecondary),
++                  ),
++                  const SizedBox(height: 16),
++                  GlassAction(
++                    onPressed: enabled ? _delete : null,
++                    highlight: glassError,
++                    child: const Text('Delete account'),
++                  ),
++                ] else ...[
++                  Text(
++                    'Account deletion',
++                    style: Theme.of(context).textTheme.titleLarge,
++                  ),
++                  const SizedBox(height: 8),
++                  const Text(
++                    'Normal account activity is paused. Keep this screen open and retry until deletion is confirmed.',
++                  ),
++                  const SizedBox(height: 16),
++                  GlassAction(
++                    onPressed: state.busy ? null : notifier.deleteAccount,
++                    highlight: glassError,
++                    child: const Text('Retry deletion'),
++                  ),
++                ],
++              ],
++              if (state.busy) ...[
++                const SizedBox(height: 20),
++                const LinearProgressIndicator(),
++              ],
++              if (state.error case final error?) ...[
++                const SizedBox(height: 20),
++                _Notice(error, positive: false),
++                if (state.profile == null) ...[
++                  const SizedBox(height: 12),
++                  GlassAction(
++                    onPressed: notifier.load,
++                    child: const Text('Retry profile'),
++                  ),
++                ],
++              ],
++              if (state.notice case final notice?) ...[
++                const SizedBox(height: 20),
++                _Notice(notice, positive: true),
++              ],
++              const SizedBox(height: 24),
++            ],
++          ),
++        ),
++      ),
++    );
++  }
++}
++
++class _Notice extends StatelessWidget {
++  const _Notice(this.message, {required this.positive});
++  final String message;
++  final bool positive;
++  @override
++  Widget build(BuildContext context) => Semantics(
++    liveRegion: true,
++    child: GlassSurface(
++      radius: 24,
++      highlight: positive ? const Color(0xFF81DCA7) : glassError,
++      child: Padding(padding: const EdgeInsets.all(16), child: Text(message)),
++    ),
++  );
++}
+diff --git a/lib/features/record/data/pending_upload_store.dart b/lib/features/record/data/pending_upload_store.dart
+index 1632d7c..082dce5 100644
+--- a/lib/features/record/data/pending_upload_store.dart
++++ b/lib/features/record/data/pending_upload_store.dart
+@@ -237,6 +237,17 @@ final class PendingUploadStore {
+ 
+   Future<void> cleanup() => _withOwner(_cleanup);
+ 
++  /// Only after server-confirmed account deletion, using a separate live
++  /// cleanup lease after the upload session has been cancelled. The owner lock
++  /// serializes against any finishing journal writes. Never follows links.
++  Future<void> deleteAccountData() => _withOwner((owner) async {
++    await for (final entity in owner.list(followLinks: false)) {
++      _checkSession();
++      if (_basename(entity) == 'journal.lock') continue;
++      await entity.delete(recursive: true);
++    }
++  });
++
+   Future<PendingUpload> _saveOutcome(Directory owner, PendingUpload entry) =>
+       _lockOwner(owner, () async {
+         final path = '${owner.path}/${entry.localId}/$_metadataName';
+diff --git a/lib/shared/providers/providers.dart b/lib/shared/providers/providers.dart
+index d36cd13..23a8c0d 100644
+--- a/lib/shared/providers/providers.dart
++++ b/lib/shared/providers/providers.dart
+@@ -56,7 +56,7 @@ final appConfigProvider = Provider<AppConfig>(
+   (ref) => AppConfig.fromEnvironment(),
+ );
+ 
+-final dioProvider = Provider<Dio>((ref) {
++final Provider<Dio> dioProvider = Provider<Dio>((ref) {
+   final storage = ref.read(secureStorageProvider);
+   final session = ref.read(sessionNotifierProvider);
+   final config = ref.read(appConfigProvider);
+@@ -66,6 +66,9 @@ final dioProvider = Provider<Dio>((ref) {
+     enableNetworkDiagnostics: config.networkDiagnostics,
+     storage: storage,
+     onUnauthorized: () async => session.invalidate(),
++    isDeletingCredential: (credential) => ref
++        .read(authNotifierProvider.notifier)
++        .isDeletingCredential(credential),
+   );
+ });
+ 
+diff --git a/macos/Podfile.lock b/macos/Podfile.lock
+index a45c6e6..6eb936b 100644
+--- a/macos/Podfile.lock
++++ b/macos/Podfile.lock
+@@ -1,53 +1,27 @@
+ PODS:
+-  - file_picker (0.0.1):
+-    - FlutterMacOS
+   - flutter_secure_storage_macos (6.1.3):
+     - FlutterMacOS
+   - FlutterMacOS (1.0.0)
+-  - path_provider_foundation (0.0.1):
+-    - Flutter
+-    - FlutterMacOS
+   - record_darwin (1.0.0):
+     - FlutterMacOS
+-  - shared_preferences_foundation (0.0.1):
+-    - Flutter
+-    - FlutterMacOS
+-  - url_launcher_macos (0.0.1):
+-    - FlutterMacOS
+ 
+ DEPENDENCIES:
+-  - file_picker (from `Flutter/ephemeral/.symlinks/plugins/file_picker/macos`)
+   - flutter_secure_storage_macos (from `Flutter/ephemeral/.symlinks/plugins/flutter_secure_storage_macos/macos`)
+   - FlutterMacOS (from `Flutter/ephemeral`)
+-  - path_provider_foundation (from `Flutter/ephemeral/.symlinks/plugins/path_provider_foundation/darwin`)
+   - record_darwin (from `Flutter/ephemeral/.symlinks/plugins/record_darwin/macos`)
+-  - shared_preferences_foundation (from `Flutter/ephemeral/.symlinks/plugins/shared_preferences_foundation/darwin`)
+-  - url_launcher_macos (from `Flutter/ephemeral/.symlinks/plugins/url_launcher_macos/macos`)
+ 
+ EXTERNAL SOURCES:
+-  file_picker:
+-    :path: Flutter/ephemeral/.symlinks/plugins/file_picker/macos
+   flutter_secure_storage_macos:
+     :path: Flutter/ephemeral/.symlinks/plugins/flutter_secure_storage_macos/macos
+   FlutterMacOS:
+     :path: Flutter/ephemeral
+-  path_provider_foundation:
+-    :path: Flutter/ephemeral/.symlinks/plugins/path_provider_foundation/darwin
+   record_darwin:
+     :path: Flutter/ephemeral/.symlinks/plugins/record_darwin/macos
+-  shared_preferences_foundation:
+-    :path: Flutter/ephemeral/.symlinks/plugins/shared_preferences_foundation/darwin
+-  url_launcher_macos:
+-    :path: Flutter/ephemeral/.symlinks/plugins/url_launcher_macos/macos
+ 
+ SPEC CHECKSUMS:
+-  file_picker: 7584aae6fa07a041af2b36a2655122d42f578c1a
+   flutter_secure_storage_macos: 7f45e30f838cf2659862a4e4e3ee1c347c2b3b54
+-  FlutterMacOS: d0db08ddef1a9af05a5ec4b724367152bb0500b1
+-  path_provider_foundation: bb55f6dbba17d0dccd6737fe6f7f34fbd0376880
++  FlutterMacOS: c232990155153907050900a2e175c7773903ba4e
+   record_darwin: 30509266ae213af8afdb09a8ae7467cb64c1377e
+-  shared_preferences_foundation: 7036424c3d8ec98dfe75ff1667cb0cd531ec82bb
+-  url_launcher_macos: f87a979182d112f911de6820aefddaf56ee9fbfd
+ 
+ PODFILE CHECKSUM: 89c84cf5c2351c1e554c6dea18d31a879fc3a19e
+ 
+diff --git a/macos/Runner.xcodeproj/project.pbxproj b/macos/Runner.xcodeproj/project.pbxproj
+index 762d740..ccddb1a 100644
+--- a/macos/Runner.xcodeproj/project.pbxproj
++++ b/macos/Runner.xcodeproj/project.pbxproj
+@@ -3,7 +3,7 @@
+ 	archiveVersion = 1;
+ 	classes = {
+ 	};
+-	objectVersion = 54;
++	objectVersion = 60;
+ 	objects = {
+ 
+ /* Begin PBXAggregateTarget section */
+@@ -24,12 +24,13 @@
+ 		331C80D8294CF71000263BE5 /* RunnerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 331C80D7294CF71000263BE5 /* RunnerTests.swift */; };
+ 		335BBD1B22A9A15E00E9071D /* GeneratedPluginRegistrant.swift in Sources */ = {isa = PBXBuildFile; fileRef = 335BBD1A22A9A15E00E9071D /* GeneratedPluginRegistrant.swift */; };
+ 		33CC10F12044A3C60003C045 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33CC10F02044A3C60003C045 /* AppDelegate.swift */; };
+-		DA1A2B3C4D5E6F7A8B9C0D1E /* SystemAudioRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA1A2B3C4D5E6F7A8B9C0D1F /* SystemAudioRecorder.swift */; };
+ 		33CC10F32044A3C60003C045 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 33CC10F22044A3C60003C045 /* Assets.xcassets */; };
+ 		33CC10F62044A3C60003C045 /* MainMenu.xib in Resources */ = {isa = PBXBuildFile; fileRef = 33CC10F42044A3C60003C045 /* MainMenu.xib */; };
+ 		33CC11132044BFA00003C045 /* MainFlutterWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33CC11122044BFA00003C045 /* MainFlutterWindow.swift */; };
+ 		5B3B008AD84DF7E7C1797228 /* Pods_RunnerTests.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 24258BF0AD33556BD9E84F57 /* Pods_RunnerTests.framework */; };
++		78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */ = {isa = PBXBuildFile; productRef = 78A3181F2AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage */; };
+ 		B387843A7DE8F9DA6500B52C /* Pods_Runner.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = FE5FAFFDF227B3F9A0DA4DDC /* Pods_Runner.framework */; };
++		DA1A2B3C4D5E6F7A8B9C0D1E /* SystemAudioRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA1A2B3C4D5E6F7A8B9C0D1F /* SystemAudioRecorder.swift */; };
+ /* End PBXBuildFile section */
+ 
+ /* Begin PBXContainerItemProxy section */
+@@ -69,9 +70,8 @@
+ 		331C80D7294CF71000263BE5 /* RunnerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunnerTests.swift; sourceTree = "<group>"; };
+ 		333000ED22D3DE5D00554162 /* Warnings.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Warnings.xcconfig; sourceTree = "<group>"; };
+ 		335BBD1A22A9A15E00E9071D /* GeneratedPluginRegistrant.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = GeneratedPluginRegistrant.swift; sourceTree = "<group>"; };
+-		33CC10ED2044A3C60003C045 /* neicro_dicat_ai.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = neicro_dicat_ai.app; sourceTree = BUILT_PRODUCTS_DIR; };
++		33CC10ED2044A3C60003C045 /* Dict AI.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Dict AI.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+ 		33CC10F02044A3C60003C045 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+-		DA1A2B3C4D5E6F7A8B9C0D1F /* SystemAudioRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemAudioRecorder.swift; sourceTree = "<group>"; };
+ 		33CC10F22044A3C60003C045 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Assets.xcassets; path = Runner/Assets.xcassets; sourceTree = "<group>"; };
+ 		33CC10F52044A3C60003C045 /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.xib; name = Base; path = Base.lproj/MainMenu.xib; sourceTree = "<group>"; };
+ 		33CC10F72044A3C60003C045 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = Info.plist; path = Runner/Info.plist; sourceTree = "<group>"; };
+@@ -85,9 +85,11 @@
+ 		3CACBA4B7A8E6140BF823481 /* Pods-Runner.profile.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.profile.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.profile.xcconfig"; sourceTree = "<group>"; };
+ 		58B92A8A6E3F589ADFA75DD1 /* Pods-RunnerTests.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.debug.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.debug.xcconfig"; sourceTree = "<group>"; };
+ 		6966DDDA1C3E24F51B0E4182 /* Pods-RunnerTests.profile.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.profile.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.profile.xcconfig"; sourceTree = "<group>"; };
++		78E0A7A72DC9AD7400C4905E /* FlutterGeneratedPluginSwiftPackage */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = FlutterGeneratedPluginSwiftPackage; path = ephemeral/Packages/FlutterGeneratedPluginSwiftPackage; sourceTree = "<group>"; };
+ 		7AFA3C8E1D35360C0083082E /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Release.xcconfig; sourceTree = "<group>"; };
+ 		9740EEB21CF90195004384FC /* Debug.xcconfig */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xcconfig; path = Debug.xcconfig; sourceTree = "<group>"; };
+ 		9E5FA60AD654D77D31E2D535 /* Pods-RunnerTests.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.release.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.release.xcconfig"; sourceTree = "<group>"; };
++		DA1A2B3C4D5E6F7A8B9C0D1F /* SystemAudioRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemAudioRecorder.swift; sourceTree = "<group>"; };
+ 		EBF5C9AE1E3380D007927D33 /* Pods-Runner.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.release.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.release.xcconfig"; sourceTree = "<group>"; };
+ 		FE5FAFFDF227B3F9A0DA4DDC /* Pods_Runner.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_Runner.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+ /* End PBXFileReference section */
+@@ -105,6 +107,7 @@
+ 			isa = PBXFrameworksBuildPhase;
+ 			buildActionMask = 2147483647;
+ 			files = (
++				78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */,
+ 				B387843A7DE8F9DA6500B52C /* Pods_Runner.framework in Frameworks */,
+ 			);
+ 			runOnlyForDeploymentPostprocessing = 0;
+@@ -146,7 +149,7 @@
+ 		33CC10EE2044A3C60003C045 /* Products */ = {
+ 			isa = PBXGroup;
+ 			children = (
+-				33CC10ED2044A3C60003C045 /* neicro_dicat_ai.app */,
++				33CC10ED2044A3C60003C045 /* Dict AI.app */,
+ 				331C80D5294CF71000263BE5 /* RunnerTests.xctest */,
+ 			);
+ 			name = Products;
+@@ -166,6 +169,7 @@
+ 		33CEB47122A05771004F2AC0 /* Flutter */ = {
+ 			isa = PBXGroup;
+ 			children = (
++				78E0A7A72DC9AD7400C4905E /* FlutterGeneratedPluginSwiftPackage */,
+ 				335BBD1A22A9A15E00E9071D /* GeneratedPluginRegistrant.swift */,
+ 				33CEB47222A05771004F2AC0 /* Flutter-Debug.xcconfig */,
+ 				33CEB47422A05771004F2AC0 /* Flutter-Release.xcconfig */,
+@@ -198,7 +202,6 @@
+ 				9E5FA60AD654D77D31E2D535 /* Pods-RunnerTests.release.xcconfig */,
+ 				6966DDDA1C3E24F51B0E4182 /* Pods-RunnerTests.profile.xcconfig */,
+ 			);
+-			name = Pods;
+ 			path = Pods;
+ 			sourceTree = "<group>";
+ 		};
+@@ -251,8 +254,11 @@
+ 				33CC11202044C79F0003C045 /* PBXTargetDependency */,
+ 			);
+ 			name = Runner;
++			packageProductDependencies = (
++				78A3181F2AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage */,
++			);
+ 			productName = Runner;
+-			productReference = 33CC10ED2044A3C60003C045 /* neicro_dicat_ai.app */;
++			productReference = 33CC10ED2044A3C60003C045 /* Dict AI.app */;
+ 			productType = "com.apple.product-type.application";
+ 		};
+ /* End PBXNativeTarget section */
+@@ -295,6 +301,9 @@
+ 				Base,
+ 			);
+ 			mainGroup = 33CC10E42044A3C60003C045;
++			packageReferences = (
++				781AD8BC2B33823900A9FFBB /* XCLocalSwiftPackageReference "FlutterGeneratedPluginSwiftPackage" */,
++			);
+ 			productRefGroup = 33CC10EE2044A3C60003C045 /* Products */;
+ 			projectDirPath = "";
+ 			projectRoot = "";
+@@ -576,8 +585,10 @@
+ 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+ 				CLANG_ENABLE_MODULES = YES;
+ 				CODE_SIGN_ENTITLEMENTS = Runner/DebugProfile.entitlements;
++				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
+ 				CODE_SIGN_STYLE = Automatic;
+ 				COMBINE_HIDPI_IMAGES = YES;
++				DEVELOPMENT_TEAM = J2GQCWCM3R;
+ 				INFOPLIST_FILE = Runner/Info.plist;
+ 				LD_RUNPATH_SEARCH_PATHS = (
+ 					"$(inherited)",
+@@ -708,8 +719,10 @@
+ 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+ 				CLANG_ENABLE_MODULES = YES;
+ 				CODE_SIGN_ENTITLEMENTS = Runner/DebugProfile.entitlements;
++				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
+ 				CODE_SIGN_STYLE = Automatic;
+ 				COMBINE_HIDPI_IMAGES = YES;
++				DEVELOPMENT_TEAM = J2GQCWCM3R;
+ 				INFOPLIST_FILE = Runner/Info.plist;
+ 				LD_RUNPATH_SEARCH_PATHS = (
+ 					"$(inherited)",
+@@ -728,8 +741,10 @@
+ 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+ 				CLANG_ENABLE_MODULES = YES;
+ 				CODE_SIGN_ENTITLEMENTS = Runner/Release.entitlements;
++				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
+ 				CODE_SIGN_STYLE = Automatic;
+ 				COMBINE_HIDPI_IMAGES = YES;
++				DEVELOPMENT_TEAM = J2GQCWCM3R;
+ 				INFOPLIST_FILE = Runner/Info.plist;
+ 				LD_RUNPATH_SEARCH_PATHS = (
+ 					"$(inherited)",
+@@ -800,6 +815,20 @@
+ 			defaultConfigurationName = Release;
+ 		};
+ /* End XCConfigurationList section */
++
++/* Begin XCLocalSwiftPackageReference section */
++		781AD8BC2B33823900A9FFBB /* XCLocalSwiftPackageReference "FlutterGeneratedPluginSwiftPackage" */ = {
++			isa = XCLocalSwiftPackageReference;
++			relativePath = Flutter/ephemeral/Packages/FlutterGeneratedPluginSwiftPackage;
++		};
++/* End XCLocalSwiftPackageReference section */
++
++/* Begin XCSwiftPackageProductDependency section */
++		78A3181F2AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage */ = {
++			isa = XCSwiftPackageProductDependency;
++			productName = FlutterGeneratedPluginSwiftPackage;
++		};
++/* End XCSwiftPackageProductDependency section */
+ 	};
+ 	rootObject = 33CC10E52044A3C60003C045 /* Project object */;
+ }
+diff --git a/macos/Runner.xcodeproj/xcshareddata/xcschemes/Runner.xcscheme b/macos/Runner.xcodeproj/xcshareddata/xcschemes/Runner.xcscheme
+index cda0fea..f61ef16 100644
+--- a/macos/Runner.xcodeproj/xcshareddata/xcschemes/Runner.xcscheme
++++ b/macos/Runner.xcodeproj/xcshareddata/xcschemes/Runner.xcscheme
+@@ -1,10 +1,28 @@
+ <?xml version="1.0" encoding="UTF-8"?>
+ <Scheme
+    LastUpgradeVersion = "1510"
+-   version = "1.3">
++   version = "1.7">
+    <BuildAction
+       parallelizeBuildables = "YES"
+       buildImplicitDependencies = "YES">
++      <PreActions>
++         <ExecutionAction
++            ActionType = "Xcode.IDEStandardExecutionActionsCore.ExecutionActionType.ShellScriptAction">
++            <ActionContent
++               title = "Run Prepare Flutter Framework Script"
++               scriptText = "&quot;$FLUTTER_ROOT&quot;/packages/flutter_tools/bin/macos_assemble.sh prepare&#10;">
++               <EnvironmentBuildable>
++                  <BuildableReference
++                     BuildableIdentifier = "primary"
++                     BlueprintIdentifier = "33CC10EC2044A3C60003C045"
++                     BuildableName = "Dict AI.app"
++                     BlueprintName = "Runner"
++                     ReferencedContainer = "container:Runner.xcodeproj">
++                  </BuildableReference>
++               </EnvironmentBuildable>
++            </ActionContent>
++         </ExecutionAction>
++      </PreActions>
+       <BuildActionEntries>
+          <BuildActionEntry
+             buildForTesting = "YES"
+@@ -15,7 +33,7 @@
+             <BuildableReference
+                BuildableIdentifier = "primary"
+                BlueprintIdentifier = "33CC10EC2044A3C60003C045"
+-               BuildableName = "neicro_dicat_ai.app"
++               BuildableName = "Dict AI.app"
+                BlueprintName = "Runner"
+                ReferencedContainer = "container:Runner.xcodeproj">
+             </BuildableReference>
+@@ -31,7 +49,7 @@
+          <BuildableReference
+             BuildableIdentifier = "primary"
+             BlueprintIdentifier = "33CC10EC2044A3C60003C045"
+-            BuildableName = "neicro_dicat_ai.app"
++            BuildableName = "Dict AI.app"
+             BlueprintName = "Runner"
+             ReferencedContainer = "container:Runner.xcodeproj">
+          </BuildableReference>
+@@ -66,11 +84,14 @@
+          <BuildableReference
+             BuildableIdentifier = "primary"
+             BlueprintIdentifier = "33CC10EC2044A3C60003C045"
+-            BuildableName = "neicro_dicat_ai.app"
++            BuildableName = "Dict AI.app"
+             BlueprintName = "Runner"
+             ReferencedContainer = "container:Runner.xcodeproj">
+          </BuildableReference>
+       </BuildableProductRunnable>
++      <MetalAPIValidationSettings
++         isEnabled = "No">
++      </MetalAPIValidationSettings>
+    </LaunchAction>
+    <ProfileAction
+       buildConfiguration = "Profile"
+@@ -83,7 +104,7 @@
+          <BuildableReference
+             BuildableIdentifier = "primary"
+             BlueprintIdentifier = "33CC10EC2044A3C60003C045"
+-            BuildableName = "neicro_dicat_ai.app"
++            BuildableName = "Dict AI.app"
+             BlueprintName = "Runner"
+             ReferencedContainer = "container:Runner.xcodeproj">
+          </BuildableReference>
+diff --git a/test/core/router/ios_navigation_test.dart b/test/core/router/ios_navigation_test.dart
+index 1a261dc..a339335 100644
+--- a/test/core/router/ios_navigation_test.dart
++++ b/test/core/router/ios_navigation_test.dart
+@@ -42,6 +42,7 @@ class _NavigationAdapter extends ScriptedAdapter {
+       throw StateError('Unexpected mutation in navigation test');
+     }
+     return ScriptedAdapter.reply(200, switch (options.path) {
++      '/auth/me' => {'user_id': _ownerId, 'email': 'owner@example.invalid'},
+       '/workspaces/' => {
+         'data': [workspace],
+         'pagination': {'page': 1, 'limit': 20, 'total': 1, 'total_pages': 1},
+@@ -99,6 +100,10 @@ void main() {
+                 ),
+               ],
+             ),
++            GoRoute(
++              path: '/profile',
++              builder: (_, __) => const SizedBox.expand(key: _content),
++            ),
+             GoRoute(
+               path: '/results',
+               builder: (_, __) => const SizedBox.expand(key: _content),
+@@ -152,7 +157,7 @@ void main() {
+     ) async {
+       final router = await mount(tester, width: width);
+       expect(find.byType(NavigationBar), findsOneWidget);
+-      expect(find.byType(NavigationDestination), findsNWidgets(3));
++      expect(find.byType(NavigationDestination), findsNWidgets(4));
+       expect(find.byTooltip('Log out'), findsOneWidget);
+       expect(find.text('Log out'), findsNothing);
+       expect(selected(tester), 0);
+@@ -205,6 +210,7 @@ void main() {
+         Icons.mic_rounded,
+         Icons.folder_open_rounded,
+         Icons.description_rounded,
++        Icons.person_outline_rounded,
+       ];
+       void expectGlowAt(int selectedIndex) {
+         for (final (index, icon) in icons.indexed) {
+@@ -235,6 +241,7 @@ void main() {
+       for (final (index, path) in [
+         (1, '/workspaces'),
+         (2, '/results'),
++        (3, '/profile'),
+         (0, '/record'),
+       ]) {
+         final previousX = tester.getCenter(dot).dx;
+@@ -459,6 +466,11 @@ void main() {
+         hasLength(1),
+       );
+       expect(adapter.requests.every((r) => r.method == 'GET'), isTrue);
++      await tester.tap(find.byType(NavigationDestination).at(3));
++      await tester.pumpAndSettle();
++      expect(router.routeInformationProvider.value.uri.path, '/profile');
++      expect(find.text('owner@example.invalid'), findsOneWidget);
++      expect(selected(tester), 3);
+       await tester.tap(find.byTooltip('Log out'));
+       await tester.pumpAndSettle();
+       expect(router.routeInformationProvider.value.uri.path, '/login');
+diff --git a/test/features/auth/auth_api_test.dart b/test/features/auth/auth_api_test.dart
+index 8bc9aea..6e135dc 100644
+--- a/test/features/auth/auth_api_test.dart
++++ b/test/features/auth/auth_api_test.dart
+@@ -87,14 +87,20 @@ void main() {
+     () async {
+       adapter.enqueue(201, {'message': 'password changed successfully'});
+       adapter.enqueue(201, {'message': 'email changed successfully'});
+-      await api.changePassword('  new password  ');
++      await api.changePassword(
++        '  new password  ',
++        currentPassword: '  old password  ',
++      );
+       await api.changeEmail('new@example.invalid');
+       expect(adapter.requests.map((r) => r.path), [
+         '/auth/change-password',
+         '/auth/change-email',
+       ]);
+       expect(adapter.requests.map((r) => r.data), [
+-        {'new_password': '  new password  '},
++        {
++          'current_password': '  old password  ',
++          'new_password': '  new password  ',
++        },
+         {'new_email': 'new@example.invalid'},
+       ]);
+       expect(
+diff --git a/test/features/auth/profile_test.dart b/test/features/auth/profile_test.dart
+new file mode 100644
+index 0000000..2a9984e
+--- /dev/null
++++ b/test/features/auth/profile_test.dart
+@@ -0,0 +1,697 @@
++import 'dart:async';
++import 'dart:convert';
++import 'package:dict_ai/app.dart';
++import 'package:dict_ai/core/router/app_router.dart';
++import 'dart:io';
++import 'package:dict_ai/core/config/app_config.dart';
++import 'package:dict_ai/core/error/app_exception.dart';
++import 'package:dict_ai/core/network/api_client.dart';
++import 'package:dict_ai/core/storage/secure_storage.dart';
++import 'package:dict_ai/core/theme/app_theme.dart';
++import 'package:dict_ai/features/auth/data/auth_api.dart';
++import 'package:dict_ai/features/auth/presentation/auth_notifier.dart';
++import 'package:dict_ai/features/auth/presentation/profile_notifier.dart';
++import 'package:dict_ai/features/auth/presentation/profile_screen.dart';
++import 'package:dict_ai/features/record/data/pending_upload_store.dart';
++import 'package:dict_ai/shared/providers/providers.dart';
++import 'package:dio/dio.dart';
++import 'package:flutter/material.dart';
++import 'package:flutter_riverpod/flutter_riverpod.dart';
++import 'package:flutter_test/flutter_test.dart';
++import '../../support/fakes.dart';
++
++const owner = '11111111-1111-4111-8111-111111111111';
++const profile = {'user_id': owner, 'email': 'owner@example.invalid'};
++
++void main() {
++  TestWidgetsFlutterBinding.ensureInitialized();
++  late ScriptedAdapter adapter;
++  late DioHarness harness;
++  setUp(() {
++    resetStorageFakes();
++    adapter = ScriptedAdapter();
++    harness = DioHarness(adapter);
++  });
++  tearDown(() => harness.close());
++
++  test(
++    'profile and deletion use shared JWT, exact methods and no body identity',
++    () async {
++      await harness.storage.saveToken('synthetic-token');
++      adapter.enqueue(200, profile);
++      expect((await harness.api.profile()).email, profile['email']);
++      adapter.enqueue(200, {'status': 'deleted'});
++      await harness.api.deleteAccount();
++      expect(adapter.requests.map((r) => r.method), ['GET', 'DELETE']);
++      expect(
++        adapter.requests.every((r) => r.path == '/auth/me' && r.data == null),
++        isTrue,
++      );
++      expect(
++        adapter.requests.every(
++          (r) => r.headers['Authorization'] == 'Bearer synthetic-token',
++        ),
++        isTrue,
++      );
++    },
++  );
++
++  for (final response in [
++    null,
++    {},
++    {'status': 'pending'},
++    {'message': 'deleted'},
++  ]) {
++    test(
++      'malformed deletion acknowledgement never means success: $response',
++      () async {
++        adapter.enqueue(200, response);
++        await expectLater(
++          harness.api.deleteAccount(),
++          throwsA(isA<ApiFailure>()),
++        );
++      },
++    );
++  }
++
++  test(
++    'wrong current password maps safe message without losing session',
++    () async {
++      await harness.storage.saveToken('synthetic-token');
++      adapter.enqueue(400, {
++        'code': 'invalid_current_password',
++        'error': 'sensitive raw body',
++      });
++      await expectLater(
++        harness.api.changePassword('newpassword', currentPassword: 'wrong'),
++        throwsA(
++          isA<ValidationException>().having(
++            (e) => e.message,
++            'message',
++            'The current password is incorrect.',
++          ),
++        ),
++      );
++      expect(await harness.storage.getToken(), 'synthetic-token');
++    },
++  );
++
++  Future<ProfileNotifier> controller({
++    Future<void> Function(String, bool Function())? clear,
++  }) async {
++    adapter.enqueue(200, profile);
++    final notifier = ProfileNotifier(
++      harness.api,
++      harness.storage,
++      harness.auth,
++      clearLocalData: clear ?? (_, __) async {},
++    );
++    addTearDown(notifier.dispose);
++    await notifier.load();
++    return notifier;
++  }
++
++  test(
++    '503 retains credential and drafts; explicit retry clears only after deleted',
++    () async {
++      await harness.storage.saveToken('synthetic-token');
++      await harness.storage.saveEmail('owner@example.invalid');
++      await harness.storage.saveAnthropicKey('synthetic-key');
++      var cleanup = 0;
++      final notifier = await controller(clear: (_, __) async => cleanup++);
++      adapter.enqueue(503, {'code': 'account_deletion_pending'});
++      await notifier.deleteAccount();
++      expect(cleanup, 0);
++      expect(notifier.state.deletionPending, isTrue);
++      expect(notifier.state.error, contains('not confirmed'));
++      expect(await harness.storage.getToken(), 'synthetic-token');
++      adapter.enqueue(200, {'status': 'deleted'});
++      await notifier.deleteAccount();
++      expect(cleanup, 1);
++      expect(await harness.storage.getToken(), isNull);
++      expect(await harness.storage.getEmail(), isNull);
++      expect(await harness.storage.getAnthropicKey(), isNull);
++    },
++  );
++
++  test(
++    'ordinary late 401 during deletion preserves retry JWT; DELETE 401 revokes it',
++    () async {
++      await harness.storage.saveToken('synthetic-token');
++      await harness.auth.beginAccountDeletion();
++      adapter.enqueue(401, {});
++      await expectLater(harness.api.profile(), throwsA(isA<ApiFailure>()));
++      expect(await harness.storage.getToken(), 'synthetic-token');
++      adapter.enqueue(401, {});
++      await expectLater(
++        harness.api.deleteAccount(),
++        throwsA(isA<ApiFailure>()),
++      );
++      expect(await harness.storage.getToken(), isNull);
++    },
++  );
++
++  test(
++    'busy guard sends one DELETE and late response after session close has no effect',
++    () async {
++      await harness.storage.saveToken('synthetic-token');
++      var cleanup = 0;
++      final notifier = await controller(clear: (_, __) async => cleanup++);
++      final response = adapter.defer();
++      final first = notifier.deleteAccount();
++      for (
++        var i = 0;
++        i < 100 && !adapter.requests.any((r) => r.method == 'DELETE');
++        i++
++      ) {
++        await Future<void>.delayed(const Duration(milliseconds: 1));
++      }
++      await notifier.deleteAccount();
++      expect(adapter.requests.where((r) => r.method == 'DELETE'), hasLength(1));
++      notifier.closeSession();
++      response.complete(ScriptedAdapter.reply(200, {'status': 'deleted'}));
++      await first;
++      expect(cleanup, 0);
++      expect(await harness.storage.getToken(), 'synthetic-token');
++    },
++  );
++
++  test(
++    'confirmed deletion with failed cleanup can retry without another DELETE',
++    () async {
++      await harness.storage.saveToken('synthetic-token');
++      var count = 0;
++      final notifier = await controller(
++        clear: (_, __) async {
++          if (++count == 1) throw const ServerException('cleanup failed');
++        },
++      );
++      adapter.enqueue(200, {'status': 'deleted'});
++      await notifier.deleteAccount();
++      expect(notifier.state.error, contains('Retry cleanup'));
++      await notifier.deleteAccount();
++      expect(count, 2);
++      expect(adapter.requests.where((r) => r.method == 'DELETE'), hasLength(1));
++      expect(await harness.storage.getToken(), isNull);
++    },
++  );
++
++  test(
++    'owner cleanup removes only that journal, including drafts, without following links',
++    () async {
++      final root = await Directory.systemTemp.createTemp('profile-cleanup-');
++      addTearDown(() => root.delete(recursive: true));
++      final own = Directory('${root.path}/dictai-pending-v1/$owner');
++      final other = Directory(
++        '${root.path}/dictai-pending-v1/22222222-2222-4222-8222-222222222222',
++      );
++      await own.create(recursive: true);
++      await other.create(recursive: true);
++      await File('${own.path}/source.wav').writeAsString('owned draft');
++      await File('${other.path}/keep.wav').writeAsString('other draft');
++      await Link('${own.path}/external-link').create(other.path);
++      final store = PendingUploadStore(
++        ownerId: owner,
++        isCurrentSession: () => true,
++        applicationSupportDirectory: () async => root,
++      );
++      await store.deleteAccountData();
++      expect(await File('${own.path}/source.wav').exists(), isFalse);
++      expect(
++        await File('${other.path}/keep.wav').readAsString(),
++        'other draft',
++      );
++    },
++  );
++
++  Future<void> mount(
++    WidgetTester tester, {
++    double width = 375,
++    double scale = 1,
++    double keyboard = 0,
++  }) async {
++    reduceDecorativeMotion(tester);
++    await tester.binding.setSurfaceSize(Size(width, 812));
++    adapter.enqueue(200, profile);
++    await tester.pumpWidget(
++      ProviderScope(
++        overrides: [
++          dioProvider.overrideWithValue(harness.dio),
++          secureStorageProvider.overrideWithValue(harness.storage),
++          authNotifierProvider.overrideWith((ref) => harness.auth),
++          appConfigProvider.overrideWithValue(
++            AppConfig.parse(apiBaseUrl: 'https://fixture.invalid'),
++          ),
++        ],
++        child: MaterialApp(
++          theme: AppTheme.dark,
++          home: Scaffold(
++            body: MediaQuery(
++              data: MediaQueryData(
++                size: Size(width, 812),
++                textScaler: TextScaler.linear(scale),
++                viewInsets: EdgeInsets.only(bottom: keyboard),
++              ),
++              child: const ProfileScreen(),
++            ),
++          ),
++        ),
++      ),
++    );
++    await tester.pumpAndSettle();
++    addTearDown(() async {
++      await tester.pumpWidget(const SizedBox.shrink());
++      await tester.binding.setSurfaceSize(null);
++    });
++  }
++
++  testWidgets('profile load is GET only; Cancel makes no deletion request', (
++    tester,
++  ) async {
++    await mount(tester);
++    expect(find.text('owner@example.invalid'), findsOneWidget);
++    await tester.ensureVisible(find.text('Delete account').last);
++    await tester.tap(find.text('Delete account').last);
++    await tester.pumpAndSettle();
++    expect(find.text('Delete account?'), findsOneWidget);
++    await tester.tap(find.text('Cancel'));
++    await tester.pumpAndSettle();
++    expect(adapter.requests.map((r) => r.method), ['GET']);
++  });
++
++  testWidgets(
++    'password mismatch and UTF8 limit block POST; success clears secrets without logout',
++    (tester) async {
++      await harness.storage.saveToken('synthetic-token');
++      await mount(tester);
++      Future<void> input(String label, String value) async {
++        await tester.enterText(find.byKey(ValueKey(label)), value);
++      }
++
++      await input('Current password', 'old-password');
++      await input('New password', 'new-password');
++      await input('Confirm password', 'mismatch');
++      await tester.ensureVisible(find.text('Save password'));
++      await tester.tap(find.text('Save password'));
++      await tester.pumpAndSettle();
++      expect(find.text('Passwords do not match'), findsOneWidget);
++      expect(adapter.requests, hasLength(1));
++      await input('New password', '😀' * 19);
++      await tester.ensureVisible(find.text('Save password'));
++      await tester.tap(find.text('Save password'));
++      await tester.pumpAndSettle();
++      expect(
++        find.text('Password is too long. Use fewer characters'),
++        findsOneWidget,
++      );
++      await input('New password', '  new password  ');
++      await input('Confirm password', '  new password  ');
++      adapter.enqueue(201, {'message': 'password changed successfully'});
++      await tester.ensureVisible(find.text('Save password'));
++      await tester.tap(find.text('Save password'));
++      await tester.pumpAndSettle();
++      expect(adapter.requests.last.data, {
++        'current_password': 'old-password',
++        'new_password': '  new password  ',
++      });
++      expect(find.text('Password changed successfully.'), findsOneWidget);
++      expect(
++        tester
++            .widget<EditableText>(find.byType(EditableText).at(1))
++            .controller
++            .text,
++        isEmpty,
++      );
++      expect(await harness.storage.getToken(), 'synthetic-token');
++    },
++  );
++
++  testWidgets('320px with large text and keyboard scrolls without overflow', (
++    tester,
++  ) async {
++    await mount(tester, width: 320, scale: 2, keyboard: 280);
++    await tester.ensureVisible(find.text('Delete account').last);
++    await tester.tap(find.text('Delete account').last);
++    await tester.pumpAndSettle();
++    expect(find.text('Delete permanently'), findsOneWidget);
++    expect(tester.takeException(), isNull);
++    await tester.tap(find.text('Cancel'));
++    await tester.pumpAndSettle();
++  });
++  testWidgets(
++    'confirmed deletion through real router clears local owner and shows login',
++    (tester) async {
++      reduceDecorativeMotion(tester);
++      final root = (await tester.runAsync(
++        () => Directory.systemTemp.createTemp('profile-router-'),
++      ))!;
++      await tester.binding.setSurfaceSize(const Size(375, 812));
++      String encode(Object value) =>
++          base64Url.encode(utf8.encode(jsonEncode(value))).replaceAll('=', '');
++      await harness.storage.saveEmail('owner@example.invalid');
++      await harness.storage.saveToken(
++        '${encode({'alg': 'HS256'})}.${encode({'iss': 'dictai-auth-v2', 'aud': 'dictai-user', 'user_id': owner, 'exp': DateTime.now().add(const Duration(hours: 2)).millisecondsSinceEpoch ~/ 1000})}.fixture',
++      );
++      final draft = File('${root.path}/dictai-pending-v1/$owner/source.wav');
++      await tester.runAsync(() async {
++        await draft.parent.create(recursive: true);
++        await draft.writeAsString('draft');
++      });
++      final container = ProviderContainer(
++        overrides: [
++          secureStorageProvider.overrideWithValue(harness.storage),
++          appConfigProvider.overrideWithValue(
++            AppConfig.parse(apiBaseUrl: 'https://fixture.invalid'),
++          ),
++          batchApplicationSupportDirectoryProvider.overrideWithValue(
++            () async => root,
++          ),
++        ],
++      );
++      final appDio = container.read(dioProvider)..httpClientAdapter = adapter;
++      final router = container.read(routerProvider)..go('/profile');
++      adapter.enqueue(200, profile);
++      addTearDown(() async {
++        await tester.pumpWidget(const SizedBox.shrink());
++        router.dispose();
++        container.dispose();
++        appDio.close(force: true);
++        await tester.runAsync(() => root.delete(recursive: true));
++        await tester.binding.setSurfaceSize(null);
++      });
++      await tester.pumpWidget(
++        UncontrolledProviderScope(container: container, child: const App()),
++      );
++      await tester.pumpAndSettle();
++      await tester.ensureVisible(find.text('Delete account').last);
++      await tester.tap(find.text('Delete account').last);
++      await tester.pumpAndSettle();
++      adapter.enqueue(503, {'code': 'account_deletion_pending'});
++      await tester.tap(find.text('Delete permanently'));
++      for (
++        var i = 0;
++        i < 100 && container.read(profileNotifierProvider).busy;
++        i++
++      ) {
++        await tester.pump(const Duration(milliseconds: 10));
++        await tester.runAsync(
++          () => Future<void>.delayed(const Duration(milliseconds: 2)),
++        );
++      }
++      await tester.pumpAndSettle();
++      expect(find.text('Session expired. Please log in again.'), findsNothing);
++      expect(container.read(profileNotifierProvider).deletionPending, isTrue);
++      expect(await tester.runAsync(draft.exists), isTrue);
++      expect(await harness.storage.getToken(), isNotNull);
++      await tester.tap(find.byType(NavigationDestination).at(2));
++      await tester.pumpAndSettle();
++      expect(router.routeInformationProvider.value.uri.path, '/profile');
++      adapter.enqueue(200, {'status': 'deleted'});
++      await tester.ensureVisible(find.text('Retry deletion'));
++      await tester.tap(find.text('Retry deletion'));
++      for (
++        var i = 0;
++        i < 100 && router.routeInformationProvider.value.uri.path != '/login';
++        i++
++      ) {
++        await tester.pump(const Duration(milliseconds: 10));
++        await tester.runAsync(
++          () => Future<void>.delayed(const Duration(milliseconds: 5)),
++        );
++      }
++      await tester.pumpAndSettle();
++      expect(router.routeInformationProvider.value.uri.path, '/login');
++      expect(find.text('Sign In'), findsNWidgets(2));
++      expect(await harness.storage.getToken(), isNull);
++      expect(await tester.runAsync(draft.exists), isFalse);
++      expect(tester.takeException(), isNull);
++    },
++  );
++  test(
++    'disposed deletion preparation cannot put a live login into deletion mode',
++    () async {
++      final secrets = _BlockingSecrets();
++      final storage = SecureStorage(
++        secrets: secrets,
++        preferences: _EmptyPreferences(),
++        namespace: 'disposed-profile',
++      );
++      await storage.saveToken('synthetic-token');
++      final adapter = ScriptedAdapter();
++      final dio = createDio(
++        baseUrl: 'https://fixture.invalid',
++        storage: storage,
++      )..httpClientAdapter = adapter;
++      final api = AuthApi(dio);
++      final auth = AuthNotifier(api, storage);
++      final notifier = ProfileNotifier(
++        api,
++        storage,
++        auth,
++        clearLocalData: (_, __) async {},
++      );
++      adapter.enqueue(200, profile);
++      await notifier.load();
++      secrets.block = true;
++      final deletion = notifier.deleteAccount();
++      await secrets.started.future;
++      notifier.dispose();
++      secrets.release.complete();
++      await deletion;
++      expect(auth.state.deletingAccount, isFalse);
++      expect(adapter.requests.where((r) => r.method == 'DELETE'), isEmpty);
++      expect(await storage.getToken(), 'synthetic-token');
++      auth.dispose();
++      dio.close(force: true);
++    },
++  );
++
++  test(
++    'production provider retains deletion caller while keychain read is pending',
++    () async {
++      final secrets = _BlockingSecrets();
++      final storage = SecureStorage(
++        secrets: secrets,
++        preferences: _EmptyPreferences(),
++        namespace: 'profile-provider-lease',
++      );
++      await storage.saveToken('synthetic-token');
++      final adapter = ScriptedAdapter()..enqueue(200, profile);
++      final container = ProviderContainer(
++        overrides: [
++          secureStorageProvider.overrideWithValue(storage),
++          appConfigProvider.overrideWithValue(
++            AppConfig.parse(apiBaseUrl: 'https://fixture.invalid'),
++          ),
++        ],
++      );
++      final dio = container.read(dioProvider)..httpClientAdapter = adapter;
++      addTearDown(() {
++        container.dispose();
++        dio.close(force: true);
++      });
++      final ready = Completer<void>();
++      final subscription = container.listen(profileNotifierProvider, (_, next) {
++        if (next.profile != null && !ready.isCompleted) ready.complete();
++      }, fireImmediately: true);
++      await ready.future;
++      final notifier = container.read(profileNotifierProvider.notifier);
++      adapter.enqueue(503, {'code': 'account_deletion_pending'});
++      secrets.block = true;
++      final deletion = notifier.deleteAccount();
++      await secrets.started.future;
++      subscription.close();
++      await container.pump();
++      expect(notifier.mounted, isTrue);
++      secrets.release.complete();
++      await deletion;
++      expect(adapter.requests.where((r) => r.method == 'DELETE'), hasLength(1));
++      expect(container.read(profileNotifierProvider).deletionPending, isTrue);
++      await container.read(authNotifierProvider.notifier).logout();
++      await container.pump();
++    },
++  );
++
++  testWidgets(
++    'failed deletion preparation allows renewal after keychain recovery',
++    (tester) async {
++      final secrets = _BlockingSecrets();
++      final storage = SecureStorage(
++        secrets: secrets,
++        preferences: _EmptyPreferences(),
++        namespace: 'profile-renewal-recovery',
++      );
++      var now = DateTime.utc(2026, 11, 30);
++      String token(DateTime expiration) {
++        String encode(Object value) => base64Url
++            .encode(utf8.encode(jsonEncode(value)))
++            .replaceAll('=', '');
++        return '${encode({'alg': 'HS256'})}.${encode({'iss': 'dictai-auth-v2', 'aud': 'dictai-user', 'user_id': owner, 'exp': expiration.millisecondsSinceEpoch ~/ 1000})}.fixture';
++      }
++
++      await storage.saveToken(token(now.add(const Duration(minutes: 10))));
++      final adapter = ScriptedAdapter();
++      final dio = createDio(
++        baseUrl: 'https://fixture.invalid',
++        storage: storage,
++      )..httpClientAdapter = adapter;
++      final auth = AuthNotifier(AuthApi(dio), storage, now: () => now);
++      addTearDown(() {
++        auth.dispose();
++        dio.close(force: true);
++      });
++      await auth.hasValidSession();
++      secrets.failRead = true;
++      await expectLater(
++        auth.beginAccountDeletion(),
++        throwsA(isA<AppException>()),
++      );
++      secrets.failRead = false;
++      await auth.hasValidSession();
++      adapter.enqueue(200, {'token': token(now.add(const Duration(days: 7)))});
++      now = now.add(const Duration(minutes: 6));
++      await tester.pump(const Duration(minutes: 6));
++      expect(
++        adapter.requests.where((r) => r.path == '/auth/refresh'),
++        hasLength(1),
++      );
++      expect(auth.state.deletingAccount, isFalse);
++    },
++  );
++
++  for (final queuedCas in [false, true]) {
++    test(
++      'deletion fences refresh and drains queued credential CAS=$queuedCas',
++      () async {
++        final secrets = _BlockingSecrets();
++        final storage = SecureStorage(
++          secrets: secrets,
++          preferences: _EmptyPreferences(),
++          namespace: 'profile-race-$queuedCas',
++        );
++        final now = DateTime.utc(2026, 11, 30);
++        String token(DateTime expiration) {
++          String encode(Object value) => base64Url
++              .encode(utf8.encode(jsonEncode(value)))
++              .replaceAll('=', '');
++          return '${encode({'alg': 'HS256'})}.${encode({'iss': 'dictai-auth-v2', 'aud': 'dictai-user', 'user_id': owner, 'exp': expiration.millisecondsSinceEpoch ~/ 1000})}.fixture';
++        }
++
++        final old = token(now.add(const Duration(hours: 1)));
++        final replacement = token(now.add(const Duration(days: 7)));
++        await storage.saveToken(old);
++        final adapter = ScriptedAdapter();
++        late AuthNotifier auth;
++        final dio = createDio(
++          baseUrl: 'https://fixture.invalid',
++          storage: storage,
++          isDeletingCredential: (credential) =>
++              auth.isDeletingCredential(credential),
++        )..httpClientAdapter = adapter;
++        final api = AuthApi(dio);
++        auth = AuthNotifier(api, storage, now: () => now);
++        final notifier = ProfileNotifier(
++          api,
++          storage,
++          auth,
++          clearLocalData: (_, __) async {},
++        );
++        addTearDown(() {
++          notifier.dispose();
++          auth.dispose();
++          dio.close(force: true);
++        });
++        adapter.enqueue(200, profile);
++        await notifier.load();
++        final reply = adapter.defer();
++        final refresh = auth.refreshSession();
++        for (
++          var i = 0;
++          i < 100 && !adapter.requests.any((r) => r.path == '/auth/refresh');
++          i++
++        ) {
++          await Future<void>.delayed(const Duration(milliseconds: 1));
++        }
++        secrets.block = true;
++        late Future<void> deletion;
++        if (queuedCas) {
++          reply.complete(ScriptedAdapter.reply(200, {'token': replacement}));
++          await secrets.started.future;
++          deletion = notifier.deleteAccount();
++        } else {
++          deletion = notifier.deleteAccount();
++          await secrets.started.future;
++          reply.complete(ScriptedAdapter.reply(200, {'token': replacement}));
++        }
++        adapter.enqueue(200, {'status': 'deleted'});
++        secrets.release.complete();
++        await Future.wait([deletion, refresh]);
++        expect(await storage.getToken(), isNull);
++        expect(auth.state.deletingAccount, isFalse);
++        expect(auth.state.status, AuthStatus.idle);
++        expect(
++          adapter.requests.last.headers['Authorization'],
++          'Bearer ${queuedCas ? replacement : old}',
++        );
++      },
++    );
++  }
++}
++
++class DioHarness {
++  DioHarness(ScriptedAdapter adapter) {
++    dio = createDio(
++      baseUrl: 'https://fixture.invalid',
++      storage: storage,
++      isDeletingCredential: (credential) =>
++          auth.isDeletingCredential(credential),
++    )..httpClientAdapter = adapter;
++    api = AuthApi(dio);
++    auth = AuthNotifier(api, storage);
++  }
++  final storage = const SecureStorage();
++  late final Dio dio;
++  late final AuthApi api;
++  late final AuthNotifier auth;
++  void close() {
++    dio.close(force: true);
++    if (auth.mounted) auth.dispose();
++  }
++}
++
++class _BlockingSecrets implements SecretStore {
++  final values = <String, String>{};
++  bool block = false;
++  bool failRead = false;
++  final started = Completer<void>(), release = Completer<void>();
++  @override
++  Future<String?> read(String key) async {
++    if (failRead) throw StateError('temporarily locked keychain');
++    final value = values[key];
++    if (block && key.endsWith('jwt_token')) {
++      block = false;
++      started.complete();
++      await release.future;
++    }
++    return value;
++  }
++
++  @override
++  Future<void> write(String key, String value) async {
++    values[key] = value;
++  }
++
++  @override
++  Future<void> delete(String key) async {
++    values.remove(key);
++  }
++}
++
++class _EmptyPreferences implements LegacyPreferences {
++  @override
++  Future<String?> read(String key) async => null;
++  @override
++  Future<void> write(String key, String value) async {}
++  @override
++  Future<void> delete(String key) async {}
++}
+diff --git a/test/features/record/anonymous_flow_test.dart b/test/features/record/anonymous_flow_test.dart
+index c0e0ddd..c4b8907 100644
+--- a/test/features/record/anonymous_flow_test.dart
++++ b/test/features/record/anonymous_flow_test.dart
+@@ -442,6 +442,8 @@ void main() {
+     await tester.tap(find.text('No workspace'));
+     await tester.pumpAndSettle();
+     expect(state().anonymous, isTrue);
++    await tester.ensureVisible(find.text('Upload Audio'));
++    await tester.pumpAndSettle();
+     await tester.tap(find.text('Upload Audio'));
+     await tester.pumpAndSettle();
+     expect(find.text('Drop a WAV file here'), findsOneWidget);

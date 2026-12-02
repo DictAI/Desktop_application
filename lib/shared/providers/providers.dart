@@ -56,7 +56,7 @@ final appConfigProvider = Provider<AppConfig>(
   (ref) => AppConfig.fromEnvironment(),
 );
 
-final dioProvider = Provider<Dio>((ref) {
+final Provider<Dio> dioProvider = Provider<Dio>((ref) {
   final storage = ref.read(secureStorageProvider);
   final session = ref.read(sessionNotifierProvider);
   final config = ref.read(appConfigProvider);
@@ -66,6 +66,9 @@ final dioProvider = Provider<Dio>((ref) {
     enableNetworkDiagnostics: config.networkDiagnostics,
     storage: storage,
     onUnauthorized: () async => session.invalidate(),
+    isDeletingCredential: (credential) => ref
+        .read(authNotifierProvider.notifier)
+        .isDeletingCredential(credential),
   );
 });
 
