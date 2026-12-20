@@ -276,8 +276,10 @@ class RecordNotifier extends StateNotifier<RecordState> {
     if (state.anonymous) {
       state = state.copyWith(clearWorkspace: true);
     } else if (hasActiveOperation) {
-      setWorkspaceContextError(
-        'The workspace was deleted. The current operation was kept.',
+      state = state.copyWith(
+        clearWorkspace: true,
+        errorMessage:
+            'The workspace was deleted. The current operation was kept.',
       );
     } else {
       clearWorkspace();

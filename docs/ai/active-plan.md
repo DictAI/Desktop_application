@@ -1,3 +1,111 @@
+# ITMS-90683: исключение неиспользуемого media picker — 2026-12-08
+
+Scope явно выбран пользователем целиком. Coordinator/implementer /root, один writer.
+Baseline dirty checkout и исходная IPA1.0.0(2): /tmp/sobrano-90683-baseline.
+Регистрация, deletion .34/.35, иконка и подпись сохраняются.
+
+| ID | Owner | Path | Reservation |
+|---|---|---|---|
+| TASK-FE-002.36 | /root | docs/ai/tasks/TASK-FE-002.36.md | created |
+| REVIEW-FE-002.36-01 | /root/ios_privacy_review (read-only), coordinator records | docs/ai/reviews/REVIEW-FE-002.36-01.md | created |
+
+Результат .36 — review, не verified/accepted: project CocoaPods/doc-only picker,
+DK media chain удалён, новая signed IPA1.0.0(3) в build/ios/itms-90683/ipa.
+Release build/archive/export, 10-image binary audit, same-certificate/profile check PASS.
+Flutter analyze PASS48SDK info; selected63/0 PASS, full949/1 FAIL (неизменённый
+320px auth UI case, воспроизводится отдельно). iPhone/Transporter NOT RUN.
+Независимый review .36-01 завершён без actionable findings; одна doc-status
+несогласованность синхронизирована координатором. Публикация не выполнялась.
+Подробности: docs/testing/IOS_ITMS_90683.ru.md.
+
+# Удаление аккаунта и Workspace — 2026-12-07
+
+Полный scope явно выбран пользователем. Coordinator/implementer /root, один writer.
+Исходный dirty checkout сохранён в /tmp/sobrano-deletion-baseline; регистрация,
+email activation, иконка и остальные посторонние изменения сохраняются.
+Backend только read-only. Автоматическое ожидание ограничено двумя минутами;
+затем ручная проверка тем же DELETE. Успех требует точного HTTP/JSON acknowledgement.
+
+| ID | Owner | Path | Reservation |
+|---|---|---|---|
+| TASK-FE-002.34 | /root | docs/ai/tasks/TASK-FE-002.34.md | created |
+| TASK-FE-002.35 | /root | docs/ai/tasks/TASK-FE-002.35.md | created |
+| REVIEW-FE-002.34-01 | /root/deletion_review (read-only), coordinator records | docs/ai/reviews/REVIEW-FE-002.34-01.md | created |
+| REVIEW-FE-002.34-02 | /root/deletion_review (read-only), coordinator records | docs/ai/reviews/REVIEW-FE-002.34-02.md | created |
+
+# Единая временная регистрация — 2026-12-05
+
+Пользователь явно выбрал новый API/state/UI lifecycle по backend .51–.53.
+TASK-FE-002.32/.33 зарезервированы и созданы последовательно, owner /root, один writer всех общих
+файлов. Backend только read-only, HEAD 8d8afd8; секреты не читаются. Baseline
+текущего dirty checkout сохранён в /tmp/sobrano-registration-v2-baseline.
+Предыдущие auth .29–.31/icon .28 и посторонние изменения не удаляются.
+
+| ID | Owner | Path | Reservation |
+|---|---|---|---|
+| TASK-FE-002.32 | /root | docs/ai/tasks/TASK-FE-002.32.md | created |
+| TASK-FE-002.33 | /root | docs/ai/tasks/TASK-FE-002.33.md | created |
+| REVIEW-FE-002.32-01 | /root/registration_review | docs/ai/reviews/REVIEW-FE-002.32-01.md | created |
+| REVIEW-FE-002.32-02 | /root/registration_review | docs/ai/reviews/REVIEW-FE-002.32-02.md | created |
+| REVIEW-FE-002.33-01 | /root/registration_review | docs/ai/reviews/REVIEW-FE-002.33-01.md | created |
+
+Результат .32/.33 — review, без accepted. Full review .33-01 завершён без новых
+findings; обаP2 .32-01 закрыты, reviewer61PASS. Format13/direct analyzer PASS;
+host900PASS/1existing localhost environment FAIL, standard Flutter/native ограничены
+средой. Server/mail/device E2E NOT RUN. Исходный unrelated snapshot сохранён.
+Diff: docs/ai/reviews/DIFF-FE-002.32-33.patch; матрица/список файлов:
+docs/testing/EMAIL_ACTIVATION.ru.md. Commit/push/deploy не выполнялись.
+
+Результат .34/.35 — review, не verified/accepted. Format19, direct Dart analyze
+0 errors/warnings (48 SDK info), host54 suites с affected reruns:950 PASS/0 FAIL.
+Initial/delta review F01–F04 исправлены с регрессиями; финальный независимый delta завершён, открытых findings нет. Flutter analyze
+отклонён auto-review из-за metadata endpoint; Flutter test CLI NOT RUN. Server/
+device E2E NOT RUN. Список/матрица: docs/testing/DELETION_CLEANUP.ru.md. Diff —
+docs/ai/reviews/DIFF-FE-002.34-35.patch. Commit/push/deploy не выполнялись.
+
+# Обновление иконки iOS — 2026-12-05
+
+Пользователь выбрал замену иконки на локальный sobrano-new-icon.png (2048×2048 RGBA).
+Продолжается существующая TASK-FE-002.28, owner/единственный writer /root.
+Write scope: 15 PNG AppIcon из .28, task .28, coordinator plan/registry и review/diff.
+Исходное изображение read-only, прозрачные углы нормализуются для iOS без alpha.
+Auth .29–.31 и другие исходные изменения/удаления сохраняются (baseline в
+/tmp/sobrano-icon-20261205). Имя/bundle ID/signing/platform config вне текущего scope.
+
+| ID | Owner | Path | Reservation |
+|---|---|---|---|
+| REVIEW-FE-002.28-03 | /root/icon_review | docs/ai/reviews/REVIEW-FE-002.28-03.md | created |
+
+Ресурсы подготовлены: 15 PNG всех требуемых размеров, opaque RGB/sRGB;
+actool compile PASS. Installed iOS smoke NOT RUN. Независимый review .28-03
+завершён без findings; task остаётся review, accepted не назначен.
+Diff сохраняется в docs/ai/reviews/DIFF-FE-002.28-20261205.patch.
+
+# Выбранная реализация email activation — 2026-12-05
+
+TASK-FE-002.29/.30/.31: review, coordinator/implementer /root, один writer
+с exact scopes/planned_paths в карточках. Проверки fixtures разрешены до deploy;
+реальная почта/E2E остаются NOT RUN. Backend read-only. Baseline e9530d1.
+Сохранены .DS_Store, ios/Runner.xcodeproj/project.pbxproj и untracked
+reviews/DIFF-FE-002.25.patch (snapshot/checksums в /tmp/sobrano-activation-baseline).
+
+| ID | Owner | Path | Reservation |
+|---|---|---|---|
+| REVIEW-FE-002.29-03 | /root/activation_review | docs/ai/reviews/REVIEW-FE-002.29-03.md | created |
+| REVIEW-FE-002.30-01 | /root/activation_review | docs/ai/reviews/REVIEW-FE-002.30-01.md | created |
+| REVIEW-FE-002.30-02 | /root/activation_review | docs/ai/reviews/REVIEW-FE-002.30-02.md | created |
+| REVIEW-FE-002.31-01 | /root/activation_review | docs/ai/reviews/REVIEW-FE-002.31-01.md | created |
+
+Reviewer полностью read-only, findings дословно фиксирует /root и передаёт
+владельцу для выбора исправлений по последнему поручению пользователя.
+
+Итог 2026-12-05: .29–.31 review (не accepted), полный независимый .31-01 без
+новых findings, два P2 исправлены. Format17 PASS, direct analyzer 0error/warnings
+(46 SDK info), all-host 865 PASS/1 socket environment FAIL; reviewer 38/38 PASS.
+Стандартный flutter analyze/test и simulator build FAIL environment, реальный
+backend/mail/iPhone NOT RUN. Подробности: docs/testing/EMAIL_ACTIVATION.ru.md.
+Source/test diff: docs/ai/reviews/DIFF-FE-002.29-31.patch.
+
 # Повторная проверка стандартным Flutter runner — 2026-12-02
 
 Пользователь прислал полный terminal output: `flutter analyze --no-fatal-infos`

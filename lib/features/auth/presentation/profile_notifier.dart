@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/error/app_exception.dart';
+import '../../../core/network/deletion_wait.dart';
 import '../../../core/storage/secure_storage.dart';
 import '../../../shared/providers/providers.dart';
 import '../../record/data/pending_upload_store.dart';
@@ -29,13 +30,17 @@ class ProfileNotifier extends StateNotifier<ProfileState> {
     this._storage,
     this._auth, {
     required Future<void> Function(String, bool Function()) clearLocalData,
+    DeletionWait Function()? deletionWait,
   }) : _clearLocalData = clearLocalData,
+       _newDeletionWait = deletionWait ?? DeletionWait.new,
        super(const ProfileState());
   final AuthApi _api;
   final SecureStorage _storage;
   final AuthNotifier _auth;
   final Future<void> Function(String, bool Function()) _clearLocalData;
   final _cancel = CancelToken();
+  final DeletionWait Function() _newDeletionWait;
+  DeletionWait? _deletionWait;
   int _generation = 0;
   bool _closed = false;
   bool _confirmedDeleted = false;
@@ -98,20 +103,41 @@ class ProfileNotifier extends StateNotifier<ProfileState> {
       }
       _credential = credential;
       state = ProfileState(profile: profile, busy: true, deletionPending: true);
+      bool current() =>
+          _current(generation) &&
+          _auth.isDeletingCredential(credential) &&
+          _storage.isCredentialRevisionCurrent(credential);
       if (!_confirmedDeleted) {
-        await _api.deleteAccount(cancelToken: _cancel);
+        final wait = _deletionWait ??= _newDeletionWait();
+        final confirmed = await wait.run(
+          (cancel) =>
+              _api.deleteAccount(cancelToken: cancel, credential: credential),
+          isCurrent: current,
+        );
         if (!_current(generation)) return;
+        if (!confirmed || !current()) throw const UnauthorizedException();
         _confirmedDeleted = true;
       }
-      // No journal/cache cleanup before the authoritative deleted response.
-      await _clearLocalData(profile.userId, () => _current(generation));
-      if (!_current(generation)) return;
-      if (await _storage.readCredential() != credential ||
-          !_current(generation)) {
+      if (await _storage.readCredential() != credential || !current()) {
+        if (_current(generation)) throw const UnauthorizedException();
         return;
       }
-      // Existing logout closes session providers and removes JWT/email/key.
-      await _auth.logout();
+      // No journal/cache cleanup before the authoritative deleted response.
+      await _clearLocalData(profile.userId, current);
+      if (!current()) return;
+      if (!await _auth.finishAccountDeletion(credential) &&
+          _current(generation)) {
+        throw const UnauthorizedException();
+      }
+    } on DeletionWaitExpired {
+      if (_current(generation)) {
+        state = ProfileState(
+          profile: profile,
+          deletionPending: true,
+          error:
+              'Deletion is not confirmed yet. Automatic waiting stopped after two minutes. Check deletion again.',
+        );
+      }
     } on AppException catch (error) {
       if (!_current(generation)) return;
       state = ProfileState(
@@ -119,7 +145,7 @@ class ProfileNotifier extends StateNotifier<ProfileState> {
         deletionPending: _credential != null,
         error: _confirmedDeleted
             ? 'Your account was deleted. Local data could not be cleared. Retry cleanup.'
-            : '${error.message} Deletion is not confirmed. Retry deletion to check or complete it.',
+            : '${error.message} Deletion is not confirmed. Check deletion again to confirm or complete it.',
       );
     } catch (_) {
       if (_current(generation)) {
@@ -128,7 +154,7 @@ class ProfileNotifier extends StateNotifier<ProfileState> {
           deletionPending: _credential != null,
           error: _confirmedDeleted
               ? 'Your account was deleted. Local data could not be cleared. Retry cleanup.'
-              : 'Deletion is not confirmed. Retry deletion to check or complete it.',
+              : 'Deletion is not confirmed. Check deletion again to confirm or complete it.',
         );
       }
     }
@@ -139,6 +165,7 @@ class ProfileNotifier extends StateNotifier<ProfileState> {
     _closed = true;
     _generation++;
     _cancel.cancel();
+    _deletionWait?.stop();
     state = const ProfileState();
   }
 
@@ -147,6 +174,7 @@ class ProfileNotifier extends StateNotifier<ProfileState> {
     _closed = true;
     _generation++;
     _cancel.cancel();
+    _deletionWait?.stop();
     super.dispose();
   }
 }

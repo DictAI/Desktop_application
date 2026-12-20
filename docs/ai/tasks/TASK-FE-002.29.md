@@ -2,7 +2,7 @@
 id: "TASK-FE-002.29"
 plan: "PLAN-FE-002"
 title: "Зафиксировать клиентский контракт готового API активации email"
-status: "draft"
+status: "review"
 owner: "/root"
 depends_on: []
 scope: ["docs/ai/research/EMAIL_ACTIVATION_CONTRACT.ru.md"]
@@ -10,55 +10,51 @@ planned_paths: ["docs/ai/research/EMAIL_ACTIVATION_CONTRACT.ru.md"]
 backend_dependencies: ["TASK-002.47", "TASK-002.48", "TASK-002.49"]
 ---
 
-# TASK-FE-002.29: Клиентский контракт готового API активации email
+# TASK-FE-002.29: Проверенный клиентский контракт email activation
 
 ## Goal
 
-Подготовить frontend-документ проверенного серверного контракта для .30/.31.
-Разработку модели кодов, доставку писем и серверную блокировку выполняют отдельные
-backend TASK-002.47, TASK-002.48, TASK-002.49 в sobrano_backend.
+Зафиксировать точный потребляемый контракт для API/state/UI без изменений backend.
 
 ## Context
 
-Поручение пользователя: раздельные frontend/backend-задачи. Созданные ранее FE ID
-сохранены. Backend ID указаны как внешние зависимости, не как локальные depends_on.
-Backend-карточки подготовлены отдельным пакетом для переноса: запись в исходную
-backend-папку недоступна, ID окончательно проверить при переносе.
-
-Frontend `3292041`: register ожидает message/200, success возвращает на Sign In;
-verify/resend/pending отсутствуют. Backend source baseline `377ed6b` изучен
-read-only. Наличие RequireActive у login/refresh не доказывает email verification.
+2026-12-05 пользователь явно выбрал весь scope .29–.31: реализация по локальному
+контракту backend TASK-002.47–49, проверки и независимый read-only review.
+Frontend baseline e9530d19c87ce23b6bc16512613b002eefa6c446; backend baseline
+570068fbb04ad07e5f9e0bce4f97b0753e7e492f + локальный uncommitted контракт,
+только чтение docs/email-activation.md
+и contracts/api/openai.yml. Backend/SMTP/secrets/deployment не изменяются.
+Исходные .DS_Store, Xcode project и untracked DIFF-FE-002.25.patch сохранены
+(checksums PASS). Задачи не дублируются; прежний draft был только планированием.
+Текущее поручение разрешает fixtures до deployment; реальная почта и E2E
+не подменяются локальными проверками. Один writer /root, reviewer /root/activation_review.
 
 ## Acceptance criteria
 
-- [ ] Backend .47/.48/.49 завершены с checks/review и evidence реальной почты
-  на HTTPS тестовом стенде; зафиксированы точные версии. До этого .30/.31
-  заблокированы для интеграции, соседний backend автоматически не реализуется.
-- [ ] В EMAIL_ACTIVATION_CONTRACT.ru.md записаны реальные register/verify/resend/
-  login paths/methods, DTO/HTTP/error codes, признак pending, формат/TTL кода,
-  лимиты/Retry-After и поведение повторных/неопределённых ответов.
-- [ ] Описаны клиентские переходы: Sign Up → ожидание кода → подтверждение →
-  Sign In; вход до активации, resend, истечение, отказ почты и restart recovery.
-  Пароль и код не сохраняются для автологина и не передаются в route URL.
-- [ ] Решения backend по existing accounts/JWT и блокировке pending не
-  подменены клиентской проверкой. Неизвестные контракты явно отмечены как blocker.
-- [ ] Ссылки/пути/примеры DTO проверены, независимый review документа завершён.
+- [x] Сверены paths/body/status register/verify/resend/login/refresh/change-email.
+- [x] Описаны opaque challenge, шестизначный string code, TTL/cooldown из ответа,
+  Retry-After/fallback, generic 409/resend, ошибки и отсутствие JWT у activation.
+- [x] Описаны Sign Up → Verify → Sign In, restart recovery, ambiguous failures,
+  existing users и серверная authority.
+- [x] Документ проверен независимо, REVIEW-FE-002.29-03 без findings.
+- [ ] Реальные backend/mail/HTTPS E2E подтверждены перед интеграционной приёмкой.
+  NOT RUN: новый backend ещё не deployed. Это не blocker fixture-реализации.
 
 ## Implementation notes
 
-Единственный write scope — новый frontend-документ контракта, указанный выше.
-Backend code, SMTP, миграции и deployment в эту FE-задачу не входят. Не выдумывать
-числовые лимиты или endpoints, не сохранять credentials и реальные коды в evidence.
+Единственный продуктовый документ: docs/ai/research/EMAIL_ACTIVATION_CONTRACT.ru.md.
+Числовые окна/квоты сервера не hardcode в UI; пароль 8–72 UTF-8 bytes.
 
 ## Verification
 
-| Command / scenario | Cwd / environment | Expected | Actual | Status | Limitation |
-|---|---|---|---|---|---|
-| Сверка готового OpenAPI и backend evidence .47/.48/.49 | frontend + backend read-only, SHA | Проверенный клиентский контракт | Нет | NOT RUN | Backend ещё не реализован |
-| Ссылки/DTO/scopes и независимый review | Корень frontend | Корректный документ контракта | Нет | NOT RUN | Будущий документ, planned_path |
+| Command / scenario | Cwd / environment | Actual | Status | Limitation |
+|---|---|---|---|---|
+| Сверка локальных email-activation.md + openai.yml, backend HEAD 570068f + working tree | frontend / macOS, read-only backend | Paths/JSON/status/errors согласованы | PASS | Не runtime |
+| Независимый review .29-03 | /root/activation_review | Actionable findings отсутствуют | PASS | Документ/организационные записи |
+| Реальная почта и backend E2E | HTTPS staging | Не запускались | NOT RUN | Backend не развёрнут |
 
 ## Result
 
-Подготовлена draft-карточка только frontend scope. Backend-требования перенесены
-в отдельные backend .47–.49 в пакете. Реализация не выбрана, accepted не назначен.
-Проверки текущего planning diff — в PLAN-FE-002 и REVIEW-FE-002.29-02.
+Контракт сохранён, зависимости .30/.31 используют документ и текущий локальный
+backend. Status review; accepted не назначен. Интеграционная приёмка ограничена
+внешними проверками; документация не является доказательством работы сервера.

@@ -1,0 +1,824 @@
+--- a/docs/ai/active-plan.md
++++ b/docs/ai/active-plan.md
+@@ -1,3 +1,23 @@
++# ITMS-90683: исключение неиспользуемого media picker — 2026-12-08
++
++Scope явно выбран пользователем целиком. Coordinator/implementer /root, один writer.
++Baseline dirty checkout и исходная IPA1.0.0(2): /tmp/sobrano-90683-baseline.
++Регистрация, deletion .34/.35, иконка и подпись сохраняются.
++
++| ID | Owner | Path | Reservation |
++|---|---|---|---|
++| TASK-FE-002.36 | /root | docs/ai/tasks/TASK-FE-002.36.md | created |
++| REVIEW-FE-002.36-01 | /root/ios_privacy_review (read-only), coordinator records | docs/ai/reviews/REVIEW-FE-002.36-01.md | created |
++
++Результат .36 — review, не verified/accepted: project CocoaPods/doc-only picker,
++DK media chain удалён, новая signed IPA1.0.0(3) в build/ios/itms-90683/ipa.
++Release build/archive/export, 10-image binary audit, same-certificate/profile check PASS.
++Flutter analyze PASS48SDK info; selected63/0 PASS, full949/1 FAIL (неизменённый
++320px auth UI case, воспроизводится отдельно). iPhone/Transporter NOT RUN.
++Независимый review .36-01 завершён без actionable findings; одна doc-status
++несогласованность синхронизирована координатором. Публикация не выполнялась.
++Подробности: docs/testing/IOS_ITMS_90683.ru.md.
++
+ # Удаление аккаунта и Workspace — 2026-12-07
+ 
+ Полный scope явно выбран пользователем. Coordinator/implementer /root, один writer.
+--- a/docs/ai/plans/PLAN-FE-002.md
++++ b/docs/ai/plans/PLAN-FE-002.md
+@@ -3,7 +3,7 @@
+ title: "DictAI для iOS/iPhone на существующем Flutter и batch API"
+ status: "in_progress"
+ owner: "primary-agent"
+-selected_tasks: ["TASK-FE-002.01", "TASK-FE-002.02", "TASK-FE-002.03", "TASK-FE-002.04", "TASK-FE-002.05", "TASK-FE-002.06", "TASK-FE-002.07", "TASK-FE-002.08", "TASK-FE-002.09", "TASK-FE-002.10", "TASK-FE-002.11", "TASK-FE-002.12", "TASK-FE-002.13", "TASK-FE-002.14", "TASK-FE-002.15", "TASK-FE-002.16", "TASK-FE-002.17", "TASK-FE-002.18", "TASK-FE-002.19", "TASK-FE-002.20", "TASK-FE-002.21", "TASK-FE-002.22", "TASK-FE-002.23", "TASK-FE-002.24", "TASK-FE-002.25", "TASK-FE-002.26", "TASK-FE-002.27", "TASK-FE-002.28", "TASK-FE-002.29", "TASK-FE-002.30", "TASK-FE-002.31", "TASK-FE-002.32", "TASK-FE-002.33", "TASK-FE-002.34", "TASK-FE-002.35"]
++selected_tasks: ["TASK-FE-002.01", "TASK-FE-002.02", "TASK-FE-002.03", "TASK-FE-002.04", "TASK-FE-002.05", "TASK-FE-002.06", "TASK-FE-002.07", "TASK-FE-002.08", "TASK-FE-002.09", "TASK-FE-002.10", "TASK-FE-002.11", "TASK-FE-002.12", "TASK-FE-002.13", "TASK-FE-002.14", "TASK-FE-002.15", "TASK-FE-002.16", "TASK-FE-002.17", "TASK-FE-002.18", "TASK-FE-002.19", "TASK-FE-002.20", "TASK-FE-002.21", "TASK-FE-002.22", "TASK-FE-002.23", "TASK-FE-002.24", "TASK-FE-002.25", "TASK-FE-002.26", "TASK-FE-002.27", "TASK-FE-002.28", "TASK-FE-002.29", "TASK-FE-002.30", "TASK-FE-002.31", "TASK-FE-002.32", "TASK-FE-002.33", "TASK-FE-002.34", "TASK-FE-002.35", "TASK-FE-002.36"]
+ planning_authorized: true
+ implementation_authorized: true
+ frontend_commit: "44ace4d"
+@@ -11,6 +11,17 @@
+ ---
+ 
+ # PLAN-FE-002: DictAI для iOS/iPhone
++
++## ITMS-90683 — 2026-12-08
++
++[TASK-FE-002.36](../tasks/TASK-FE-002.36.md) — review, owner /root,
++явно выбран полный scope: native dependencies, release binary audit и review.
++file_picker8.3.7 через SPM включает DK media chain. Project CocoaPods mode позволяет
++исключить PICKER_MEDIA/PICKER_AUDIO, сохранив document picker. Signing/Info.plist/Dart app source неизменны. Native Release build/archive/export
++и audit10 images PASS, новая IPA1.0.0(3). Analyze PASS48SDK infos, selected tests63/0;
++full949/1 FAIL existing unchanged320px auth case. Independent review .36-01 без
++findings; физический iPhone/Transporter NOT RUN. Не verified/accepted, upload не выполнялся.
++[Отчёт/артефакты](../../testing/IOS_ITMS_90683.ru.md).
+ 
+ ## Ожидание удаления .34–.35 — 2026-12-07
+ 
+--- a/docs/ai/tasks/TASK-FE-002.36.md
++++ b/docs/ai/tasks/TASK-FE-002.36.md
+@@ -0,0 +1,100 @@
++---
++id: TASK-FE-002.36
++plan: PLAN-FE-002
++title: "Устранить ITMS-90683 без фиктивных permission descriptions"
++status: review
++owner: /root
++depends_on: []
++scope:
++  - "ios/Podfile"
++  - "ios/Podfile.lock"
++  - "pubspec.yaml"
++  - "pubspec.lock"
++  - "ios/Runner.xcodeproj/project.pbxproj"
++  - "ios/Runner.xcodeproj/xcshareddata/xcschemes/Runner.xcscheme"
++  - "ios/Runner.xcworkspace/xcshareddata/swiftpm/Package.resolved"
++  - "ios/Runner.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
++  - "tools/audit_ios_permissions.py"
++  - "test/core/config/ios_permission_dependencies_test.dart"
++  - "docs/testing/IOS_ITMS_90683.ru.md"
++  - "docs/ai/tasks/TASK-FE-002.36.md"
++  - "docs/ai/reviews/DIFF-FE-002.36.patch"
++  - "docs/ai/reviews/REVIEW-FE-002.36-01.md"
++planned_paths:
++  - "tools/audit_ios_permissions.py"
++  - "test/core/config/ios_permission_dependencies_test.dart"
++  - "docs/testing/IOS_ITMS_90683.ru.md"
++  - "docs/ai/tasks/TASK-FE-002.36.md"
++  - "docs/ai/reviews/DIFF-FE-002.36.patch"
++  - "docs/ai/reviews/REVIEW-FE-002.36-01.md"
++---
++
++# TASK-FE-002.36: ITMS-90683
++
++## Goal
++
++Исключить неиспользуемые camera/location/photo API и DK media dependencies из
++release Sobrano, сохранив микрофон, background audio, playback и Files WAV import.
++Не добавлять фиктивные NS*UsageDescription. Backend, дизайн, auth/deletion вне scope.
++
++## Context
++
++Полный scope выбран пользователем 2026-12-08. file_picker8.3.7 из pubspec.lock:
++SwiftPM Package.swift безусловно включает PICKER_MEDIA и DKImagePickerController;
++его Package.swift тянет DKCamera, DKPhotoGallery, TOCropViewController и image libs.
++Исходная archive1.0.0(2) содержит CLLocationManager/PHPhotoLibrary/UIImagePickerController
++и DKCameraLocationManager. Существующий Podfile.lock не содержит file_picker,
++потому что он установлен через SPM. Pod::PICKER_MEDIA=false применим только к
++podspec. Flutter3.50.1 поддерживает project flutter.config.enable-swift-package-manager=false
++; оставшаяся SPM integration и её Prepare pre-action удалены, чтобы Xcode не
++резолвил старый граф.
++Используем существующие CocoaPods, media/audio picker=false, document picker=true.
++Версии Dart plugins не обновлять. Ручная release подпись X82582LS2M/com.dictai.app/
++Apple Distribution/Sobrano App Store неизменна. Baseline /tmp/sobrano-90683-baseline.
++
++## Acceptance criteria
++
++- [x] Установленные native sources и исходный release binary объясняют все три ITMS-90683.
++- [x] Неиспользуемые DK/media зависимости и sensitive references отсутствуют в новой release app.
++- [x] Info.plist не получает фиктивных разрешений; mic/background declarations неизменны.
++- [x] Files import остаётся UIDocumentPicker/FileType.custom WAV; record/playback не изменены.
++- [x] Bundle/team/manual signing/certificate/profile сохранены точно.
++- [x] Flutter analyze/test и native release iOS build выполнены; ограничения не выданы за PASS.
++- [ ] Полный Flutter test suite без failures (949PASS/1 unchanged auth failure).
++- [ ] Физический iPhone: mic/background/playback/Files smoke.
++- [x] Независимое read-only review завершено, actionable findings отсутствуют; учёт синхронизирован.
++
++## Implementation notes
++
++Один writer /root, reviewer только read-only. Pubspec config делает Podfile knobs
++эффективными; CocoaPods lock обновляется только по уже pinned Flutter packages.
++Generated registrants/pub cache не патчить. Existing Runner SPM bridge удалён вместе с package references/pre-action/старыми pins. Артефакты build не коммитить.
++Проверить archive/IPA через nm/strings/otool + dependency graph; наличие только
++AVCaptureDevice недостаточно для camera finding, так как он используется микрофоном.
++
++## Verification
++
++Полная матрица/причины/команды/артефакты:
++[IOS_ITMS_90683.ru.md](../../testing/IOS_ITMS_90683.ru.md).
++
++| Command / scenario | Cwd / environment | Actual | Status | Limitation |
++|---|---|---|---|---|
++| Flutter analyze --no-pub --no-fatal-infos | frontend,Flutter3.50.1 | 0errors/warnings,48SDK info | PASS | Flags явно указаны |
++| Flutter test full / targeted | same | 949/1 full;63/0 targeted, config final3/0 | FAIL / PASS | Existing unchanged320px auth fixture overflow outside native scope |
++| Native Pods / Runner Release build | Xcode27.2,arm64,iOS15+ | BUILD SUCCEEDED | PASS | CLI flutter build ipa initial workspace attempt FAIL environment |
++| Native archive/export | same,manual signing | ARCHIVE SUCCEEDED / EXPORT SUCCEEDED | PASS | No upload |
++| Full app binary audit / codesign | archive + exportedIPA3 | 10images,0sensitive markers;signature same cert/profile | PASS | Apple scanner/device smoke NOT RUN |
++| Independent read-only review | /root/ios_privacy_review | source/config/new archive/exportIPA/signature/profile audit PASS, no actionable findings | PASS | Report .36-01; полный suite reviewer не повторял |
++
++## Result
++
++Source changes: Podfile, Podfile.lock, pubspec.yaml, Runner project/scheme,
++obsolete SPM lock removal; audit tool/config test + task/plan/review docs.
++file_picker8.3.7 остаётся pinned, document-only CocoaPods path реально скомпилирован.
++Новая signed App Store IPA: build/ios/itms-90683/ipa/Sobrano-1.0.0-3.ipa.
++Certificate и embedded profile совпадают с исходной IPA2 побайтово.
++Info.plist, microphone/background/Files bridges, Dart app code, version locks
++и все прежние unrelated изменения сохранены. Фиктивных разрешений нет.
++Full Flutter suite пока не PASS из-за воспроизводимого неизменённого auth320px UI case.
++Реальный iPhone/Apple validation NOT RUN. Status review, не verified/accepted.
++Commit/push/upload не выполнялись. Независимый reviewer подтвердил exportedIPA/signature/profile checks, actionable findings нет.
+--- a/docs/testing/IOS_ITMS_90683.ru.md
++++ b/docs/testing/IOS_ITMS_90683.ru.md
+@@ -0,0 +1,142 @@
++# Sobrano: ITMS-90683 — 2026-12-08
++
++TASK-FE-002.36. Исходный dirty checkout (auth/deletion/icon/signing) сохранён в
++`/tmp/sobrano-90683-baseline/files`; старый IPA1.0.0(2) сохранён отдельно.
++Backend, дизайн, Dart app code и Info.plist не менялись.
++
++## Причина всех трёх ошибок
++
++Installed/pinned file_picker **8.3.7** имеет разные native manifests:
++
++| Источник | Наблюдение |
++|---|---|
++| `file_picker/ios/file_picker/Package.swift` | Безусловные PICKER_MEDIA/AUDIO/DOCUMENT и DKImagePickerController dependency |
++| DKImagePickerController4.3.9 `Package.swift` | Включает DKCamera, DKPhotoGallery, TOCropViewController; далее SDWebImage/SwiftyGif |
++| DKCamera `DKCameraLocationManager.swift:22` | CLLocationManager.requestWhenInUseAuthorization → NSLocationWhenInUseUsageDescription |
++| DKCamera / DKImageExtensionCamera.swift | AVCaptureDevice camera capture + UIImagePickerController → NSCameraUsageDescription |
++| DKPhotoGallery `DKPhotoBaseImagePreviewVC.swift:75`, DKImagePickerController | PHPhotoLibrary.requestAuthorization / gallery picker → NSPhotoLibraryUsageDescription |
++| Исходная Runner.app1.0.0(2) | nm/bytes содержат все три API и DK классы/resources; negative-control audit FAIL35 |
++
++Sobrano использует только `FileType.custom`, `allowedExtensions: ['wav']` в
++`lib/features/record/data/ios_wav_import.dart`: это **UIDocumentPicker / Files**.
++Наличие неиспользуемого кода в бинарнике объясняет ITMS-90683 без запроса этих
++разрешений приложением. Фиктивные privacy descriptions не добавлялись.
++
++## Изменения
++
++- `pubspec.yaml`: project `flutter.config.enable-swift-package-manager: false`.
++  Dart package versions и `pubspec.lock` неизменны. Сейчас Flutter3.50.1 поддерживает
++  этот opt-out; будущая отмена CocoaPods требует отдельной миграции.
++- `ios/Podfile`: Pod::PICKER_MEDIA=false, PICKER_AUDIO=false, PICKER_DOCUMENT=true.
++  Audio flag здесь означает Apple Music picker, а не микрофон/AVPlayer/Files audio.
++- `ios/Podfile.lock`: file_picker и остальные ранее SwiftPM plugins подключены через
++  CocoaPods, всего8 pods; DKCamera/DKImagePickerController/DKPhotoGallery/TOCrop/
++  SDWebImage/SwiftyGif отсутствуют. Local installed file_picker.podspec.json имеет
++  только Flutter dependency и GCC_PREPROCESSOR_DEFINITIONS=PICKER_DOCUMENT=1.
++- `ios/Runner.xcodeproj/project.pbxproj`: удалены только FlutterGeneratedPluginSwiftPackage
++  framework/product/package/file references; CocoaPods добавил актуальные phases/resources.
++- `ios/Runner.xcodeproj/xcshareddata/xcschemes/Runner.xcscheme`: убран SwiftPM Prepare
++  Flutter Framework pre-action. Обычные Flutter Build/Thin Binary phases сохранены.
++- `ios/Runner.xcworkspace/xcshareddata/swiftpm/Package.resolved`: удалён устаревший DK
++  lock; generated project-level lock тоже очищен. Pub cache / registrants не патчились.
++- `tools/audit_ios_permissions.py`: проверка **всех Mach-O images** готовой .app,
++  native sensitive markers/resources, наличия Files/mic/playback и реальных plist keys.
++- `test/core/config/ios_permission_dependencies_test.dart`: три config/dependency/privacy
++  regression checks. Новые packages не добавлены.
++- Учёт: active-plan, PLAN-FE-002, TASK-FE-002.36, review/diff и этот документ.
++
++Pod::PICKER_MEDIA=false работает именно в podspec8.3.7; для его SwiftPM Package.swift
++он бесполезен. Поэтому одного изменения Podfile было бы недостаточно.
++Официальные источники: [Flutter project config](https://docs.flutter.dev/tools/pubspec#config-field),
++[file_picker setup](https://github.com/miguelpruivo/flutter_file_picker/wiki/Setup).
++Сверка сделана с установленными native sources, а не с latest API.
++
++## Подпись и сохранность
++
++Все Release build settings CODE_SIGN/DEVELOPMENT_TEAM/PROVISIONING/PRODUCT_BUNDLE_IDENTIFIER
++равны baseline: Manual, com.dictai.app, TeamX82582LS2M, прежний distribution selector,
++Sobrano App Store. Для native command использована та же Apple Distribution identity.
++Info.plist побайтово неизменён: реальный NSMicrophoneUsageDescription и background audio
++сохранены. AudioSessionBridge, DocumentExportBridge, ios_wav_import.dart, app Dart source
++и pubspec.lock также совпадают с baseline. Существующий Gateway передан в build defines
++без изменения URL; никакие secrets/backend файлы не читались.
++
++Сертификат (public leaf DER) оригинальной IPA2 и экспортированной IPA3 **одинаков**:
++SHA256 `4fcf41258b1e90fdddace2c5fea2f3dd0b7d79d0ef128fb7a8e841b68f8ae3bf`.
++Embedded provisioning profile совпадает побайтово; его имя Sobrano App Store и TeamX82582LS2M.
++`codesign --verify --deep --strict` PASS. Private keys не экспортировались.
++
++## Артефакты
++
++- IPA: `build/ios/itms-90683/ipa/Sobrano-1.0.0-3.ipa` (примерно9MB).
++- SHA256 IPA: `b008b7a9d682b271a1d8efc95e4fb2c021f5c53d655627974f00078d9259978b`.
++- Archive: `build/ios/itms-90683/archive/Sobrano.xcarchive`.
++- ExportOptions/DistributionSummary/Packaging.log — рядом с новой IPA.
++- Оригинальный `build/ios/ipa/Sobrano.ipa` оставлен без изменений (build2).
++- Временные native build outputs перенесены из ios/build в ignored root
++  `build/ios/itms-90683/native-build`; они не попадают в предлагаемый Git diff.
++
++Артефакты сохранены локально. Commit/push/Transporter upload/deployment не выполнялись.
++Build number3 передан build flag; исходный pubspec version не повышался автоматически.
++
++## Verification
++
++Cwd `/Users/verliiar/web_dict_ai`, macOS/Xcode27.2/iPhoneOS27.2 SDK,
++Flutter3.50.1/Dart3.14.0 (подготовленная writable копия того же SDK в /tmp).
++Flutter flags `--suppress-analytics --no-version-check`, CI=true. BotDetector source
++проверен: CI предотвращает optional Azure metadata query. Nested Xcode Flutter
++получает FLUTTER_SUPPRESS_ANALYTICS=true (NoOpAnalytics), без записи вне sandbox.
++
++| Команда / сценарий | Actual | Status | Ограничение |
++|---|---|---|---|
++| `flutter pub get --offline` | Existing Dart lock/version unchanged | PASS | Native manager config regenerated |
++| `pod install --no-repo-update` | 8pods, media/audio omitted, document enabled | PASS | CocoaPods1.16.2; custom xcconfig warning существующий, app release реально собран |
++| `flutter analyze --no-pub --no-fatal-infos` | 0errors/warnings,48 existing SDK Material info | PASS | --no-fatal-infos явно |
++| `flutter test --no-pub --reporter expanded` | 949PASS/1FAIL | FAIL | Unchanged email_activation_screen_test:320px/large text/keyboard cancellation dialog overflow172px |
++| Isolated standard test того же320px case | FAIL воспроизводится | FAIL | Auth/UI source и fixture равны baseline, вне native privacy scope; не исправлялись |
++| Targeted standard Flutter config/import/capture/player tests | 63PASS/0FAIL | PASS | Config3, WAV import18, capture22, player20 |
++| Final config rerun | 3PASS/0FAIL | PASS | После усиления anti-SPM guard |
++| `flutter build ipa --release --no-pub --build-name=1.0.0 --build-number=3 ...` | Initial workspace/cache environment errors | FAIL | Успешные native build/archive/export ниже отдельно, не выдаются за этот CLI PASS |
++| Native Pods Release arm64 build | BUILD SUCCEEDED | PASS | xcodebuild -project Pods.xcodeproj -scheme Pods-Runner |
++| Native Runner Release arm64 build | BUILD SUCCEEDED | PASS | xcodebuild -project Runner.xcodeproj, explicit writable caches/manual signing |
++| Native Runner archive + `xcodebuild -exportArchive` | ARCHIVE SUCCEEDED / EXPORT SUCCEEDED | PASS | Same manual ExportOptions, no upload/provisioning updates |
++| `python3 tools/audit_ios_permissions.py <new archive .app>` и `<extracted new IPA .app>` | PASS10 Mach-O images/0forbidden markers/resources | PASS | Static Apple API audit; не Apple server scan |
++| nm/otool newly compiled native frameworks | UIDocumentPicker/AVCaptureDevice(audio)/AVPlayer retained; no DK/Photos/Location/camera refs | PASS | Native object/dynamic symbols, не hardware smoke |
++| codesign + original/new leaf cert/profile equality | PASS, same Apple Distribution cert and profile | PASS | Local verification |
++| Format/Python syntax/plist/diff/scopes/baseline | PASS, только14 selected paths изменены; signing/Info/Dart source/oldIPA сохранены | PASS | Native artifacts перенесены в ignored build |
++| Independent read-only review | Config3, native source/framework/archive/exportIPA/signature/profile checks PASS; no actionable findings | PASS | Full suite reviewer не повторял |
++| Real iPhone mic/background/playback/Files + Transporter reupload | Не запускались | NOT RUN | Нужен physical smoke/новая загрузка владельцем |
++
++### Native build commands
++
++Рабочий fallback обошёл недоступный workspace parser, не меняя signing/project identity:
++
++```sh
++CI=true xcodebuild -project ios/Pods/Pods.xcodeproj -scheme Pods-Runner \
++  -configuration Release -sdk iphoneos -destination generic/platform=iOS \
++  -derivedDataPath /tmp/sobrano-90683-derived build CODE_SIGNING_ALLOWED=NO \
++  CLANG_MODULE_CACHE_PATH=/tmp/sobrano-90683-clang-cache \
++  SWIFT_MODULE_CACHE_PATH=/tmp/sobrano-90683-swift-cache
++```
++
++Runner: `xcodebuild -project ios/Runner.xcodeproj -scheme Runner -configuration Release
++-sdk iphoneos -destination generic/platform=iOS -derivedDataPath /tmp/sobrano-90683-derived`
++с action build/archive, теми же cache paths и `BUILD_DIR=$PWD/ios/build`.
++Для archive также BUILT_PRODUCTS_DIR/PODS_CONFIGURATION_BUILD_DIR указывали на
++`$PWD/ios/build/Release-iphoneos`, чтобы использовать уже собранные Pods.
++Native command settings: FLUTTER_SUPPRESS_ANALYTICS=true, CODE_SIGN_STYLE=Manual,
++DEVELOPMENT_TEAM=X82582LS2M, CODE_SIGN_IDENTITY=Apple Distribution,
++PROVISIONING_PROFILE_SPECIFIER=Sobrano App Store. Это временные command-line values,
++постоянные Release signing settings не изменены.
++Export: `xcodebuild -exportArchive -archivePath <new.xcarchive> -exportOptionsPlist
++<original manual ExportOptions.plist> -exportPath build/ios/itms-90683/ipa`.
++
++## Review и оставшиеся проверки
++
++Reviewer /root/ios_privacy_review полностью read-only, не писал реализацию.
++[Финальный review](../ai/reviews/REVIEW-FE-002.36-01.md) завершён без actionable findings.
++Одна заметка о статусах task/plan синхронизирована. Accepted не выставляется.
++Новый IPA локально больше не содержит источников трёх ITMS-90683. Приёмку Apple
++можно подтвердить только после новой загрузки: здесь Transporter не запускался.
++Непрошедший full test связан с существующим 320px auth UI, который поручение
++запрещает менять. Physical iPhone smoke остаётся отдельно от native/static checks.
+--- a/ios/Podfile
++++ b/ios/Podfile
+@@ -2,6 +2,13 @@
+ 
+ # CocoaPods analytics sends network stats synchronously affecting flutter build latency.
+ ENV['COCOAPODS_DISABLE_STATS'] = 'true'
++
++# Sobrano imports WAV files through UIDocumentPicker (Files) only.
++# These file_picker 8.x podspec switches are effective in CocoaPods mode;
++# pubspec.yaml disables its SwiftPM manifest, which always enables media.
++Pod::PICKER_MEDIA = false
++Pod::PICKER_AUDIO = false
++Pod::PICKER_DOCUMENT = true
+ 
+ project 'Runner', {
+   'Debug' => :debug,
+--- a/ios/Podfile.lock
++++ b/ios/Podfile.lock
+@@ -1,28 +1,61 @@
+ PODS:
++  - audioplayers_darwin (0.0.1):
++    - Flutter
++    - FlutterMacOS
++  - file_picker (0.0.1):
++    - Flutter
+   - Flutter (1.0.0)
+   - flutter_secure_storage (6.0.0):
+     - Flutter
++  - path_provider_foundation (0.0.1):
++    - Flutter
++    - FlutterMacOS
+   - record_darwin (1.0.0):
++    - Flutter
++  - shared_preferences_foundation (0.0.1):
++    - Flutter
++    - FlutterMacOS
++  - url_launcher_ios (0.0.1):
+     - Flutter
+ 
+ DEPENDENCIES:
++  - audioplayers_darwin (from `.symlinks/plugins/audioplayers_darwin/darwin`)
++  - file_picker (from `.symlinks/plugins/file_picker/ios`)
+   - Flutter (from `Flutter`)
+   - flutter_secure_storage (from `.symlinks/plugins/flutter_secure_storage/ios`)
++  - path_provider_foundation (from `.symlinks/plugins/path_provider_foundation/darwin`)
+   - record_darwin (from `.symlinks/plugins/record_darwin/ios`)
++  - shared_preferences_foundation (from `.symlinks/plugins/shared_preferences_foundation/darwin`)
++  - url_launcher_ios (from `.symlinks/plugins/url_launcher_ios/ios`)
+ 
+ EXTERNAL SOURCES:
++  audioplayers_darwin:
++    :path: ".symlinks/plugins/audioplayers_darwin/darwin"
++  file_picker:
++    :path: ".symlinks/plugins/file_picker/ios"
+   Flutter:
+     :path: Flutter
+   flutter_secure_storage:
+     :path: ".symlinks/plugins/flutter_secure_storage/ios"
++  path_provider_foundation:
++    :path: ".symlinks/plugins/path_provider_foundation/darwin"
+   record_darwin:
+     :path: ".symlinks/plugins/record_darwin/ios"
++  shared_preferences_foundation:
++    :path: ".symlinks/plugins/shared_preferences_foundation/darwin"
++  url_launcher_ios:
++    :path: ".symlinks/plugins/url_launcher_ios/ios"
+ 
+ SPEC CHECKSUMS:
++  audioplayers_darwin: 835ced6edd4c9fc8ebb0a7cc9e294a91d99917d5
++  file_picker: fb04e739ae6239a76ce1f571863a196a922c87d4
+   Flutter: 71a624a5bc0c04062bf19101d501e466baf2fb47
+   flutter_secure_storage: 1ed9476fba7e7a782b22888f956cce43e2c62f13
++  path_provider_foundation: bb55f6dbba17d0dccd6737fe6f7f34fbd0376880
+   record_darwin: fb1f375f1d9603714f55b8708a903bbb91ffdb0a
++  shared_preferences_foundation: 7036424c3d8ec98dfe75ff1667cb0cd531ec82bb
++  url_launcher_ios: 7a95fa5b60cc718a708b8f2966718e93db0cef1b
+ 
+-PODFILE CHECKSUM: ce2a4dd764e1c7aeed6a7cdc5e61d092b6dc6d32
++PODFILE CHECKSUM: 8569ee4e03300c2f599e85849ddc7e7861940de4
+ 
+ COCOAPODS: 1.16.2
+--- a/ios/Runner.xcodeproj/project.pbxproj
++++ b/ios/Runner.xcodeproj/project.pbxproj
+@@ -13,7 +13,6 @@
+ 		5FBD4B0A22A24373DD58CF3D /* Pods_RunnerTests.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 83C60F6D70E82ECF792E93DC /* Pods_RunnerTests.framework */; };
+ 		74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858FAE1ED2DC5600515810 /* AppDelegate.swift */; };
+ 		7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */; };
+-		78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */ = {isa = PBXBuildFile; productRef = 78A3181F2AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage */; };
+ 		867EF42F9833D25869639146 /* Pods_Runner.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = EDB885B74EFC0F37E71F224A /* Pods_Runner.framework */; };
+ 		97C146FC1CF9000F007C117D /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FA1CF9000F007C117D /* Main.storyboard */; };
+ 		97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FD1CF9000F007C117D /* Assets.xcassets */; };
+@@ -57,7 +56,6 @@
+ 		74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Runner-Bridging-Header.h"; sourceTree = "<group>"; };
+ 		74858FAE1ED2DC5600515810 /* AppDelegate.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+ 		7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
+-		78E0A7A72DC9AD7400C4905E /* FlutterGeneratedPluginSwiftPackage */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = FlutterGeneratedPluginSwiftPackage; path = Flutter/ephemeral/Packages/FlutterGeneratedPluginSwiftPackage; sourceTree = "<group>"; };
+ 		7AFA3C8E1D35360C0083082E /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Release.xcconfig; path = Flutter/Release.xcconfig; sourceTree = "<group>"; };
+ 		83C60F6D70E82ECF792E93DC /* Pods_RunnerTests.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_RunnerTests.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+ 		9740EEB21CF90195004384FC /* Debug.xcconfig */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xcconfig; name = Debug.xcconfig; path = Flutter/Debug.xcconfig; sourceTree = "<group>"; };
+@@ -90,7 +88,6 @@
+ 			isa = PBXFrameworksBuildPhase;
+ 			buildActionMask = 2147483647;
+ 			files = (
+-				78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */,
+ 				867EF42F9833D25869639146 /* Pods_Runner.framework in Frameworks */,
+ 			);
+ 			runOnlyForDeploymentPostprocessing = 0;
+@@ -122,7 +119,6 @@
+ 		9740EEB11CF90186004384FC /* Flutter */ = {
+ 			isa = PBXGroup;
+ 			children = (
+-				78E0A7A72DC9AD7400C4905E /* FlutterGeneratedPluginSwiftPackage */,
+ 				3B3967151E833CAA004F5970 /* AppFrameworkInfo.plist */,
+ 				9740EEB21CF90195004384FC /* Debug.xcconfig */,
+ 				7AFA3C8E1D35360C0083082E /* Release.xcconfig */,
+@@ -220,9 +216,6 @@
+ 			dependencies = (
+ 			);
+ 			name = Runner;
+-			packageProductDependencies = (
+-				78A3181F2AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage */,
+-			);
+ 			productName = Runner;
+ 			productReference = 97C146EE1CF9000F007C117D /* Runner.app */;
+ 			productType = "com.apple.product-type.application";
+@@ -256,9 +249,6 @@
+ 				Base,
+ 			);
+ 			mainGroup = 97C146E51CF9000F007C117D;
+-			packageReferences = (
+-				781AD8BC2B33823900A9FFBB /* XCLocalSwiftPackageReference "FlutterGeneratedPluginSwiftPackage" */,
+-			);
+ 			productRefGroup = 97C146EF1CF9000F007C117D /* Products */;
+ 			projectDirPath = "";
+ 			projectRoot = "";
+@@ -754,20 +744,6 @@
+ 			defaultConfigurationName = Release;
+ 		};
+ /* End XCConfigurationList section */
+-
+-/* Begin XCLocalSwiftPackageReference section */
+-		781AD8BC2B33823900A9FFBB /* XCLocalSwiftPackageReference "FlutterGeneratedPluginSwiftPackage" */ = {
+-			isa = XCLocalSwiftPackageReference;
+-			relativePath = Flutter/ephemeral/Packages/FlutterGeneratedPluginSwiftPackage;
+-		};
+-/* End XCLocalSwiftPackageReference section */
+-
+-/* Begin XCSwiftPackageProductDependency section */
+-		78A3181F2AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage */ = {
+-			isa = XCSwiftPackageProductDependency;
+-			productName = FlutterGeneratedPluginSwiftPackage;
+-		};
+-/* End XCSwiftPackageProductDependency section */
+ 	};
+ 	rootObject = 97C146E61CF9000F007C117D /* Project object */;
+ }
+--- a/ios/Runner.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
++++ b/ios/Runner.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
+@@ -1,59 +0,0 @@
+-{
+-  "pins" : [
+-    {
+-      "identity" : "dkcamera",
+-      "kind" : "remoteSourceControl",
+-      "location" : "https://github.com/zhangao0086/DKCamera",
+-      "state" : {
+-        "branch" : "master",
+-        "revision" : "5c691d11014b910aff69f960475d70e65d9dcc96"
+-      }
+-    },
+-    {
+-      "identity" : "dkimagepickercontroller",
+-      "kind" : "remoteSourceControl",
+-      "location" : "https://github.com/zhangao0086/DKImagePickerController",
+-      "state" : {
+-        "branch" : "4.3.9",
+-        "revision" : "0bdfeacefa308545adde07bef86e349186335915"
+-      }
+-    },
+-    {
+-      "identity" : "dkphotogallery",
+-      "kind" : "remoteSourceControl",
+-      "location" : "https://github.com/zhangao0086/DKPhotoGallery",
+-      "state" : {
+-        "branch" : "master",
+-        "revision" : "311c1bc7a94f1538f82773a79c84374b12a2ef3d"
+-      }
+-    },
+-    {
+-      "identity" : "sdwebimage",
+-      "kind" : "remoteSourceControl",
+-      "location" : "https://github.com/SDWebImage/SDWebImage",
+-      "state" : {
+-        "revision" : "2de3a496eaf6df9a1312862adcfd54acd73c39c0",
+-        "version" : "5.21.7"
+-      }
+-    },
+-    {
+-      "identity" : "swiftygif",
+-      "kind" : "remoteSourceControl",
+-      "location" : "https://github.com/kirualex/SwiftyGif.git",
+-      "state" : {
+-        "revision" : "4430cbc148baa3907651d40562d96325426f409a",
+-        "version" : "5.4.5"
+-      }
+-    },
+-    {
+-      "identity" : "tocropviewcontroller",
+-      "kind" : "remoteSourceControl",
+-      "location" : "https://github.com/TimOliver/TOCropViewController",
+-      "state" : {
+-        "revision" : "d4a6d8100f4b886fdbc8ae399bf144ff3e9afb7e",
+-        "version" : "2.8.0"
+-      }
+-    }
+-  ],
+-  "version" : 2
+-}
+--- a/ios/Runner.xcodeproj/xcshareddata/xcschemes/Runner.xcscheme
++++ b/ios/Runner.xcodeproj/xcshareddata/xcschemes/Runner.xcscheme
+@@ -5,24 +5,6 @@
+    <BuildAction
+       parallelizeBuildables = "YES"
+       buildImplicitDependencies = "YES">
+-      <PreActions>
+-         <ExecutionAction
+-            ActionType = "Xcode.IDEStandardExecutionActionsCore.ExecutionActionType.ShellScriptAction">
+-            <ActionContent
+-               title = "Run Prepare Flutter Framework Script"
+-               scriptText = "/bin/sh &quot;$FLUTTER_ROOT/packages/flutter_tools/bin/xcode_backend.sh&quot; prepare&#10;">
+-               <EnvironmentBuildable>
+-                  <BuildableReference
+-                     BuildableIdentifier = "primary"
+-                     BlueprintIdentifier = "97C146ED1CF9000F007C117D"
+-                     BuildableName = "Runner.app"
+-                     BlueprintName = "Runner"
+-                     ReferencedContainer = "container:Runner.xcodeproj">
+-                  </BuildableReference>
+-               </EnvironmentBuildable>
+-            </ActionContent>
+-         </ExecutionAction>
+-      </PreActions>
+       <BuildActionEntries>
+          <BuildActionEntry
+             buildForTesting = "YES"
+--- a/ios/Runner.xcworkspace/xcshareddata/swiftpm/Package.resolved
++++ b/ios/Runner.xcworkspace/xcshareddata/swiftpm/Package.resolved
+@@ -1,59 +0,0 @@
+-{
+-  "pins" : [
+-    {
+-      "identity" : "dkcamera",
+-      "kind" : "remoteSourceControl",
+-      "location" : "https://github.com/zhangao0086/DKCamera",
+-      "state" : {
+-        "branch" : "master",
+-        "revision" : "5c691d11014b910aff69f960475d70e65d9dcc96"
+-      }
+-    },
+-    {
+-      "identity" : "dkimagepickercontroller",
+-      "kind" : "remoteSourceControl",
+-      "location" : "https://github.com/zhangao0086/DKImagePickerController",
+-      "state" : {
+-        "branch" : "4.3.9",
+-        "revision" : "0bdfeacefa308545adde07bef86e349186335915"
+-      }
+-    },
+-    {
+-      "identity" : "dkphotogallery",
+-      "kind" : "remoteSourceControl",
+-      "location" : "https://github.com/zhangao0086/DKPhotoGallery",
+-      "state" : {
+-        "branch" : "master",
+-        "revision" : "311c1bc7a94f1538f82773a79c84374b12a2ef3d"
+-      }
+-    },
+-    {
+-      "identity" : "sdwebimage",
+-      "kind" : "remoteSourceControl",
+-      "location" : "https://github.com/SDWebImage/SDWebImage",
+-      "state" : {
+-        "revision" : "2de3a496eaf6df9a1312862adcfd54acd73c39c0",
+-        "version" : "5.21.7"
+-      }
+-    },
+-    {
+-      "identity" : "swiftygif",
+-      "kind" : "remoteSourceControl",
+-      "location" : "https://github.com/kirualex/SwiftyGif.git",
+-      "state" : {
+-        "revision" : "4430cbc148baa3907651d40562d96325426f409a",
+-        "version" : "5.4.5"
+-      }
+-    },
+-    {
+-      "identity" : "tocropviewcontroller",
+-      "kind" : "remoteSourceControl",
+-      "location" : "https://github.com/TimOliver/TOCropViewController",
+-      "state" : {
+-        "revision" : "d4a6d8100f4b886fdbc8ae399bf144ff3e9afb7e",
+-        "version" : "2.8.0"
+-      }
+-    }
+-  ],
+-  "version" : 2
+-}
+--- a/pubspec.yaml
++++ b/pubspec.yaml
+@@ -51,6 +51,10 @@
+   record_linux: ^1.2.1
+ 
+ flutter:
++  # file_picker 8.3.7's SwiftPM manifest always links its unused DK media stack.
++  # CocoaPods honors the document-only switches in ios/Podfile.
++  config:
++    enable-swift-package-manager: false
+   uses-material-design: true
+   assets:
+     - assets/auth/sobrano-mark.png
+--- a/test/core/config/ios_permission_dependencies_test.dart
++++ b/test/core/config/ios_permission_dependencies_test.dart
+@@ -0,0 +1,88 @@
++import 'dart:io';
++
++import 'package:flutter_test/flutter_test.dart';
++
++void main() {
++  test('document-only file_picker switches cannot be bypassed by SwiftPM', () {
++    final pubspec = File('pubspec.yaml').readAsStringSync();
++    expect(
++      pubspec,
++      matches(
++        RegExp(
++          r'^  config:\n    enable-swift-package-manager: false$',
++          multiLine: true,
++        ),
++      ),
++    );
++    expect(
++      File('ios/Runner.xcodeproj/project.pbxproj').readAsStringSync(),
++      isNot(contains('FlutterGeneratedPluginSwiftPackage')),
++    );
++    expect(
++      File(
++        'ios/Runner.xcodeproj/xcshareddata/xcschemes/Runner.xcscheme',
++      ).readAsStringSync(),
++      isNot(contains('Run Prepare Flutter Framework Script')),
++    );
++    final podfile = File('ios/Podfile').readAsStringSync();
++    for (final (name, value) in [
++      ('MEDIA', 'false'),
++      ('AUDIO', 'false'),
++      ('DOCUMENT', 'true'),
++    ]) {
++      expect(
++        podfile,
++        matches(RegExp('^Pod::PICKER_$name = $value\$', multiLine: true)),
++      );
++    }
++    final import = File(
++      'lib/features/record/data/ios_wav_import.dart',
++    ).readAsStringSync();
++    expect(import, contains('type: FileType.custom'));
++    expect(import, contains("allowedExtensions: const ['wav']"));
++  });
++
++  test(
++    'native lock preserves recording/playback/Files without the DK stack',
++    () {
++      final lock = File(
++        'ios/Podfile.lock',
++      ).readAsStringSync().split('DEPENDENCIES:').first;
++      final pods = RegExp(
++        r'^  - ([^ (:]+)',
++        multiLine: true,
++      ).allMatches(lock).map((match) => match[1]!).toSet();
++      expect(
++        pods,
++        containsAll(['file_picker', 'record_darwin', 'audioplayers_darwin']),
++      );
++      expect(
++        pods.where(
++          (name) =>
++              name.startsWith('DK') ||
++              [
++                'TOCropViewController',
++                'SDWebImage',
++                'SwiftyGif',
++              ].contains(name),
++        ),
++        isEmpty,
++      );
++    },
++  );
++
++  test('Sobrano declares actual microphone/background audio usage only', () {
++    final info = File('ios/Runner/Info.plist').readAsStringSync();
++    for (final key in [
++      'NSCameraUsageDescription',
++      'NSLocationWhenInUseUsageDescription',
++      'NSPhotoLibraryUsageDescription',
++      'NSPhotoLibraryAddUsageDescription',
++    ]) {
++      expect(info, isNot(contains('<key>$key</key>')));
++    }
++    expect(info, contains('<key>NSMicrophoneUsageDescription</key>'));
++    expect(info, contains('<key>UIBackgroundModes</key>'));
++    expect(info, contains('<string>audio</string>'));
++  });
++}
+--- a/tools/audit_ios_permissions.py
++++ b/tools/audit_ios_permissions.py
+@@ -0,0 +1,107 @@
++#!/usr/bin/env python3
++"""Audit the built Sobrano .app, not just its declared permissions.
++
++Usage: python3 tools/audit_ios_permissions.py path/to/Runner.app
++Run against the archive's Products/Applications/Runner.app before exporting.
++No output includes binary strings other than the explicit API markers below.
++"""
++
++import argparse
++import json
++from pathlib import Path
++import plistlib
++import subprocess
++import sys
++
++
++FORBIDDEN = (
++    b"DKCamera", b"DKImagePickerController", b"DKPhotoGallery",
++    b"CLLocationManager", b"requestWhenInUseAuthorization",
++    b"PHPhotoLibrary", b"PHAssetCreationRequest", b"UIImagePickerController",
++    b"PHPickerViewController", b"AVMediaTypeVideo",
++)
++UNUSED_KEYS = (
++    "NSLocationWhenInUseUsageDescription", "NSLocationAlwaysUsageDescription",
++    "NSLocationAlwaysAndWhenInUseUsageDescription", "NSCameraUsageDescription",
++    "NSPhotoLibraryUsageDescription", "NSPhotoLibraryAddUsageDescription",
++)
++MAGICS = {
++    b"\xfe\xed\xfa\xce", b"\xce\xfa\xed\xfe",
++    b"\xfe\xed\xfa\xcf", b"\xcf\xfa\xed\xfe",
++    b"\xca\xfe\xba\xbe", b"\xbe\xba\xfe\xca",
++    b"\xca\xfe\xba\xbf", b"\xbf\xba\xfe\xca",
++}
++
++
++def audit(app):
++    if not app.is_dir() or app.suffix != ".app":
++        raise ValueError("Pass an existing built .app directory")
++    with (app / "Info.plist").open("rb") as stream:
++        info = plistlib.load(stream)
++    errors = []
++    if info.get("CFBundleIdentifier") != "com.dictai.app":
++        errors.append("Unexpected bundle identifier")
++    for key in UNUSED_KEYS:
++        if key in info:
++            errors.append("Unused privacy description: " + key)
++    if not str(info.get("NSMicrophoneUsageDescription", "")).strip():
++        errors.append("Missing microphone purpose")
++    if "audio" not in info.get("UIBackgroundModes", []):
++        errors.append("Missing background audio mode")
++
++    binaries = []
++    imports = b""
++    for path in sorted(app.rglob("*")):
++        if any(marker.decode() in path.name for marker in FORBIDDEN[:3]):
++            errors.append("Unused media resource: " + str(path.relative_to(app)))
++        if not path.is_file() or path.is_symlink():
++            continue
++        with path.open("rb") as stream:
++            if stream.read(4) not in MAGICS:
++                continue
++        binaries.append(str(path.relative_to(app)))
++        # Dynamic/Swift class metadata also survives stripping; scanning the
++        # bytes complements undefined symbol inspection of each Mach-O image.
++        data = path.read_bytes()
++        for marker in FORBIDDEN:
++            if marker in data:
++                errors.append(str(path.relative_to(app)) + ": " + marker.decode())
++        result = subprocess.run(["xcrun", "nm", "-u", str(path)], capture_output=True)
++        if result.returncode:
++            errors.append("Could not inspect Mach-O imports: " + str(path.relative_to(app)))
++        imports += result.stdout
++
++    if not binaries or info.get("CFBundleExecutable") not in binaries:
++        errors.append("Missing app executable")
++    for name in (b"UIDocumentPickerViewController", b"AVCaptureDevice"):
++        if name not in imports:
++            errors.append("Missing required Files/microphone API: " + name.decode())
++    if not any(name in imports for name in (b"AVPlayer", b"AVAudioPlayer")):
++        errors.append("Missing audio playback API")
++    return {
++        "bundle_id": info.get("CFBundleIdentifier"),
++        "version": info.get("CFBundleShortVersionString"),
++        "build": info.get("CFBundleVersion"),
++        "mach_o_images": binaries,
++        "microphone_background_files_playback": not errors,
++        "errors": sorted(set(errors)),
++        "status": "FAIL" if errors else "PASS",
++        "limit": "Static audit; real iPhone smoke and Apple validation are separate.",
++    }
++
++
++def main():
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("app", type=Path)
++    args = parser.parse_args()
++    try:
++        report = audit(args.app)
++    except (OSError, ValueError, plistlib.InvalidFileException) as error:
++        print("Audit could not run: " + str(error), file=sys.stderr)
++        return 2
++    print(json.dumps(report, indent=2))
++    return 0 if report["status"] == "PASS" else 1
++
++
++if __name__ == "__main__":
++    sys.exit(main())

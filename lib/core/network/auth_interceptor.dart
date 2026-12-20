@@ -13,8 +13,15 @@ final class AuthInterceptor extends Interceptor {
     this.isDeletingCredential,
   });
 
-  static const _publicPaths = {'/auth/login', '/auth/register'};
+  static const _publicPaths = {
+    '/auth/login',
+    '/auth/register',
+    '/auth/verify-email',
+    '/auth/resend-code',
+    '/auth/cancel-registration',
+  };
   static const _revisionKey = 'dictai.credentialRevision';
+  static const expectedCredentialKey = 'dictai.expectedDeletionCredential';
 
   @override
   void onRequest(
@@ -29,6 +36,10 @@ final class AuthInterceptor extends Interceptor {
       options.extra.remove(_revisionKey);
       if (!isPublic) {
         final credential = await _storage.readCredential();
+        final expected = options.extra[expectedCredentialKey];
+        if (expected != null && credential != expected) {
+          throw const UnauthorizedException();
+        }
         if (credential != null) {
           options.headers['Authorization'] = 'Bearer ${credential.token}';
           options.extra[_revisionKey] = credential.revision;

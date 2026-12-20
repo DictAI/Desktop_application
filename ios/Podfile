@@ -3,6 +3,13 @@ platform :ios, '15.0'
 # CocoaPods analytics sends network stats synchronously affecting flutter build latency.
 ENV['COCOAPODS_DISABLE_STATS'] = 'true'
 
+# Sobrano imports WAV files through UIDocumentPicker (Files) only.
+# These file_picker 8.x podspec switches are effective in CocoaPods mode;
+# pubspec.yaml disables its SwiftPM manifest, which always enables media.
+Pod::PICKER_MEDIA = false
+Pod::PICKER_AUDIO = false
+Pod::PICKER_DOCUMENT = true
+
 project 'Runner', {
   'Debug' => :debug,
   'Profile' => :release,

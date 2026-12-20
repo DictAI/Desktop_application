@@ -4,7 +4,6 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import '../../../core/error/app_exception.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/glass_widgets.dart';
@@ -20,13 +19,14 @@ class LoginScreen extends ConsumerStatefulWidget {
 class _LoginScreenState extends ConsumerState<LoginScreen>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
+  late final AuthNotifier _auth;
   int _selectedTab = 0;
 
   final _loginFormKey = GlobalKey<FormState>();
   final _registerFormKey = GlobalKey<FormState>();
   final _confirmFieldKey = GlobalKey<FormFieldState<String>>();
   final _authNoticeKey = GlobalKey();
-  Timer? _registrationNoticeTimer;
+  Timer? _retryTimer;
 
   final _loginEmailCtrl = TextEditingController();
   final _loginPasswordCtrl = TextEditingController();
@@ -41,21 +41,44 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
+    _auth = ref.read(authNotifierProvider.notifier);
+    final initial = ref.read(authNotifierProvider);
+    _loginEmailCtrl.text = initial.emailHint ?? '';
+    _regEmailCtrl.text = initial.emailHint ?? '';
+    _selectedTab = initial.editEmail ? 1 : 0;
+    _tabController = TabController(
+      length: 2,
+      vsync: this,
+      initialIndex: _selectedTab,
+    );
+    _retryTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted && ref.read(authNotifierProvider).retryUntil != null) {
+        setState(() {});
+      }
+    });
     _tabController.addListener(() {
       if (_selectedTab == _tabController.index) return;
       FocusScope.of(context).unfocus();
-      ref.read(authNotifierProvider.notifier).clearError();
+      ref
+          .read(authNotifierProvider.notifier)
+          .cancelActivation(
+            email: _selectedTab == 1
+                ? _regEmailCtrl.text
+                : _loginEmailCtrl.text,
+          );
+      _loginPasswordCtrl.clear();
+      _regPasswordCtrl.clear();
+      _regConfirmCtrl.clear();
       setState(() {
         _selectedTab = _tabController.index;
-        _clearRegistrationNotice();
       });
     });
   }
 
   @override
   void dispose() {
-    _clearRegistrationNotice();
+    _auth.abandonPublicPage(verification: false);
+    _retryTimer?.cancel();
     _tabController.dispose();
     _loginEmailCtrl.dispose();
     _loginPasswordCtrl.dispose();
@@ -67,7 +90,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
 
   void _handleLogin() {
     if (!_loginFormKey.currentState!.validate()) return;
-    if (_registrationNoticeTimer != null) setState(_clearRegistrationNotice);
     ref
         .read(authNotifierProvider.notifier)
         .login(
@@ -88,26 +110,26 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
           password: _regPasswordCtrl.text,
           onSuccess: () {
             if (!mounted) return;
-            // После успешной регистрации — переключаем на вкладку Login
-            _loginEmailCtrl.text = _regEmailCtrl.text;
-            _tabController.animateTo(0);
-            final timer = Timer(const Duration(seconds: 4), () {
-              setState(_clearRegistrationNotice);
-            });
-            setState(() => _registrationNoticeTimer = timer);
-            _revealNotice(() => identical(_registrationNoticeTimer, timer));
+            _regPasswordCtrl.clear();
+            _regConfirmCtrl.clear();
+            _loginPasswordCtrl.clear();
+            context.go('/verify-email');
           },
         );
-  }
-
-  void _clearRegistrationNotice() {
-    _registrationNoticeTimer?.cancel();
-    _registrationNoticeTimer = null;
   }
 
   Duration get _motionDuration => MediaQuery.disableAnimationsOf(context)
       ? Duration.zero
       : _glassTransition;
+
+  Widget _animateSize(Widget child) => _motionDuration == Duration.zero
+      ? child
+      : AnimatedSize(
+          duration: _motionDuration,
+          curve: _glassCurve,
+          clipBehavior: Clip.none,
+          child: child,
+        );
 
   void _revealNotice(bool Function() isCurrent) {
     final duration = _motionDuration;
@@ -132,20 +154,22 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
   Widget build(BuildContext context) {
     final authState = ref.watch(authNotifierProvider);
     final isLoading = authState.status == AuthStatus.loading;
-    final errorMessage = _authErrorMessage(authState);
-    final notice =
-        errorMessage ??
-        (_registrationNoticeTimer == null
-            ? null
-            : 'Account created. Please sign in.');
+    final errorMessage = authState.errorMessage;
+    final notice = errorMessage ?? authState.notice;
+    final remaining = authState.retryUntil?.difference(
+      ref.read(authNotifierProvider.notifier).now,
+    );
+    final retrySeconds = remaining == null || remaining.isNegative
+        ? 0
+        : (remaining.inMilliseconds / 1000).ceil();
     ref.listen(authNotifierProvider, (_, next) {
-      if (_authErrorMessage(next) != null) {
+      if (next.errorMessage != null) {
         _revealNotice(() => identical(ref.read(authNotifierProvider), next));
       }
     });
 
     final isLogin = _selectedTab == 0;
-    final onSubmit = isLoading
+    final onSubmit = isLoading || retrySeconds > 0
         ? null
         : (isLogin ? _handleLogin : _handleRegister);
     return Scaffold(
@@ -241,6 +265,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                     if (isLogin)
                       _LoginForm(
                         formKey: _loginFormKey,
+                        enabled: !isLoading,
                         emailCtrl: _loginEmailCtrl,
                         passwordCtrl: _loginPasswordCtrl,
                         passwordVisible: _loginPasswordVisible,
@@ -252,6 +277,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                     else
                       _RegisterForm(
                         formKey: _registerFormKey,
+                        enabled: !isLoading,
                         emailCtrl: _regEmailCtrl,
                         passwordCtrl: _regPasswordCtrl,
                         confirmCtrl: _regConfirmCtrl,
@@ -277,6 +303,28 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                         ),
                       ),
                     ),
+                    if (retrySeconds > 0)
+                      Text(
+                        'Try again in ${retrySeconds}s',
+                        textAlign: TextAlign.center,
+                      ),
+                    if (authState.offerRecovery)
+                      TextButton(
+                        onPressed: isLoading
+                            ? null
+                            : () {
+                                if (authState.pending != null) {
+                                  context.go('/verify-email');
+                                } else {
+                                  _tabController.animateTo(1);
+                                }
+                              },
+                        child: Text(
+                          authState.pending != null
+                              ? 'Continue registration'
+                              : 'Sign up again',
+                        ),
+                      ),
                   ],
                 ),
               );
@@ -293,11 +341,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                       notice == null ? 20 : 0,
                     ),
                     sliver: SliverToBoxAdapter(
-                      child: AnimatedSize(
-                        duration: _motionDuration,
-                        curve: _glassCurve,
-                        clipBehavior: Clip.none,
-                        child: ConstrainedBox(
+                      child: _animateSize(
+                        ConstrainedBox(
                           constraints: BoxConstraints(
                             minHeight: notice == null
                                 ? (constraints.maxHeight - 40).clamp(
@@ -317,7 +362,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                       child: Center(
                         child: Padding(
                           padding: const EdgeInsets.symmetric(vertical: 12),
-                          child: _AuthNotice(
+                          child: AuthNotice(
                             key: _authNoticeKey,
                             message: notice,
                             highlight: errorMessage == null
@@ -340,17 +385,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
 
 // Вспомогательные виджеты
 
-String? _authErrorMessage(AuthState state) => switch (state.failureKind) {
-  ApiFailureKind.networkUnavailable =>
-    "Couldn't connect to the server. Check your connection.",
-  ApiFailureKind.timeout => 'The server took too long to respond.',
-  ApiFailureKind.badGateway ||
-  ApiFailureKind.serviceUnavailable => 'The server is temporarily unavailable.',
-  _ => state.errorMessage,
-};
-
-class _AuthNotice extends StatelessWidget {
-  const _AuthNotice({
+class AuthNotice extends StatelessWidget {
+  const AuthNotice({
     required super.key,
     required this.message,
     required this.highlight,
@@ -398,6 +434,7 @@ class _AuthNotice extends StatelessWidget {
 
 class _LoginForm extends StatelessWidget {
   final GlobalKey<FormState> formKey;
+  final bool enabled;
   final TextEditingController emailCtrl;
   final TextEditingController passwordCtrl;
   final bool passwordVisible;
@@ -406,6 +443,7 @@ class _LoginForm extends StatelessWidget {
 
   const _LoginForm({
     required this.formKey,
+    required this.enabled,
     required this.emailCtrl,
     required this.passwordCtrl,
     required this.passwordVisible,
@@ -424,6 +462,7 @@ class _LoginForm extends StatelessWidget {
         children: [
           SizedBox(height: fieldInset),
           GlassTextField(
+            enabled: enabled,
             inputKey: const ValueKey('auth-field-Email'),
             controller: emailCtrl,
             label: 'Email',
@@ -434,6 +473,7 @@ class _LoginForm extends StatelessWidget {
           ),
           const SizedBox(height: _fieldSpacing),
           GlassTextField(
+            enabled: enabled,
             inputKey: const ValueKey('auth-field-Password'),
             controller: passwordCtrl,
             label: 'Password',
@@ -461,6 +501,7 @@ class _LoginForm extends StatelessWidget {
 
 class _RegisterForm extends StatelessWidget {
   final GlobalKey<FormState> formKey;
+  final bool enabled;
   final TextEditingController emailCtrl;
   final TextEditingController passwordCtrl;
   final TextEditingController confirmCtrl;
@@ -473,6 +514,7 @@ class _RegisterForm extends StatelessWidget {
 
   const _RegisterForm({
     required this.formKey,
+    required this.enabled,
     required this.emailCtrl,
     required this.passwordCtrl,
     required this.confirmCtrl,
@@ -492,6 +534,7 @@ class _RegisterForm extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           GlassTextField(
+            enabled: enabled,
             inputKey: const ValueKey('auth-field-Email'),
             controller: emailCtrl,
             label: 'Email',
@@ -502,6 +545,7 @@ class _RegisterForm extends StatelessWidget {
           ),
           const SizedBox(height: _fieldSpacing),
           GlassTextField(
+            enabled: enabled,
             inputKey: const ValueKey('auth-field-Password'),
             controller: passwordCtrl,
             label: 'Password',
@@ -526,6 +570,7 @@ class _RegisterForm extends StatelessWidget {
           ),
           const SizedBox(height: _fieldSpacing),
           GlassTextField(
+            enabled: enabled,
             controller: confirmCtrl,
             formFieldKey: confirmFieldKey,
             inputKey: const ValueKey('auth-field-Confirm Password'),
@@ -648,7 +693,10 @@ String? _validatePassword(String? value) {
 String? _validateNewPassword(String? value) {
   final missing = _validatePassword(value);
   if (missing != null) return missing;
-  if (utf8.encode(value!).length < 8) {
+  if (utf8.encode(value!).length > 72) {
+    return 'Password is too long. Use fewer characters';
+  }
+  if (utf8.encode(value).length < 8) {
     return 'Password must be at least 8 UTF-8 bytes';
   }
   return null;

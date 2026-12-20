@@ -1,23 +1,84 @@
 import 'package:dio/dio.dart';
 import '../../../core/error/app_exception.dart';
 import '../../../core/network/api_error_mapper.dart';
+import '../../../core/network/auth_interceptor.dart';
+import '../../../core/network/deletion_wait.dart';
+import '../../../core/storage/secure_storage.dart';
 import 'dto/login_request.dart';
 import 'dto/login_response.dart';
 import 'dto/register_request.dart';
 import 'dto/account_profile.dart';
+import 'dto/email_activation_dto.dart';
 
 /// A01–A05 through shared authenticated Dio. No token storage or auto-login.
 final class AuthApi {
   final Dio _dio;
-  AuthApi(this._dio);
+  AuthApi(this._dio, {DateTime Function()? now}) : _now = now ?? DateTime.now;
+  final DateTime Function() _now;
 
   Future<LoginResponse> login(LoginRequest request) => _perform(() async {
     final data = await _post('/auth/login', request.toJson(), status: 200);
     return LoginResponse.fromJson(data);
   });
 
-  Future<void> register(RegisterRequest request) =>
-      _message('/auth/register', request.toJson(), status: 200);
+  Future<EmailActivationChallenge> register(
+    RegisterRequest request, {
+    required String idempotencyKey,
+  }) => _perform(() async {
+    final response = await _dio.post<Object?>(
+      '/auth/register',
+      data: request.toJson(),
+      options: Options(headers: {'Idempotency-Key': idempotencyKey}),
+    );
+    return EmailActivationChallenge.fromJson(_object(response, status: 202));
+  });
+
+  Future<EmailActivationChallenge> resendCode({
+    required String registrationToken,
+    required String challengeId,
+  }) => _perform(
+    () async => EmailActivationChallenge.fromJson(
+      await _post('/auth/resend-code', {
+        'registration_token': registrationToken,
+        'challenge_id': challengeId,
+      }, status: 202),
+    ),
+  );
+
+  Future<RegistrationVerified> verifyEmail({
+    required String registrationToken,
+    required String challengeId,
+    required String code,
+  }) => _perform(
+    () async => RegistrationVerified.fromJson(
+      await _post('/auth/verify-email', {
+        'registration_token': registrationToken,
+        'challenge_id': challengeId,
+        'code': code,
+      }, status: 200),
+    ),
+  );
+
+  Future<void> cancelRegistration(String registrationToken) =>
+      _perform(() async {
+        final data = await _post('/auth/cancel-registration', {
+          'registration_token': registrationToken,
+        }, status: 200);
+        if (data['status'] != 'cancelled') {
+          throw const FormatException('Unconfirmed cancellation');
+        }
+      });
+
+  Map<String, dynamic> _object(
+    Response<Object?> response, {
+    required int status,
+  }) {
+    if (response.statusCode != status ||
+        response.data is! Map<String, dynamic>) {
+      throw const FormatException('Invalid auth response');
+    }
+    return response.data! as Map<String, dynamic>;
+  }
 
   /// Requires a valid JWT; empty HTTP body is NOT an empty JSON object.
   Future<LoginResponse> refresh() => _perform(() async {
@@ -46,16 +107,40 @@ final class AuthApi {
         return AccountProfile.fromJson(response.data! as Map<String, dynamic>);
       });
 
-  Future<void> deleteAccount({CancelToken? cancelToken}) => _perform(() async {
-    final response = await _dio.delete<Object?>(
-      '/auth/me',
-      cancelToken: cancelToken,
-    );
+  Future<DeletionResponse> deleteAccount({
+    CancelToken? cancelToken,
+    SessionCredential? credential,
+  }) => _perform(() async {
+    late final Response<Object?> response;
+    try {
+      response = await _dio.delete<Object?>(
+        '/auth/me',
+        cancelToken: cancelToken,
+        options: Options(
+          extra: {
+            if (credential != null)
+              AuthInterceptor.expectedCredentialKey: credential,
+          },
+        ),
+      );
+    } on DioException catch (error) {
+      final body = error.response?.data;
+      if (error.response?.statusCode == 503 &&
+          body is Map &&
+          body['code'] == 'account_deletion_pending') {
+        return DeletionResponse.pending(
+          ApiErrorMapper.fromDio(error, now: _now())?.retryAfter ??
+              const Duration(seconds: 1),
+        );
+      }
+      rethrow;
+    }
     if (response.statusCode != 200 ||
         response.data is! Map ||
         (response.data! as Map)['status'] != 'deleted') {
       throw const FormatException('Unconfirmed account deletion');
     }
+    return const DeletionResponse.confirmed();
   });
 
   Future<void> changeEmail(String newEmail) =>
@@ -98,7 +183,68 @@ final class AuthApi {
           (error.response!.data as Map)['code'] == 'invalid_current_password') {
         throw const ValidationException('The current password is incorrect.');
       }
-      throw ApiErrorMapper.fromDio(error) ?? _invalid;
+      final mapped = ApiErrorMapper.fromDio(error, now: _now()) ?? _invalid;
+      final body = error.response?.data;
+      final code = body is Map && body['code'] is String
+          ? body['code'] as String
+          : null;
+      final message = switch ((error.response?.statusCode, code)) {
+        (400, 'invalid_email') => 'Enter a valid email address.',
+        (400, 'invalid_password') => 'Use a password of 8–72 UTF-8 bytes.',
+        (400, 'invalid_request') => 'Check the request and try again.',
+        (400, 'invalid_idempotency_key') =>
+          'Could not start registration. Start again.',
+        (400, 'registration_invalid') =>
+          'This registration is no longer available. Sign up again.',
+        (400, 'code_expired') => 'This code has expired. Request a new code.',
+        (409, 'idempotency_conflict') =>
+          'This registration request has changed. Start a new registration.',
+        (409, 'challenge_superseded') =>
+          'This code was replaced. Use the latest code or resend to update it.',
+        (409, 'challenge_conflict') =>
+          'This code does not belong to this registration. Start again.',
+        (409, 'registration_completed') =>
+          'This registration is already confirmed. Please sign in.',
+        (410, 'registration_expired') =>
+          'Your registration has expired. Sign up again.',
+        (410, 'registration_cancelled') =>
+          'Your registration was cancelled. Sign up again.',
+        (410, 'registration_superseded') =>
+          'A newer registration replaced this attempt. Sign up again.',
+        (410, 'registration_inactive') =>
+          'This registration is no longer available. Sign up again.',
+        (410, 'confirmation_replay_expired') =>
+          'Your email was confirmed. Please sign in to continue.',
+        (400, 'malformed_code') => 'Enter the six-digit code.',
+        (400, 'invalid_code') =>
+          'This code is invalid or no longer available. Check the latest code or request a new one.',
+        (409, 'email_already_exists') =>
+          'An account with this email already exists. Please sign in.',
+        (403, 'email_unverified') =>
+          'Finish your current registration or sign up again to verify your email.',
+        (401, 'invalid_credentials') =>
+          'Could not sign in. Check your email and password.',
+        (409, 'email_change_requires_verification') =>
+          'Changing your email is temporarily unavailable.',
+        (429, 'attempts_exhausted') =>
+          'Verification attempts are temporarily limited. Requesting a new code does not reset this limit.',
+        (429, 'resend_cooldown') =>
+          'Please wait before requesting another code.',
+        (429, _) => 'Too many requests. Please wait before trying again.',
+        _ => mapped.message,
+      };
+      if (code != null || error.response?.statusCode == 429) {
+        throw AuthFailure(
+          message,
+          code: code,
+          kind: mapped.kind,
+          statusCode: mapped.statusCode,
+          retryAfter:
+              mapped.retryAfter ??
+              (mapped.statusCode == 429 ? const Duration(seconds: 60) : null),
+        );
+      }
+      throw mapped;
     } on FormatException {
       throw _invalid;
     } on TypeError {

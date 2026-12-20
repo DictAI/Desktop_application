@@ -80,6 +80,10 @@ final class SecureStorage {
   int get _credentialRevision => _credentialRevisions[namespace] ?? 0;
   bool get credentialCleanupPending =>
       _suppressedCredentials.contains(namespace);
+
+  /// Synchronous fence for local owner cleanup after an asynchronous CAS probe.
+  bool isCredentialRevisionCurrent(SessionCredential credential) =>
+      !credentialCleanupPending && credential.revision == _credentialRevision;
   void _advanceCredential() {
     _credentialRevisions[namespace] = _credentialRevision + 1;
   }
@@ -178,6 +182,54 @@ final class SecureStorage {
   Future<void> _save(String name, String value) =>
       _run(() => _saveValue(name, value));
   Future<void> saveToken(String token) => _save('jwt_token', token);
+
+  /// Serialize publication and rollback with every credential reader/writer.
+  /// Cancellation can arrive during an OS write: no queued reader sees that
+  /// cancelled login, and a newer queued login can never be deleted by it.
+  Future<bool> saveSessionIfCurrent({
+    required String email,
+    required String token,
+    required bool Function() isCurrent,
+  }) => _run(() async {
+    if (!isCurrent()) return false;
+    await _migrate();
+    final wasSuppressed = credentialCleanupPending;
+    final previousEmail = await _secrets.read(_key('user_email'));
+    final previousToken = await _secrets.read(_key('jwt_token'));
+    if (!isCurrent()) return false;
+    try {
+      await _saveValue('user_email', email);
+      if (isCurrent()) await _saveValue('jwt_token', token);
+      return isCurrent();
+    } finally {
+      if (!isCurrent()) {
+        try {
+          for (final entry in {
+            'user_email': previousEmail,
+            'jwt_token': previousToken,
+          }.entries) {
+            if (entry.value != null) {
+              await _saveValue(entry.key, entry.value!);
+            } else {
+              await _removeLegacy(_key(entry.key));
+              await _secrets.delete(_key(entry.key));
+              if (await _secrets.read(_key(entry.key)) != null) {
+                throw StateError('Cancelled login cleanup was not confirmed');
+              }
+              if (entry.key == 'jwt_token') _advanceCredential();
+            }
+          }
+        } catch (_) {
+          _suppressCredential();
+          rethrow;
+        } finally {
+          // Restoring retained bytes must never revive a locally revoked JWT.
+          if (wasSuppressed) _suppressCredential();
+        }
+      }
+    }
+  });
+
   Future<String?> getToken() => _read('jwt_token');
   Future<bool> hasToken() async {
     try {

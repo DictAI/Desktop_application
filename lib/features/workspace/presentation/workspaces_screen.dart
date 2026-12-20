@@ -103,6 +103,37 @@ class WorkspacesScreen extends ConsumerWidget {
                         ],
                       ),
                     ],
+                    if (state.deletingWorkspaceId != null) ...[
+                      const SizedBox(height: 16),
+                      Text(
+                        state.isMutating
+                            ? 'Deleting… Waiting for server cleanup.'
+                            : 'Deletion is not confirmed. Check deletion again to continue.',
+                      ),
+                      if (!state.isMutating)
+                        GlassAction(
+                          onPressed: () async {
+                            final ok = await notifier.delete(
+                              state.deletingWorkspaceId!,
+                            );
+                            if (context.mounted &&
+                                !ok &&
+                                notifier.errorMessage != null) {
+                              notices?.show(notifier.errorMessage!);
+                            }
+                          },
+                          child: const Text('Check deletion again'),
+                        ),
+                      if (!state.isMutating) ...[
+                        GlassAction(
+                          onPressed: notifier.closeDeletionCheck,
+                          child: const Text('Close deletion check'),
+                        ),
+                        const Text(
+                          'Closing this check does not cancel server deletion.',
+                        ),
+                      ],
+                    ],
                     if (state.isMutating) const LinearProgressIndicator(),
                   ],
                 ),
@@ -141,7 +172,9 @@ class WorkspacesScreen extends ConsumerWidget {
                             key: ValueKey(state.workspaces[index].workspaceId),
                             workspace: state.workspaces[index],
                             notifier: notifier,
-                            disabled: state.isMutating,
+                            disabled:
+                                state.isMutating ||
+                                state.deletingWorkspaceId != null,
                           ),
                         ),
                       )
@@ -158,7 +191,9 @@ class WorkspacesScreen extends ConsumerWidget {
                           key: ValueKey(state.workspaces[index].workspaceId),
                           workspace: state.workspaces[index],
                           notifier: notifier,
-                          disabled: state.isMutating,
+                          disabled:
+                              state.isMutating ||
+                              state.deletingWorkspaceId != null,
                         ),
                       ),
               ),
@@ -273,7 +308,7 @@ Future<bool?> showWorkspaceDeleteDialog(
     title: 'Delete ${workspace.name}?',
     actionLabel: 'Delete',
     explanation:
-        'Workspace and its contacts will be removed. This action does not promise deletion of recordings or results.',
+        'This permanently removes the workspace and its recordings, transcripts and summaries. Other workspaces are kept.',
     onSubmit: (_) => onDelete(),
     errorMessage: errorMessage,
   ),
@@ -305,6 +340,7 @@ class _WorkspaceActionDialogState
   );
   final _form = GlobalKey<FormState>();
   bool _busy = false;
+  bool _submitted = false;
   String? _error;
   @override
   void dispose() {
@@ -316,6 +352,7 @@ class _WorkspaceActionDialogState
     if (_busy || !(_form.currentState?.validate() ?? false)) return;
     setState(() {
       _busy = true;
+      _submitted = true;
       _error = null;
     });
     final ok = await widget.onSubmit(_name.text.trim());
@@ -398,14 +435,22 @@ class _WorkspaceActionDialogState
         actions: [
           GlassAction(
             onPressed: _busy ? null : () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
+            child: Text(
+              widget.initialName == null && _submitted ? 'Close' : 'Cancel',
+            ),
           ),
           GlassAction(
             highlight: widget.initialName == null
                 ? glassError
                 : AppColors.accent,
             onPressed: _busy ? null : _submit,
-            child: Text(widget.actionLabel),
+            child: Text(
+              widget.initialName == null && _submitted
+                  ? _busy
+                        ? 'Deleting…'
+                        : 'Check deletion again'
+                  : widget.actionLabel,
+            ),
           ),
         ],
       ),

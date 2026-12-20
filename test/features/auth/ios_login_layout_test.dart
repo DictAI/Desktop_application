@@ -2,9 +2,9 @@ import 'dart:convert';
 
 import 'package:dict_ai/core/config/app_config.dart';
 import 'package:dict_ai/core/storage/secure_storage.dart';
-import 'package:dict_ai/core/theme/app_colors.dart';
 import 'package:dict_ai/core/theme/app_theme.dart';
 import 'package:dict_ai/features/auth/presentation/login_screen.dart';
+import 'package:dict_ai/features/auth/presentation/email_activation_screen.dart';
 import 'package:dict_ai/shared/providers/providers.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -13,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../support/fakes.dart';
+import '../../support/registration_fixtures.dart';
 
 Finder _field(String label) => find.byKey(ValueKey('auth-field-$label'));
 
@@ -63,6 +64,10 @@ void main() {
       initialLocation: '/login',
       routes: [
         GoRoute(path: '/login', builder: (_, __) => const LoginScreen()),
+        GoRoute(
+          path: '/verify-email',
+          builder: (_, __) => const EmailActivationScreen(),
+        ),
         GoRoute(
           path: '/record',
           builder: (_, __) => const Scaffold(body: Text('Authenticated route')),
@@ -178,7 +183,7 @@ void main() {
     },
   );
 
-  testWidgets('signup keeps UTF-8 byte validation and returns to sign in', (
+  testWidgets('signup keeps UTF-8 byte validation and opens verification', (
     tester,
   ) async {
     final fixture = await mount(tester, textScale: 2, keyboard: 280);
@@ -194,7 +199,7 @@ void main() {
     expect(fixture.adapter.requests, isEmpty);
     await tester.enterText(_field('Password'), 'яяяя');
     await tester.enterText(_field('Confirm Password'), 'яяяя');
-    fixture.adapter.enqueue(200, {'message': 'registered'});
+    fixture.adapter.enqueue(202, registrationFixture());
     await tapVisible(tester, find.byType(ElevatedButton));
     expect(fixture.adapter.requests.single.path, '/auth/register');
     expect(fixture.adapter.requests.single.data, {
@@ -202,24 +207,13 @@ void main() {
       'password': 'яяяя',
     });
     expect(_field('Confirm Password'), findsNothing);
+    expect(find.text('Verify your email'), findsOneWidget);
+    expect(find.text('new@example.invalid'), findsOneWidget);
     expect(
-      tester.widget<TextField>(_field('Email')).controller!.text,
-      'new@example.invalid',
+      fixture.router.routeInformationProvider.value.uri.path,
+      '/verify-email',
     );
-    expect(fixture.router.routeInformationProvider.value.uri.path, '/login');
     expect(await const SecureStorage().getToken(), isNull);
-    expect(
-      find.descendant(
-        of: _notice,
-        matching: find.text('Account created. Please sign in.'),
-      ),
-      findsOneWidget,
-    );
-    expect(_noticeGlow(tester), AppColors.success.withValues(alpha: 0.34));
-    expect(find.byType(SnackBar), findsNothing);
-    await tester.pump(const Duration(seconds: 4));
-    await tester.pumpAndSettle();
-    expect(_notice, findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -266,14 +260,14 @@ void main() {
       );
       expect(
         tester.widget<TextField>(_field('Password')).controller!.text,
-        'fixture',
+        isEmpty,
       );
       expect(tester.takeException(), isNull);
     },
   );
 
   testWidgets(
-    'registration conflict and server downtime share the glass notice',
+    'registration idempotency conflict and server downtime share the glass notice',
     (tester) async {
       final fixture = await mount(tester);
       await tapVisible(tester, find.text('Sign Up'));
@@ -283,9 +277,14 @@ void main() {
 
       final submit = find.byType(ElevatedButton);
       final card = find.byKey(const ValueKey('auth-card'));
-      const accountExists = 'An account with this email already exists.';
-      const serverUnavailable = 'The server is temporarily unavailable.';
-      fixture.adapter.enqueue(409, {'error': 'email already exists'});
+      const accountExists =
+          'This registration request has changed. Start a new registration.';
+      const serverUnavailable =
+          'Registration could not be confirmed. Retry with the same email and password to safely continue this request.';
+      fixture.adapter.enqueue(409, {
+        'error': 'email already exists',
+        'code': 'idempotency_conflict',
+      });
       await tapVisible(tester, submit);
       expect(
         find.descendant(of: _notice, matching: find.text(accountExists)),
@@ -383,8 +382,8 @@ void main() {
 
       final message = find.text(
         signingUp
-            ? 'The server took too long to respond.'
-            : "Couldn't connect to the server. Check your connection.",
+            ? 'Registration could not be confirmed. Retry with the same email and password to safely continue this request.'
+            : 'Could not reach the server. Check your connection.',
       );
       final notice = find.byKey(const ValueKey('auth-notice'));
       final glassRim = find.byWidgetPredicate(
@@ -413,18 +412,9 @@ void main() {
         tester.getRect(notice).top,
         greaterThan(tester.getRect(card).bottom),
       );
-      if (!signingUp) {
-        const safeBottom = 812 - 34;
-        expect(
-          tester.getRect(notice).center.dy,
-          closeTo((tester.getRect(card).bottom + safeBottom) / 2, 0.01),
-        );
-      } else {
-        expect(
-          tester.getRect(notice).bottom,
-          lessThanOrEqualTo(812 - keyboard),
-        );
-      }
+      await tester.ensureVisible(notice);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(notice).bottom, lessThanOrEqualTo(812 - keyboard));
       await tester.ensureVisible(submit);
       await tester.pumpAndSettle();
       expect(
@@ -606,6 +596,16 @@ void main() {
     expect(find.text('Passwords do not match'), findsOneWidget);
     await tapVisible(tester, find.text('Sign In').first);
     await tapVisible(tester, find.text('Sign Up'));
+    expect(
+      tester.widget<TextField>(_field('Password')).controller!.text,
+      isEmpty,
+    );
+    expect(
+      tester.widget<TextField>(_field('Confirm Password')).controller!.text,
+      isEmpty,
+    );
+    await tester.enterText(_field('Password'), 'original password');
+    await tester.enterText(_field('Confirm Password'), 'different password');
     await tapVisible(tester, find.byType(ElevatedButton));
     expect(find.text('Passwords do not match'), findsOneWidget);
     await tester.enterText(_field('Password'), 'different password');

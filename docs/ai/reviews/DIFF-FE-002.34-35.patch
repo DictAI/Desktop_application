@@ -1,0 +1,2395 @@
+--- a/docs/ai/active-plan.md
++++ b/docs/ai/active-plan.md
+@@ -1,3 +1,18 @@
++# Удаление аккаунта и Workspace — 2026-12-07
++
++Полный scope явно выбран пользователем. Coordinator/implementer /root, один writer.
++Исходный dirty checkout сохранён в /tmp/sobrano-deletion-baseline; регистрация,
++email activation, иконка и остальные посторонние изменения сохраняются.
++Backend только read-only. Автоматическое ожидание ограничено двумя минутами;
++затем ручная проверка тем же DELETE. Успех требует точного HTTP/JSON acknowledgement.
++
++| ID | Owner | Path | Reservation |
++|---|---|---|---|
++| TASK-FE-002.34 | /root | docs/ai/tasks/TASK-FE-002.34.md | created |
++| TASK-FE-002.35 | /root | docs/ai/tasks/TASK-FE-002.35.md | created |
++| REVIEW-FE-002.34-01 | /root/deletion_review (read-only), coordinator records | docs/ai/reviews/REVIEW-FE-002.34-01.md | created |
++| REVIEW-FE-002.34-02 | /root/deletion_review (read-only), coordinator records | docs/ai/reviews/REVIEW-FE-002.34-02.md | created |
++
+ # Единая временная регистрация — 2026-12-05
+ 
+ Пользователь явно выбрал новый API/state/UI lifecycle по backend .51–.53.
+@@ -20,6 +35,13 @@
+ средой. Server/mail/device E2E NOT RUN. Исходный unrelated snapshot сохранён.
+ Diff: docs/ai/reviews/DIFF-FE-002.32-33.patch; матрица/список файлов:
+ docs/testing/EMAIL_ACTIVATION.ru.md. Commit/push/deploy не выполнялись.
++
++Результат .34/.35 — review, не verified/accepted. Format19, direct Dart analyze
++0 errors/warnings (48 SDK info), host54 suites с affected reruns:950 PASS/0 FAIL.
++Initial/delta review F01–F04 исправлены с регрессиями; финальный независимый delta завершён, открытых findings нет. Flutter analyze
++отклонён auto-review из-за metadata endpoint; Flutter test CLI NOT RUN. Server/
++device E2E NOT RUN. Список/матрица: docs/testing/DELETION_CLEANUP.ru.md. Diff —
++docs/ai/reviews/DIFF-FE-002.34-35.patch. Commit/push/deploy не выполнялись.
+ 
+ # Обновление иконки iOS — 2026-12-05
+ 
+--- a/docs/ai/plans/PLAN-FE-002.md
++++ b/docs/ai/plans/PLAN-FE-002.md
+@@ -3,7 +3,7 @@
+ title: "DictAI для iOS/iPhone на существующем Flutter и batch API"
+ status: "in_progress"
+ owner: "primary-agent"
+-selected_tasks: ["TASK-FE-002.01", "TASK-FE-002.02", "TASK-FE-002.03", "TASK-FE-002.04", "TASK-FE-002.05", "TASK-FE-002.06", "TASK-FE-002.07", "TASK-FE-002.08", "TASK-FE-002.09", "TASK-FE-002.10", "TASK-FE-002.11", "TASK-FE-002.12", "TASK-FE-002.13", "TASK-FE-002.14", "TASK-FE-002.15", "TASK-FE-002.16", "TASK-FE-002.17", "TASK-FE-002.18", "TASK-FE-002.19", "TASK-FE-002.20", "TASK-FE-002.21", "TASK-FE-002.22", "TASK-FE-002.23", "TASK-FE-002.24", "TASK-FE-002.25", "TASK-FE-002.26", "TASK-FE-002.27", "TASK-FE-002.28", "TASK-FE-002.29", "TASK-FE-002.30", "TASK-FE-002.31", "TASK-FE-002.32", "TASK-FE-002.33"]
++selected_tasks: ["TASK-FE-002.01", "TASK-FE-002.02", "TASK-FE-002.03", "TASK-FE-002.04", "TASK-FE-002.05", "TASK-FE-002.06", "TASK-FE-002.07", "TASK-FE-002.08", "TASK-FE-002.09", "TASK-FE-002.10", "TASK-FE-002.11", "TASK-FE-002.12", "TASK-FE-002.13", "TASK-FE-002.14", "TASK-FE-002.15", "TASK-FE-002.16", "TASK-FE-002.17", "TASK-FE-002.18", "TASK-FE-002.19", "TASK-FE-002.20", "TASK-FE-002.21", "TASK-FE-002.22", "TASK-FE-002.23", "TASK-FE-002.24", "TASK-FE-002.25", "TASK-FE-002.26", "TASK-FE-002.27", "TASK-FE-002.28", "TASK-FE-002.29", "TASK-FE-002.30", "TASK-FE-002.31", "TASK-FE-002.32", "TASK-FE-002.33", "TASK-FE-002.34", "TASK-FE-002.35"]
+ planning_authorized: true
+ implementation_authorized: true
+ frontend_commit: "44ace4d"
+@@ -11,6 +11,20 @@
+ ---
+ 
+ # PLAN-FE-002: DictAI для iOS/iPhone
++
++## Ожидание удаления .34–.35 — 2026-12-07
++
++Пользователь явно выбрал полный scope. Один writer /root, backend read-only.
++[.34](../tasks/TASK-FE-002.34.md) — review: строгий account DELETE,
++общий bounded wait и credential CAS. [.35](../tasks/TASK-FE-002.35.md) — review:
++Workspace DELETE, обновление providers/selection/navigation, UI и fixtures.
++Две минуты автоматического ожидания с Retry-After, затем ручная проверка.
++Регистрация/email/icon и посторонний dirty checkout сохранены. Format19/direct
++Dart analyze PASS, host54 suites с affected reruns 950PASS/0FAIL. Flutter CLI
++analyze FAIL (auto-review metadata endpoint), test NOT RUN; server/device E2E NOT RUN.
++Initial/delta F01–F04 исправлены, финальный независимый delta завершён, открытых findings нет. Задачи review, не verified/accepted.
++[Матрица](../../testing/DELETION_CLEANUP.ru.md),
++[diff](../reviews/DIFF-FE-002.34-35.patch). Commit/push не выполнялись.
+ 
+ ## Временная регистрация .32–.33 — 2026-12-05
+ 
+--- a/docs/ai/tasks/TASK-FE-002.34.md
++++ b/docs/ai/tasks/TASK-FE-002.34.md
+@@ -0,0 +1,106 @@
++---
++id: TASK-FE-002.34
++plan: PLAN-FE-002
++title: "Ожидание серверного удаления аккаунта"
++status: review
++owner: /root
++depends_on: []
++scope:
++  - "docs/ai/reviews/REVIEW-FE-002.34-02.md"
++  - "docs/testing/DELETION_CLEANUP.ru.md"
++  - "docs/ai/reviews/DIFF-FE-002.34-35.patch"
++  - "docs/ai/reviews/REVIEW-FE-002.34-01.md"
++  - "test/support/deletion_fixtures.dart"
++  - "lib/core/network/deletion_wait.dart"
++  - "lib/core/network/auth_interceptor.dart"
++  - "lib/core/storage/secure_storage.dart"
++  - "lib/features/auth/data/auth_api.dart"
++  - "lib/features/auth/presentation/auth_notifier.dart"
++  - "lib/features/auth/presentation/profile_notifier.dart"
++  - "lib/features/auth/presentation/profile_screen.dart"
++  - "test/features/auth/profile_test.dart"
++  - "test/features/auth/deletion_pending_test.dart"
++  - "test/core/network/deletion_wait_test.dart"
++  - "docs/ai/tasks/TASK-FE-002.34.md"
++planned_paths:
++  - "docs/ai/reviews/REVIEW-FE-002.34-02.md"
++  - "docs/testing/DELETION_CLEANUP.ru.md"
++  - "docs/ai/reviews/DIFF-FE-002.34-35.patch"
++  - "docs/ai/reviews/REVIEW-FE-002.34-01.md"
++  - "test/support/deletion_fixtures.dart"
++  - "lib/core/network/deletion_wait.dart"
++  - "test/features/auth/deletion_pending_test.dart"
++  - "test/core/network/deletion_wait_test.dart"
++  - "docs/ai/tasks/TASK-FE-002.34.md"
++---
++
++# TASK-FE-002.34: Ожидание серверного удаления аккаунта
++
++## Goal
++
++Точный pending/confirmed контракт DELETE, конечное автоматическое ожидание,
++ручная проверка и отсутствие локальной очистки до подтверждения сервера.
++
++## Context
++
++Полный scope выбран пользователем 2026-12-07. Backend sobrano_backend только
++read-only: account_handler.go, delete_workspace_handler.go, error_handling.go.
++Аккаунт: 503 code=account_deletion_pending, fallback Retry-After 1s;
++Workspace: 503 error=workspace_cleanup_pending, fallback 5s. Только 200 с точным
++status=deleted / message=workspace deleted successfully означает успех.
++Предыдущие .25/.32/.33 сохраняются. Baseline /tmp/sobrano-deletion-baseline.
++.34/.35 — единый выбранный integration scope; запись последовательно одним /root,
++общая bounded-wait утилита принадлежит .34. Нет backend, регистрации, дизайна,
++зависимостей, платформенных изменений, commit/push.
++
++## Acceptance criteria
++
++- [x] Exact pending → повтор того же DELETE без параллельных запросов и ложных ошибок сервиса.
++- [x] Retry-After, автоматический предел 2 минуты и ручная проверка; dispose/session fencing.
++- [x] Только точное подтверждение инициирует локальную очистку/обновление и навигацию.
++- [x] HTTP 401/404/другие 503, неверные 2xx и потеря ответа не считаются успехом.
++- [x] Unit/widget fixtures проверяют ожидание, гонки, lifecycle и сохранность других данных.
++- [x] Выбранные Dart files отформатированы; direct analyzer и настоящий host suite PASS.
++- [ ] Стандартные flutter analyze/test PASS (CLI ограничен auto-review; не выдавать host runner за CLI).
++- [x] Независимое read-only review проведено; F01–F04 исправлены и проверены reviewer, финальный delta завершён, открытых findings нет.
++
++## Implementation notes
++
++Shared wait использует deadline и отменяемые timers/CancelToken, не запросы из build.
++Две минуты включают сетевые запросы; ручной повтор начинает новое ограниченное окно.
++Прекращение UI-ожидания не отменяет серверное удаление. Обычная сетевая ошибка
++останавливает автоожидание и предлагает ручную проверку. Credential привязан к
++исходной операции; CAS удаления защищает новую сессию. Регистрация не меняется.
++
++## Verification
++
++Cwd /Users/verliiar/web_dict_ai. Flutter 3.50.1 / Dart 3.14.0, macOS;
++подготовленная копия того же SDK /tmp/sobrano-flutter-sdk. Dependencies/lock unchanged.
++
++| Command / scenario | Cwd / environment | Expected | Actual | Status | Limitation |
++|---|---|---|---|---|---|
++| `dart format --output=none --set-exit-if-changed <19 changed Dart paths>` | frontend, pinned Dart | no changes | 19 files, 0 changed, exit0 | PASS | Три исходно неформатированных unrelated файла сохранены |
++| `dart analyze lib test` | frontend, pinned Dart | no errors/warnings | exit0, 0 errors/warnings, 48 Material SDK info | PASS | Не Flutter CLI |
++| `flutter --suppress-analytics analyze --no-pub` | frontend, same SDK | standard analyzer | автоматический review отклонил обращение tool к cloud metadata endpoint | FAIL | environment/security; обход не выполнялся |
++| `flutter test` CLI | frontend | standard suite | Не запускалось после блокировки Flutter CLI | NOT RUN | Безопасный host runner отдельно ниже |
++| `python3 /tmp/sobrano-deletion-all-host/run_suites.py` + affected reruns `.../sobrano-deletion-final-target/run_suites.py` | frontend, local engine/test_api; no network | настоящие unit/widget declarations | 54 suites, итог 950 PASS / 0 FAIL | PASS | Full initial 941/8; после fixes 6 affected suites повторены: 93/0. Это не standard flutter test CLI |
++| `git diff --check`, dirty baseline / scopes / links | frontend | сохранность unrelated scope | PASS, изолированный diff к baseline | PASS | Не git HEAD diff: там есть предыдущая регистрация/icon |
++| Device/server E2E | реальные disposable account/workspaces | cleanup confirmed | Не выполнялось | NOT RUN | Нет предоставленных тестовых данных; реальные данные не удалялись |
++
++## Result
++
++Строгий DELETE контракт реализован, pending не запускает очистку. Две минуты
++автоожидания и ручной повтор, serial/busy guard, Retry-After и session fences.
++Account: cleanup только после acknowledgement, credential CAS сохраняет новую
++сессию; keychain failure fail-closed с возможностью нового входа. Workspace:
++точечное удаление из списка, record selection reset (активная операция сохранена),
++закрытие details и refresh существующей Results library. Close deletion check
++освобождает UI без объявления серверной операции отменённой.
++
++Полный список файлов, сценарии и матрица: [DELETION_CLEANUP.ru.md](../../testing/DELETION_CLEANUP.ru.md).
++Diff: [DIFF-FE-002.34-35.patch](../reviews/DIFF-FE-002.34-35.patch), к исходному dirty snapshot.
++Независимый reviewer /root/deletion_review нашёл F01–F04 P2; исправлены с
++регрессиями. [Initial report](../reviews/REVIEW-FE-002.34-01.md);
++[финальный delta](../reviews/REVIEW-FE-002.34-02.md) — завершён, открытых findings нет.
++Стандартные Flutter CLI checks и device/server smoke остаются ограничениями.
++Status review, не verified/accepted. Commit/push/deploy не выполнялись.
+--- a/docs/ai/tasks/TASK-FE-002.35.md
++++ b/docs/ai/tasks/TASK-FE-002.35.md
+@@ -0,0 +1,93 @@
++---
++id: TASK-FE-002.35
++plan: PLAN-FE-002
++title: "Ожидание удаления Workspace и обновление интерфейса"
++status: review
++owner: /root
++depends_on: []
++scope:
++  - "test/features/workspace/workspace_crud_widget_test.dart"
++  - "lib/features/workspace/data/workspace_api.dart"
++  - "lib/features/workspace/presentation/workspace_notifier.dart"
++  - "lib/features/workspace/presentation/workspaces_screen.dart"
++  - "lib/features/record/presentation/record_notifier.dart"
++  - "lib/core/router/app_router.dart"
++  - "lib/core/router/auth_listenable.dart"
++  - "test/features/workspace/deletion_pending_test.dart"
++  - "test/features/workspace/workspace_api_test.dart"
++  - "docs/ai/tasks/TASK-FE-002.35.md"
++planned_paths:
++  - "test/features/workspace/deletion_pending_test.dart"
++  - "docs/ai/tasks/TASK-FE-002.35.md"
++---
++
++# TASK-FE-002.35: Ожидание удаления Workspace и обновление интерфейса
++
++## Goal
++
++Точный pending/confirmed контракт DELETE, конечное автоматическое ожидание,
++ручная проверка и отсутствие локальной очистки до подтверждения сервера.
++
++## Context
++
++Полный scope выбран пользователем 2026-12-07. Backend sobrano_backend только
++read-only: account_handler.go, delete_workspace_handler.go, error_handling.go.
++Аккаунт: 503 code=account_deletion_pending, fallback Retry-After 1s;
++Workspace: 503 error=workspace_cleanup_pending, fallback 5s. Только 200 с точным
++status=deleted / message=workspace deleted successfully означает успех.
++Предыдущие .25/.32/.33 сохраняются. Baseline /tmp/sobrano-deletion-baseline.
++.34/.35 — единый выбранный integration scope; запись последовательно одним /root,
++общая bounded-wait утилита принадлежит .34. Нет backend, регистрации, дизайна,
++зависимостей, платформенных изменений, commit/push.
++
++## Acceptance criteria
++
++- [x] Exact pending → повтор того же DELETE без параллельных запросов и ложных ошибок сервиса.
++- [x] Retry-After, автоматический предел 2 минуты и ручная проверка; dispose/session fencing.
++- [x] Только точное подтверждение инициирует локальную очистку/обновление и навигацию.
++- [x] HTTP 401/404/другие 503, неверные 2xx и потеря ответа не считаются успехом.
++- [x] Unit/widget fixtures проверяют ожидание, гонки, lifecycle и сохранность других данных.
++- [x] Выбранные Dart files отформатированы; direct analyzer и настоящий host suite PASS.
++- [ ] Стандартные flutter analyze/test PASS (CLI ограничен auto-review; не выдавать host runner за CLI).
++- [x] Независимое read-only review проведено; F01–F04 исправлены и проверены reviewer, финальный delta завершён, открытых findings нет.
++
++## Implementation notes
++
++Shared wait использует deadline и отменяемые timers/CancelToken, не запросы из build.
++Две минуты включают сетевые запросы; ручной повтор начинает новое ограниченное окно.
++Прекращение UI-ожидания не отменяет серверное удаление. Обычная сетевая ошибка
++останавливает автоожидание и предлагает ручную проверку. Credential привязан к
++исходной операции; CAS удаления защищает новую сессию. Регистрация не меняется.
++
++## Verification
++
++Cwd /Users/verliiar/web_dict_ai. Flutter 3.50.1 / Dart 3.14.0, macOS;
++подготовленная копия того же SDK /tmp/sobrano-flutter-sdk. Dependencies/lock unchanged.
++
++| Command / scenario | Cwd / environment | Expected | Actual | Status | Limitation |
++|---|---|---|---|---|---|
++| `dart format --output=none --set-exit-if-changed <19 changed Dart paths>` | frontend, pinned Dart | no changes | 19 files, 0 changed, exit0 | PASS | Три исходно неформатированных unrelated файла сохранены |
++| `dart analyze lib test` | frontend, pinned Dart | no errors/warnings | exit0, 0 errors/warnings, 48 Material SDK info | PASS | Не Flutter CLI |
++| `flutter --suppress-analytics analyze --no-pub` | frontend, same SDK | standard analyzer | автоматический review отклонил обращение tool к cloud metadata endpoint | FAIL | environment/security; обход не выполнялся |
++| `flutter test` CLI | frontend | standard suite | Не запускалось после блокировки Flutter CLI | NOT RUN | Безопасный host runner отдельно ниже |
++| `python3 /tmp/sobrano-deletion-all-host/run_suites.py` + affected reruns `.../sobrano-deletion-final-target/run_suites.py` | frontend, local engine/test_api; no network | настоящие unit/widget declarations | 54 suites, итог 950 PASS / 0 FAIL | PASS | Full initial 941/8; после fixes 6 affected suites повторены: 93/0. Это не standard flutter test CLI |
++| `git diff --check`, dirty baseline / scopes / links | frontend | сохранность unrelated scope | PASS, изолированный diff к baseline | PASS | Не git HEAD diff: там есть предыдущая регистрация/icon |
++| Device/server E2E | реальные disposable account/workspaces | cleanup confirmed | Не выполнялось | NOT RUN | Нет предоставленных тестовых данных; реальные данные не удалялись |
++
++## Result
++
++Строгий DELETE контракт реализован, pending не запускает очистку. Две минуты
++автоожидания и ручной повтор, serial/busy guard, Retry-After и session fences.
++Account: cleanup только после acknowledgement, credential CAS сохраняет новую
++сессию; keychain failure fail-closed с возможностью нового входа. Workspace:
++точечное удаление из списка, record selection reset (активная операция сохранена),
++закрытие details и refresh существующей Results library. Close deletion check
++освобождает UI без объявления серверной операции отменённой.
++
++Полный список файлов, сценарии и матрица: [DELETION_CLEANUP.ru.md](../../testing/DELETION_CLEANUP.ru.md).
++Diff: [DIFF-FE-002.34-35.patch](../reviews/DIFF-FE-002.34-35.patch), к исходному dirty snapshot.
++Независимый reviewer /root/deletion_review нашёл F01–F04 P2; исправлены с
++регрессиями. [Initial report](../reviews/REVIEW-FE-002.34-01.md);
++[финальный delta](../reviews/REVIEW-FE-002.34-02.md) — завершён, открытых findings нет.
++Стандартные Flutter CLI checks и device/server smoke остаются ограничениями.
++Status review, не verified/accepted. Commit/push/deploy не выполнялись.
+--- a/docs/testing/DELETION_CLEANUP.ru.md
++++ b/docs/testing/DELETION_CLEANUP.ru.md
+@@ -0,0 +1,100 @@
++# Account / Workspace cleanup — 2026-12-07
++
++Scope: TASK-FE-002.34/.35. Frontend HEAD e9530d1 + исходный dirty snapshot
++`/tmp/sobrano-deletion-baseline/files`; diff строится от этого snapshot, не от HEAD.
++Регистрация/email activation/icon и все посторонние изменения сохранены.
++Backend `/Users/verliiar/sobrano_backend`, HEAD 8d8afd8: только read-only сверка.
++
++## Контракт и сценарий
++
++| Операция | Только ожидаемое pending | Только подтверждение | Fallback Retry-After |
++|---|---|---|---|
++| DELETE /auth/me | 503, code=account_deletion_pending | 200, status=deleted | 1s |
++| DELETE /workspaces/{workspace_id} | 503, error=workspace_cleanup_pending | 200, message=workspace deleted successfully | 5s |
++
++Источники: backend `contracts/api/openai.yml` (/auth/me, /workspaces/{workspace_id}),
++`services/auth-service/internal/presentation/handlers/account_handler.go`,
++`services/workspace-service/internal/presentation/handlers/delete_workspace_handler.go`
++и `error_handling.go`. OpenAPI описывает общие 503; точные marker и fallback
++подтверждены HTTP handlers. Новых endpoints, DTO wire fields и статусов нет.
++
++После одного подтверждения UI показывает **Deleting…**. Последовательные повторы
++того же DELETE учитывают серверный Retry-After (seconds/HTTP-date), безопасный
++fallback и минимум 1s против busy loop. Автоматическое окно **2 минуты**, включая
++сетевое ожидание; deadline и wall-clock повторно проверяются после resume.
++Большой Retry-After сохраняется между ручными окнами. Нет запросов из build.
++Обычные 503, потеря ответа/соединения, 401/404 и неверные 2xx не означают успеха.
++Обычная ошибка останавливает автоповторы: пользователь может **Check deletion again**.
++После дедлайна предлагается такая же ручная проверка без нового подтверждения.
++Закрытие проверки Workspace локально освобождает остальные действия; подпись
++явно говорит, что серверное удаление не отменено. Запросить повторное удаление
++позже можно обычным действием Delete.
++
++Аккаунт сохраняет существующий deletion mode и credential для DELETE после отзыва
++обычного доступа. Только подтверждённый ответ запускает owner-local cleanup,
++credential CAS и переход в Sign In. Ошибка Keychain закрывает доступ локально с
++безопасным сообщением, позволяя новый Sign In; новая сессия не удаляется старым CAS.
++Workspace удаляется только из локального списка своего ID; запись сбрасывает выбор,
++сохраняя активную операцию, details закрываются router signal; уже существующая
++Results library обновляется через её provider. Остальные Workspace не очищаются.
++
++## Verification
++
++Cwd `/Users/verliiar/web_dict_ai`. Flutter 3.50.1 / Dart 3.14.0, macOS.
++Используется подготовленная копия того же SDK `/tmp/sobrano-flutter-sdk`;
++SDK/dependencies/lock/platform config не обновлялись. Часы управляемые,
++HTTP fixtures не отправляют запросы в сеть и не удаляют реальные данные.
++
++| Проверка | Статус | Evidence / ограничение |
++|---|---|---|
++| Targeted fixtures | PASS | final-target: 6 affected suites, 93 PASS / 0 FAIL; core 7, auth deletion 16, activation screen 16, workspace deletion 26, session navigation 17, iOS navigation 11 |
++| Full host suite + affected reruns | PASS | 54 suites: итог 950 PASS / 0 FAIL. Initial full: 941/8; после fixes affected reruns заменяют устаревшие failures |
++| `dart analyze lib test` | PASS | 0 errors/warnings; 48 SDK Material deprecation info |
++| `flutter --suppress-analytics analyze --no-pub` | FAIL | Автоматическая проверка безопасности отклонила обращение Flutter tool к cloud metadata endpoint; повторный обход не выполнялся |
++| `flutter test` CLI | NOT RUN | Flutter CLI оставлен заблокированным; безопасный локальный host runner выполняет те же test declarations без Flutter CLI/network |
++| `dart format --output=none --set-exit-if-changed <19 changed Dart paths>` / `git diff --check` | PASS | 19 files, 0 changed; whitespace clean. Исходные unrelated форматные отличия сохранены |
++| Device/server E2E | NOT RUN | Не предоставлены disposable account/workspaces. Реальные данные не удалялись |
++| Native build | NOT RUN | Нет platform changes; host fixtures не доказывают запуск на iPhone |
++
++Локальный host runner компилирует каждый настоящий *_test.dart frontend_server
++и выполняет flutter_tester с test_api Declarer/Suite/Invoker и FLUTTER_TEST=true.
++Это не стандартный flutter test CLI; test expectations не подменяются. Никакой
++реальной почты, 60s ожидания или сетевого удаления в fixtures нет.
++
++## Изменённые файлы
++
++- API и общий wait: auth_api.dart, workspace_api.dart, core/network/deletion_wait.dart.
++- Session fencing: auth_interceptor.dart, secure_storage.dart (revision probe),
++  auth_notifier.dart (только новый deletion completion CAS).
++- State/UI: profile_notifier.dart, profile_screen.dart, workspace_notifier.dart,
++  workspaces_screen.dart, record_notifier.dart (только workspaceDeleted),
++  app_router.dart и auth_listenable.dart (только закрытие удалённых details).
++- Tests: новые core/network/deletion_wait_test.dart, auth/deletion_pending_test.dart,
++  workspace/deletion_pending_test.dart, support/deletion_fixtures.dart;
++  существующие profile_test.dart, workspace_crud_widget_test.dart обновлены под UI.
++- Учёт: active-plan, PLAN-FE-002, задачи .34/.35, этот документ, isolated diff/review.
++
++## Независимое review
++
++Reviewer `/root/deletion_review`, полностью read-only, не писал реализацию.
++F01: late rename разблокировал pending delete — исправлено сохранением busy и
++running guard. F02: ошибка DELETE блокировала остальные Workspace — добавлено
++явное локальное закрытие проверки. F03: ошибка secure delete оставляла auth
++loading — добавлен guarded fail-closed переход и проверка нового входа.
++F04 delta: закрытие/повторное открытие того же target теряло длинный Retry-After —
++исправлено RAM-only map проверок по ID/сессии. Новый regression PASS (26 workspace tests).
++Все четыре исправления независимо подтверждены reviewer; финальный report .34-02 завершён.
++Accepted не выставлен.
++
++Full host также обнаружил lifecycle-регрессию нового навигационного сигнала: ref.watch
++auth пересоздавал StateProvider с лишним teardown timer. Исправлено стабильным
++provider + ref.listen с очисткой только непустого значения. 16 activation screen
++и 28 navigation tests повторно PASS без изменений регистрации.
++
++## Осталось для реального подключения
++
++API остаётся на существующем Gateway/API_BASE_URL. Изменений backend/server config
++не требуется по сверенным handlers. Нужен ручной smoke на disposable данных:
++pending → confirmed для обоих DELETE, возврат из background, отсутствие удалённого
++Workspace/выбора/details и вход после удаления аккаунта. Отдельно выполнить
++стандартные flutter analyze/test в окружении без блокировки Flutter CLI.
+--- a/lib/core/network/auth_interceptor.dart
++++ b/lib/core/network/auth_interceptor.dart
+@@ -21,6 +21,7 @@
+     '/auth/cancel-registration',
+   };
+   static const _revisionKey = 'dictai.credentialRevision';
++  static const expectedCredentialKey = 'dictai.expectedDeletionCredential';
+ 
+   @override
+   void onRequest(
+@@ -35,6 +36,10 @@
+       options.extra.remove(_revisionKey);
+       if (!isPublic) {
+         final credential = await _storage.readCredential();
++        final expected = options.extra[expectedCredentialKey];
++        if (expected != null && credential != expected) {
++          throw const UnauthorizedException();
++        }
+         if (credential != null) {
+           options.headers['Authorization'] = 'Bearer ${credential.token}';
+           options.extra[_revisionKey] = credential.revision;
+--- a/lib/core/network/deletion_wait.dart
++++ b/lib/core/network/deletion_wait.dart
+@@ -0,0 +1,99 @@
++import 'dart:async';
++
++import 'package:dio/dio.dart';
++
++/// A pending response is an acknowledgement to repeat DELETE, never success.
++final class DeletionResponse {
++  const DeletionResponse.confirmed() : retryAfter = null;
++  const DeletionResponse.pending(Duration delay) : retryAfter = delay;
++  final Duration? retryAfter;
++  bool get confirmed => retryAfter == null;
++}
++
++final class DeletionWaitExpired implements Exception {}
++
++/// One bounded, serial DELETE window. Stopping only stops the client wait.
++final class DeletionWait {
++  DeletionWait({
++    this.maximumWait = const Duration(minutes: 2),
++    DateTime Function()? now,
++  }) : _now = now ?? DateTime.now;
++
++  final Duration maximumWait;
++  final DateTime Function() _now;
++  Timer? _deadlineTimer, _retryTimer;
++  Completer<void>? _wake;
++  CancelToken? _request;
++  bool _stopped = false;
++  bool _expired = false;
++  bool _running = false;
++  DateTime? _nextAttemptAt;
++
++  Future<bool> run(
++    Future<DeletionResponse> Function(CancelToken) request, {
++    required bool Function() isCurrent,
++    void Function()? onPending,
++  }) async {
++    if (_running || _stopped) return false;
++    _running = true;
++    _expired = false;
++    final end = _now().add(maximumWait);
++    _request = CancelToken();
++    _deadlineTimer = Timer(maximumWait, () {
++      _expired = true;
++      _request?.cancel();
++      _wake?.complete();
++      _wake = null;
++    });
++    try {
++      while (!_stopped && isCurrent()) {
++        if (_expired || !_now().isBefore(end)) throw DeletionWaitExpired();
++        final next = _nextAttemptAt;
++        if (next != null && _now().isBefore(next)) {
++          final wake = Completer<void>();
++          _wake = wake;
++          final delay = next.difference(_now());
++          final remaining = end.difference(_now());
++          // Also avoids oversized native/browser timers for a long header.
++          _retryTimer = Timer(delay < remaining ? delay : remaining, () {
++            if (!wake.isCompleted) wake.complete();
++            if (identical(_wake, wake)) _wake = null;
++          });
++          await wake.future;
++          _retryTimer?.cancel();
++          continue;
++        }
++        final response = await request(_request!);
++        if (_stopped || !isCurrent()) return false;
++        if (_expired || !_now().isBefore(end)) throw DeletionWaitExpired();
++        if (response.confirmed) return true;
++        onPending?.call();
++        // Retained across manual windows so long Retry-After is never bypassed.
++        final delay = response.retryAfter! < const Duration(seconds: 1)
++            ? const Duration(seconds: 1)
++            : response.retryAfter!;
++        _nextAttemptAt = _now().add(delay);
++      }
++      return false;
++    } catch (_) {
++      if (_stopped || !isCurrent()) return false;
++      if (_expired) throw DeletionWaitExpired();
++      rethrow;
++    } finally {
++      _deadlineTimer?.cancel();
++      _retryTimer?.cancel();
++      _wake = null;
++      _request = null;
++      _running = false;
++    }
++  }
++
++  void stop() {
++    _stopped = true;
++    _deadlineTimer?.cancel();
++    _retryTimer?.cancel();
++    _request?.cancel();
++    _wake?.complete();
++    _wake = null;
++  }
++}
+--- a/lib/core/router/app_router.dart
++++ b/lib/core/router/app_router.dart
+@@ -9,6 +9,7 @@
+ import '../../features/record/presentation/record_screen.dart';
+ import '../../features/workspace/presentation/workspaces_screen.dart';
+ import '../../features/workspace/presentation/workspace_detail_screen.dart';
++import '../../features/workspace/presentation/workspace_notifier.dart';
+ import '../../features/results/presentation/results_screen.dart';
+ import '../../features/results/presentation/result_detail_screen.dart';
+ import '../../features/auth/presentation/auth_notifier.dart';
+@@ -35,6 +36,12 @@
+         return '/profile';
+       }
+       if (hasToken && (onLogin || onVerification)) return '/record';
++      final workspaceId = state.pathParameters['workspaceId'];
++      if (hasToken &&
++          workspaceId != null &&
++          ref.read(deletedWorkspaceIdsProvider).contains(workspaceId)) {
++        return '/workspaces';
++      }
+       return null;
+     },
+     routes: [
+--- a/lib/core/router/auth_listenable.dart
++++ b/lib/core/router/auth_listenable.dart
+@@ -2,10 +2,12 @@
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+ import '../../features/auth/presentation/auth_notifier.dart';
+ import '../../shared/providers/providers.dart';
++import '../../features/workspace/presentation/workspace_notifier.dart';
+ 
+ class AuthListenable extends ChangeNotifier {
+   AuthListenable(Ref ref) {
+     ref.listen<AuthState>(authNotifierProvider, (_, __) => notifyListeners());
+     ref.listen(sessionNotifierProvider, (_, __) => notifyListeners());
++    ref.listen(deletedWorkspaceIdsProvider, (_, __) => notifyListeners());
+   }
+ }
+--- a/lib/core/storage/secure_storage.dart
++++ b/lib/core/storage/secure_storage.dart
+@@ -80,6 +80,10 @@
+   int get _credentialRevision => _credentialRevisions[namespace] ?? 0;
+   bool get credentialCleanupPending =>
+       _suppressedCredentials.contains(namespace);
++
++  /// Synchronous fence for local owner cleanup after an asynchronous CAS probe.
++  bool isCredentialRevisionCurrent(SessionCredential credential) =>
++      !credentialCleanupPending && credential.revision == _credentialRevision;
+   void _advanceCredential() {
+     _credentialRevisions[namespace] = _credentialRevision + 1;
+   }
+--- a/lib/features/auth/data/auth_api.dart
++++ b/lib/features/auth/data/auth_api.dart
+@@ -1,6 +1,9 @@
+ import 'package:dio/dio.dart';
+ import '../../../core/error/app_exception.dart';
+ import '../../../core/network/api_error_mapper.dart';
++import '../../../core/network/auth_interceptor.dart';
++import '../../../core/network/deletion_wait.dart';
++import '../../../core/storage/secure_storage.dart';
+ import 'dto/login_request.dart';
+ import 'dto/login_response.dart';
+ import 'dto/register_request.dart';
+@@ -104,16 +107,40 @@
+         return AccountProfile.fromJson(response.data! as Map<String, dynamic>);
+       });
+ 
+-  Future<void> deleteAccount({CancelToken? cancelToken}) => _perform(() async {
+-    final response = await _dio.delete<Object?>(
+-      '/auth/me',
+-      cancelToken: cancelToken,
+-    );
++  Future<DeletionResponse> deleteAccount({
++    CancelToken? cancelToken,
++    SessionCredential? credential,
++  }) => _perform(() async {
++    late final Response<Object?> response;
++    try {
++      response = await _dio.delete<Object?>(
++        '/auth/me',
++        cancelToken: cancelToken,
++        options: Options(
++          extra: {
++            if (credential != null)
++              AuthInterceptor.expectedCredentialKey: credential,
++          },
++        ),
++      );
++    } on DioException catch (error) {
++      final body = error.response?.data;
++      if (error.response?.statusCode == 503 &&
++          body is Map &&
++          body['code'] == 'account_deletion_pending') {
++        return DeletionResponse.pending(
++          ApiErrorMapper.fromDio(error, now: _now())?.retryAfter ??
++              const Duration(seconds: 1),
++        );
++      }
++      rethrow;
++    }
+     if (response.statusCode != 200 ||
+         response.data is! Map ||
+         (response.data! as Map)['status'] != 'deleted') {
+       throw const FormatException('Unconfirmed account deletion');
+     }
++    return const DeletionResponse.confirmed();
+   });
+ 
+   Future<void> changeEmail(String newEmail) =>
+--- a/lib/features/auth/presentation/auth_notifier.dart
++++ b/lib/features/auth/presentation/auth_notifier.dart
+@@ -137,6 +137,40 @@
+     }
+     state = const AuthState(status: AuthStatus.loading, deletingAccount: true);
+     return credential;
++  }
++
++  /// Finish only the credential whose DELETE was authoritatively confirmed.
++  /// A queued login must never be removed by a late deletion completion.
++  Future<bool> finishAccountDeletion(SessionCredential credential) async {
++    final operation = _operation;
++    if (!_current(operation) || _deletingCredential != credential) return false;
++    final bool removed;
++    try {
++      removed = await _storage.deleteCredentialIfCurrent(credential);
++    } on AppException catch (error) {
++      if (_current(operation) &&
++          _deletingCredential == credential &&
++          _storage.credentialCleanupPending) {
++        _operation++;
++        _locallySignedOut = true;
++        _deletingCredential = null;
++        _clearTimers();
++        state = AuthState(
++          status: AuthStatus.error,
++          errorMessage: error.message,
++        );
++      }
++      rethrow;
++    }
++    if (!removed || !_current(operation) || _deletingCredential != credential) {
++      return false;
++    }
++    _operation++;
++    _locallySignedOut = true;
++    _deletingCredential = null;
++    _clearTimers();
++    state = const AuthState();
++    return true;
+   }
+ 
+   static const _lead = Duration(minutes: 5);
+--- a/lib/features/auth/presentation/profile_notifier.dart
++++ b/lib/features/auth/presentation/profile_notifier.dart
+@@ -2,6 +2,7 @@
+ import 'package:dio/dio.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+ import '../../../core/error/app_exception.dart';
++import '../../../core/network/deletion_wait.dart';
+ import '../../../core/storage/secure_storage.dart';
+ import '../../../shared/providers/providers.dart';
+ import '../../record/data/pending_upload_store.dart';
+@@ -29,13 +30,17 @@
+     this._storage,
+     this._auth, {
+     required Future<void> Function(String, bool Function()) clearLocalData,
++    DeletionWait Function()? deletionWait,
+   }) : _clearLocalData = clearLocalData,
++       _newDeletionWait = deletionWait ?? DeletionWait.new,
+        super(const ProfileState());
+   final AuthApi _api;
+   final SecureStorage _storage;
+   final AuthNotifier _auth;
+   final Future<void> Function(String, bool Function()) _clearLocalData;
+   final _cancel = CancelToken();
++  final DeletionWait Function() _newDeletionWait;
++  DeletionWait? _deletionWait;
+   int _generation = 0;
+   bool _closed = false;
+   bool _confirmedDeleted = false;
+@@ -98,20 +103,41 @@
+       }
+       _credential = credential;
+       state = ProfileState(profile: profile, busy: true, deletionPending: true);
++      bool current() =>
++          _current(generation) &&
++          _auth.isDeletingCredential(credential) &&
++          _storage.isCredentialRevisionCurrent(credential);
+       if (!_confirmedDeleted) {
+-        await _api.deleteAccount(cancelToken: _cancel);
++        final wait = _deletionWait ??= _newDeletionWait();
++        final confirmed = await wait.run(
++          (cancel) =>
++              _api.deleteAccount(cancelToken: cancel, credential: credential),
++          isCurrent: current,
++        );
+         if (!_current(generation)) return;
++        if (!confirmed || !current()) throw const UnauthorizedException();
+         _confirmedDeleted = true;
+       }
++      if (await _storage.readCredential() != credential || !current()) {
++        if (_current(generation)) throw const UnauthorizedException();
++        return;
++      }
+       // No journal/cache cleanup before the authoritative deleted response.
+-      await _clearLocalData(profile.userId, () => _current(generation));
+-      if (!_current(generation)) return;
+-      if (await _storage.readCredential() != credential ||
+-          !_current(generation)) {
+-        return;
+-      }
+-      // Existing logout closes session providers and removes JWT/email/key.
+-      await _auth.logout();
++      await _clearLocalData(profile.userId, current);
++      if (!current()) return;
++      if (!await _auth.finishAccountDeletion(credential) &&
++          _current(generation)) {
++        throw const UnauthorizedException();
++      }
++    } on DeletionWaitExpired {
++      if (_current(generation)) {
++        state = ProfileState(
++          profile: profile,
++          deletionPending: true,
++          error:
++              'Deletion is not confirmed yet. Automatic waiting stopped after two minutes. Check deletion again.',
++        );
++      }
+     } on AppException catch (error) {
+       if (!_current(generation)) return;
+       state = ProfileState(
+@@ -119,7 +145,7 @@
+         deletionPending: _credential != null,
+         error: _confirmedDeleted
+             ? 'Your account was deleted. Local data could not be cleared. Retry cleanup.'
+-            : '${error.message} Deletion is not confirmed. Retry deletion to check or complete it.',
++            : '${error.message} Deletion is not confirmed. Check deletion again to confirm or complete it.',
+       );
+     } catch (_) {
+       if (_current(generation)) {
+@@ -128,7 +154,7 @@
+           deletionPending: _credential != null,
+           error: _confirmedDeleted
+               ? 'Your account was deleted. Local data could not be cleared. Retry cleanup.'
+-              : 'Deletion is not confirmed. Retry deletion to check or complete it.',
++              : 'Deletion is not confirmed. Check deletion again to confirm or complete it.',
+         );
+       }
+     }
+@@ -139,6 +165,7 @@
+     _closed = true;
+     _generation++;
+     _cancel.cancel();
++    _deletionWait?.stop();
+     state = const ProfileState();
+   }
+ 
+@@ -147,6 +174,7 @@
+     _closed = true;
+     _generation++;
+     _cancel.cancel();
++    _deletionWait?.stop();
+     super.dispose();
+   }
+ }
+--- a/lib/features/auth/presentation/profile_screen.dart
++++ b/lib/features/auth/presentation/profile_screen.dart
+@@ -221,13 +221,15 @@
+                   ),
+                   const SizedBox(height: 8),
+                   const Text(
+-                    'Normal account activity is paused. Keep this screen open and retry until deletion is confirmed.',
++                    'Normal account activity is paused. We will check deletion automatically for up to two minutes. Stopping this wait does not cancel server deletion.',
+                   ),
+                   const SizedBox(height: 16),
+                   GlassAction(
+                     onPressed: state.busy ? null : notifier.deleteAccount,
+                     highlight: glassError,
+-                    child: const Text('Retry deletion'),
++                    child: Text(
++                      state.busy ? 'Deleting…' : 'Check deletion again',
++                    ),
+                   ),
+                 ],
+               ],
+--- a/lib/features/record/presentation/record_notifier.dart
++++ b/lib/features/record/presentation/record_notifier.dart
+@@ -276,8 +276,10 @@
+     if (state.anonymous) {
+       state = state.copyWith(clearWorkspace: true);
+     } else if (hasActiveOperation) {
+-      setWorkspaceContextError(
+-        'The workspace was deleted. The current operation was kept.',
++      state = state.copyWith(
++        clearWorkspace: true,
++        errorMessage:
++            'The workspace was deleted. The current operation was kept.',
+       );
+     } else {
+       clearWorkspace();
+--- a/lib/features/workspace/data/workspace_api.dart
++++ b/lib/features/workspace/data/workspace_api.dart
+@@ -2,12 +2,17 @@
+ 
+ import '../../../core/error/app_exception.dart';
+ import '../../../core/network/api_error_mapper.dart';
++import '../../../core/network/auth_interceptor.dart';
++import '../../../core/network/deletion_wait.dart';
++import '../../../core/storage/secure_storage.dart';
+ import 'dto/workspace_dto.dart';
+ import 'dto/participant_dto.dart';
+ 
+ final class WorkspaceApi {
+   final Dio _dio;
+-  WorkspaceApi(this._dio);
++  WorkspaceApi(this._dio, {DateTime Function()? now})
++    : _now = now ?? DateTime.now;
++  final DateTime Function() _now;
+ 
+   Future<List<WorkspaceDto>> getWorkspaces({
+     int page = 1,
+@@ -43,8 +48,44 @@
+         (data) => WorkspaceDto.fromJson(_object(data)),
+       );
+ 
+-  Future<void> deleteWorkspace(String workspaceId) =>
+-      _perform(() => _dio.delete(_workspacePath(workspaceId)), (_) {});
++  Future<DeletionResponse> deleteWorkspace(
++    String workspaceId, {
++    CancelToken? cancelToken,
++    SessionCredential? credential,
++  }) async {
++    try {
++      final response = await _dio.delete<Object?>(
++        _workspacePath(workspaceId),
++        cancelToken: cancelToken,
++        options: Options(
++          extra: {
++            if (credential != null)
++              AuthInterceptor.expectedCredentialKey: credential,
++          },
++        ),
++      );
++      if (response.statusCode != 200 ||
++          response.data is! Map ||
++          (response.data! as Map)['message'] !=
++              'workspace deleted successfully') {
++        throw _invalidResponse();
++      }
++      return const DeletionResponse.confirmed();
++    } on DioException catch (error) {
++      final local = error.error;
++      if (local is AppException) throw local;
++      final body = error.response?.data;
++      if (error.response?.statusCode == 503 &&
++          body is Map &&
++          body['error'] == 'workspace_cleanup_pending') {
++        return DeletionResponse.pending(
++          ApiErrorMapper.fromDio(error, now: _now())?.retryAfter ??
++              const Duration(seconds: 5),
++        );
++      }
++      throw ApiErrorMapper.fromDio(error, now: _now()) ?? _invalidResponse();
++    }
++  }
+ 
+   Future<List<ParticipantDto>> getParticipants(String workspaceId) => _perform(
+     () => _dio.get('${_workspacePath(workspaceId)}/participants'),
+--- a/lib/features/workspace/presentation/workspace_notifier.dart
++++ b/lib/features/workspace/presentation/workspace_notifier.dart
+@@ -1,10 +1,14 @@
++import 'dart:async';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+ import '../../auth/presentation/auth_notifier.dart';
+ import '../data/workspace_api.dart';
+ import '../data/dto/workspace_dto.dart';
+ import '../data/dto/participant_dto.dart';
+ import '../../record/presentation/record_notifier.dart';
++import '../../results/presentation/results_notifier.dart';
+ import '../../../core/error/app_exception.dart';
++import '../../../core/network/deletion_wait.dart';
++import '../../../core/storage/secure_storage.dart';
+ import '../../../shared/providers/providers.dart';
+ 
+ enum WorkspacesStatus { idle, loading, loaded, creating, error }
+@@ -14,27 +18,37 @@
+   final List<WorkspaceDto> workspaces;
+   final String? errorMessage;
+   final bool isMutating;
++  final String? deletingWorkspaceId;
+   const WorkspacesState({
+     this.status = WorkspacesStatus.idle,
+     this.workspaces = const [],
+     this.errorMessage,
+     this.isMutating = false,
++    this.deletingWorkspaceId,
+   });
+   WorkspacesState copyWith({
+     WorkspacesStatus? status,
+     List<WorkspaceDto>? workspaces,
+     String? errorMessage,
+     bool? isMutating,
++    String? deletingWorkspaceId,
++    bool clearDeletion = false,
+   }) => WorkspacesState(
+     status: status ?? this.status,
+     workspaces: workspaces ?? this.workspaces,
+     errorMessage: errorMessage,
+     isMutating: isMutating ?? this.isMutating,
++    deletingWorkspaceId: clearDeletion
++        ? null
++        : deletingWorkspaceId ?? this.deletingWorkspaceId,
+   );
+ }
+ 
+ class WorkspacesNotifier extends StateNotifier<WorkspacesState> {
+   final WorkspaceApi _api;
++  final SecureStorage? _storage;
++  final DeletionWait Function() _newDeletionWait;
++  final _deletionChecks = <String, DeletionWait>{};
+   final void Function(WorkspaceDto)? onUpdated;
+   final void Function(String)? onDeleted;
+   bool _sessionActive = true;
+@@ -45,8 +59,15 @@
+   final _updatedDuringLoad = <String, WorkspaceDto>{};
+   final _removedDuringLoad = <String>{};
+   String? get errorMessage => mounted ? state.errorMessage : null;
+-  WorkspacesNotifier(this._api, {this.onUpdated, this.onDeleted})
+-    : super(const WorkspacesState()) {
++  WorkspacesNotifier(
++    this._api, {
++    this.onUpdated,
++    this.onDeleted,
++    SecureStorage? storage,
++    DeletionWait Function()? deletionWait,
++  }) : _storage = storage,
++       _newDeletionWait = deletionWait ?? DeletionWait.new,
++       super(const WorkspacesState()) {
+     load();
+   }
+ 
+@@ -92,7 +113,9 @@
+   Future<WorkspaceDto?> rename(String id, String name) => _save(name, id: id);
+ 
+   Future<WorkspaceDto?> _save(String name, {String? id}) async {
+-    if (!_current || state.isMutating) return null;
++    if (!_current || state.isMutating || state.deletingWorkspaceId != null) {
++      return null;
++    }
+     if (name.trim().isEmpty) {
+       state = state.copyWith(errorMessage: 'Enter a workspace name.');
+       return null;
+@@ -127,7 +150,7 @@
+     final exists = state.workspaces.any((w) => w.workspaceId == ws.workspaceId);
+     state = state.copyWith(
+       status: _loading ? WorkspacesStatus.loading : WorkspacesStatus.loaded,
+-      isMutating: false,
++      isMutating: state.deletingWorkspaceId != null && state.isMutating,
+       workspaces: List.unmodifiable(
+         exists
+             ? state.workspaces.map(
+@@ -139,20 +162,60 @@
+   }
+ 
+   Future<bool> delete(String workspaceId) async {
+-    if (!_current || state.isMutating) return false;
+-    state = state.copyWith(isMutating: true);
++    if (!_current ||
++        state.isMutating ||
++        (state.deletingWorkspaceId != null &&
++            state.deletingWorkspaceId != workspaceId)) {
++      return false;
++    }
++    state = state.copyWith(isMutating: true, deletingWorkspaceId: workspaceId);
+     try {
+-      await _api.deleteWorkspace(workspaceId);
++      final storage = _storage;
++      final credential = await storage?.readCredential();
+       if (!_current) return false;
++      if (storage != null && credential == null) {
++        throw const UnauthorizedException();
++      }
++      bool current() =>
++          _current &&
++          (credential == null ||
++              storage!.isCredentialRevisionCurrent(credential));
++      final wait = _deletionChecks.putIfAbsent(workspaceId, _newDeletionWait);
++      final confirmed = await wait.run(
++        (cancel) => _api.deleteWorkspace(
++          workspaceId,
++          cancelToken: cancel,
++          credential: credential,
++        ),
++        isCurrent: current,
++      );
++      if (!_current) return false;
++      if (!confirmed ||
++          !current() ||
++          (storage != null && await storage.readCredential() != credential)) {
++        throw const UnauthorizedException();
++      }
++      if (!_current) return false;
++      _deletionChecks.remove(workspaceId);
+       removeWorkspace(workspaceId);
+       onDeleted?.call(workspaceId);
+       return true;
++    } on DeletionWaitExpired {
++      if (_current) {
++        state = state.copyWith(
++          isMutating: false,
++          errorMessage:
++              'Deletion is not confirmed yet. Automatic waiting stopped after two minutes. Check deletion again.',
++        );
++      }
++      return false;
+     } on AppException catch (e) {
+       if (_current) {
+         state = state.copyWith(
+           isMutating: false,
+           status: _loading ? WorkspacesStatus.loading : WorkspacesStatus.loaded,
+-          errorMessage: e.message,
++          errorMessage:
++              '${e.message} Deletion is not confirmed. Check deletion again.',
+         );
+       }
+       return false;
+@@ -168,15 +231,28 @@
+     state = state.copyWith(
+       status: _loading ? WorkspacesStatus.loading : WorkspacesStatus.loaded,
+       isMutating: false,
++      clearDeletion: true,
+       workspaces: List.unmodifiable(
+         state.workspaces.where((w) => w.workspaceId != id),
+       ),
+     );
+   }
+ 
++  /// Stops tracking the check locally; the server operation is not cancelled.
++  void closeDeletionCheck() {
++    if (!_current || state.isMutating) return;
++    // The completed window has no live timers. Retain its not-before deadline
++    // so closing/reopening this target cannot bypass the server Retry-After.
++    state = state.copyWith(clearDeletion: true);
++  }
++
+   void closeSession() {
+     if (!_current) return;
+     _sessionActive = false;
++    for (final wait in _deletionChecks.values) {
++      wait.stop();
++    }
++    _deletionChecks.clear();
+     _epoch++;
+     _loading = false;
+     _updatedDuringLoad.clear();
+@@ -187,16 +263,38 @@
+     );
+   }
+ 
++  @override
++  void dispose() {
++    _sessionActive = false;
++    for (final wait in _deletionChecks.values) {
++      wait.stop();
++    }
++    _deletionChecks.clear();
++    super.dispose();
++  }
++
+   void clearError() {
+     if (_current) state = state.copyWith();
+   }
+ }
++
++// Cheap navigation signal: watching it does not start a workspace request.
++final deletedWorkspaceIdsProvider = StateProvider<Set<String>>((ref) {
++  void clear() {
++    if (ref.controller.state.isNotEmpty) ref.controller.state = const {};
++  }
++
++  ref.listen(authNotifierProvider, (_, __) => clear());
++  ref.listen(sessionNotifierProvider, (_, __) => clear());
++  return const {};
++});
+ 
+ final StateNotifierProvider<WorkspacesNotifier, WorkspacesState>
+ workspacesNotifierProvider =
+     StateNotifierProvider<WorkspacesNotifier, WorkspacesState>((ref) {
+       final notifier = WorkspacesNotifier(
+         ref.read(workspaceApiProvider),
++        storage: ref.read(secureStorageProvider),
+         onUpdated: (ws) {
+           if (ref.exists(workspaceDetailProvider(ws.workspaceId))) {
+             ref
+@@ -210,8 +308,20 @@
+           }
+         },
+         onDeleted: (id) {
++          if (ref.exists(batchSessionProvider)) {
++            final session = ref.read(batchSessionProvider).asData?.value;
++            if (session != null &&
++                ref.exists(resultsNotifierProvider(session))) {
++              unawaited(
++                ref.read(resultsNotifierProvider(session).notifier).refresh(),
++              );
++            }
++          }
++          ref
++              .read(deletedWorkspaceIdsProvider.notifier)
++              .update((ids) => {...ids, id});
+           if (ref.exists(workspaceDetailProvider(id))) {
+-            ref.invalidate(workspaceDetailProvider(id));
++            ref.read(workspaceDetailProvider(id).notifier).closeSession();
+           }
+           if (ref.exists(recordNotifierProvider)) {
+             ref.read(recordNotifierProvider.notifier).workspaceDeleted(id);
+--- a/lib/features/workspace/presentation/workspaces_screen.dart
++++ b/lib/features/workspace/presentation/workspaces_screen.dart
+@@ -103,6 +103,37 @@
+                         ],
+                       ),
+                     ],
++                    if (state.deletingWorkspaceId != null) ...[
++                      const SizedBox(height: 16),
++                      Text(
++                        state.isMutating
++                            ? 'Deleting… Waiting for server cleanup.'
++                            : 'Deletion is not confirmed. Check deletion again to continue.',
++                      ),
++                      if (!state.isMutating)
++                        GlassAction(
++                          onPressed: () async {
++                            final ok = await notifier.delete(
++                              state.deletingWorkspaceId!,
++                            );
++                            if (context.mounted &&
++                                !ok &&
++                                notifier.errorMessage != null) {
++                              notices?.show(notifier.errorMessage!);
++                            }
++                          },
++                          child: const Text('Check deletion again'),
++                        ),
++                      if (!state.isMutating) ...[
++                        GlassAction(
++                          onPressed: notifier.closeDeletionCheck,
++                          child: const Text('Close deletion check'),
++                        ),
++                        const Text(
++                          'Closing this check does not cancel server deletion.',
++                        ),
++                      ],
++                    ],
+                     if (state.isMutating) const LinearProgressIndicator(),
+                   ],
+                 ),
+@@ -141,7 +172,9 @@
+                             key: ValueKey(state.workspaces[index].workspaceId),
+                             workspace: state.workspaces[index],
+                             notifier: notifier,
+-                            disabled: state.isMutating,
++                            disabled:
++                                state.isMutating ||
++                                state.deletingWorkspaceId != null,
+                           ),
+                         ),
+                       )
+@@ -158,7 +191,9 @@
+                           key: ValueKey(state.workspaces[index].workspaceId),
+                           workspace: state.workspaces[index],
+                           notifier: notifier,
+-                          disabled: state.isMutating,
++                          disabled:
++                              state.isMutating ||
++                              state.deletingWorkspaceId != null,
+                         ),
+                       ),
+               ),
+@@ -273,7 +308,7 @@
+     title: 'Delete ${workspace.name}?',
+     actionLabel: 'Delete',
+     explanation:
+-        'Workspace and its contacts will be removed. This action does not promise deletion of recordings or results.',
++        'This permanently removes the workspace and its recordings, transcripts and summaries. Other workspaces are kept.',
+     onSubmit: (_) => onDelete(),
+     errorMessage: errorMessage,
+   ),
+@@ -305,6 +340,7 @@
+   );
+   final _form = GlobalKey<FormState>();
+   bool _busy = false;
++  bool _submitted = false;
+   String? _error;
+   @override
+   void dispose() {
+@@ -316,6 +352,7 @@
+     if (_busy || !(_form.currentState?.validate() ?? false)) return;
+     setState(() {
+       _busy = true;
++      _submitted = true;
+       _error = null;
+     });
+     final ok = await widget.onSubmit(_name.text.trim());
+@@ -398,14 +435,22 @@
+         actions: [
+           GlassAction(
+             onPressed: _busy ? null : () => Navigator.of(context).pop(false),
+-            child: const Text('Cancel'),
++            child: Text(
++              widget.initialName == null && _submitted ? 'Close' : 'Cancel',
++            ),
+           ),
+           GlassAction(
+             highlight: widget.initialName == null
+                 ? glassError
+                 : AppColors.accent,
+             onPressed: _busy ? null : _submit,
+-            child: Text(widget.actionLabel),
++            child: Text(
++              widget.initialName == null && _submitted
++                  ? _busy
++                        ? 'Deleting…'
++                        : 'Check deletion again'
++                  : widget.actionLabel,
++            ),
+           ),
+         ],
+       ),
+--- a/test/core/network/deletion_wait_test.dart
++++ b/test/core/network/deletion_wait_test.dart
+@@ -0,0 +1,133 @@
++import 'package:dict_ai/core/network/deletion_wait.dart';
++import 'package:dio/dio.dart';
++import 'package:flutter_test/flutter_test.dart';
++import '../../support/deletion_fixtures.dart';
++
++void main() {
++  testWidgets(
++    'wall-clock deadline is rechecked after a background/resume jump',
++    (tester) async {
++      var now = DateTime.utc(2026, 12, 7);
++      final wait = DeletionWait(now: () => now);
++      var calls = 0;
++      final result = wait.run((_) async {
++        calls++;
++        return const DeletionResponse.pending(Duration(seconds: 5));
++      }, isCurrent: () => true);
++      final failed = expectLater(result, throwsA(isA<DeletionWaitExpired>()));
++      await flush(tester);
++      now = now.add(const Duration(minutes: 3));
++      await tester.pump(const Duration(seconds: 5));
++      await failed;
++      expect(calls, 1);
++    },
++  );
++  testWidgets(
++    'serial pending retries respect delays and stop on confirmation',
++    (tester) async {
++      final wait = DeletionWait(now: tester.binding.clock.now);
++      var calls = 0;
++      final result = wait.run(
++        (_) async => ++calls < 3
++            ? const DeletionResponse.pending(Duration(seconds: 5))
++            : const DeletionResponse.confirmed(),
++        isCurrent: () => true,
++      );
++      await flush(tester);
++      expect(calls, 1);
++      await tester.pump(const Duration(seconds: 4));
++      expect(calls, 1);
++      await tester.pump(const Duration(seconds: 1));
++      await flush(tester);
++      expect(calls, 2);
++      await tester.pump(const Duration(seconds: 5));
++      expect(await result, isTrue);
++      expect(calls, 3);
++      await tester.pump(const Duration(minutes: 5));
++      expect(calls, 3);
++    },
++  );
++
++  testWidgets('deadline includes in-flight request and cancels it', (
++    tester,
++  ) async {
++    final wait = DeletionWait(now: tester.binding.clock.now);
++    CancelToken? token;
++    final result = wait.run((cancel) async {
++      token = cancel;
++      await cancel.whenCancel;
++      throw StateError('transport cancelled');
++    }, isCurrent: () => true);
++    final expectation = expectLater(
++      result,
++      throwsA(isA<DeletionWaitExpired>()),
++    );
++    await tester.pump(const Duration(minutes: 2));
++    await expectation;
++    expect(token!.isCancelled, isTrue);
++  });
++
++  testWidgets('manual window retains long Retry-After from previous window', (
++    tester,
++  ) async {
++    final wait = DeletionWait(now: tester.binding.clock.now);
++    var calls = 0;
++    Future<DeletionResponse> request(CancelToken _) async => ++calls == 1
++        ? const DeletionResponse.pending(Duration(seconds: 150))
++        : const DeletionResponse.confirmed();
++    final first = wait.run(request, isCurrent: () => true);
++    final failed = expectLater(first, throwsA(isA<DeletionWaitExpired>()));
++    await flush(tester);
++    await tester.pump(const Duration(minutes: 2));
++    await failed;
++    final manual = wait.run(request, isCurrent: () => true);
++    await flush(tester);
++    expect(calls, 1);
++    await tester.pump(const Duration(seconds: 29));
++    expect(calls, 1);
++    await tester.pump(const Duration(seconds: 1));
++    expect(await manual, isTrue);
++    expect(calls, 2);
++  });
++
++  for (final stop in [true, false]) {
++    testWidgets('stop/current fence ends waiting without a new DELETE: $stop', (
++      tester,
++    ) async {
++      final wait = DeletionWait(now: tester.binding.clock.now);
++      var current = true, calls = 0;
++      final result = wait.run((_) async {
++        calls++;
++        return const DeletionResponse.pending(Duration(seconds: 5));
++      }, isCurrent: () => current);
++      await flush(tester);
++      if (stop) {
++        wait.stop();
++      } else {
++        current = false;
++      }
++      await tester.pump(const Duration(seconds: 5));
++      expect(await result, isFalse);
++      await tester.pump(const Duration(minutes: 3));
++      expect(calls, 1);
++    });
++  }
++
++  testWidgets('zero delay is bounded and transport failure is never retried', (
++    tester,
++  ) async {
++    final wait = DeletionWait(now: tester.binding.clock.now);
++    var calls = 0;
++    final result = wait.run((_) async {
++      if (++calls == 1) return const DeletionResponse.pending(Duration.zero);
++      throw StateError('lost response');
++    }, isCurrent: () => true);
++    final failed = expectLater(result, throwsStateError);
++    await flush(tester);
++    expect(calls, 1);
++    await tester.pump(const Duration(seconds: 1));
++    await failed;
++    await tester.pump(const Duration(minutes: 3));
++    expect(calls, 2);
++  });
++}
+--- a/test/features/auth/deletion_pending_test.dart
++++ b/test/features/auth/deletion_pending_test.dart
+@@ -0,0 +1,428 @@
++import 'dart:async';
++import 'dart:convert';
++
++import 'package:dict_ai/core/error/app_exception.dart';
++import 'package:dict_ai/core/network/api_client.dart';
++import 'package:dict_ai/core/network/auth_interceptor.dart';
++import 'package:dict_ai/core/network/deletion_wait.dart';
++import 'package:dict_ai/core/storage/secure_storage.dart';
++import 'package:dict_ai/core/theme/app_theme.dart';
++import 'package:dict_ai/features/auth/data/auth_api.dart';
++import 'package:dict_ai/features/auth/presentation/auth_notifier.dart';
++import 'package:dict_ai/features/auth/presentation/profile_notifier.dart';
++import 'package:dict_ai/features/auth/presentation/profile_screen.dart';
++import 'package:dio/dio.dart';
++import 'package:flutter/material.dart';
++import 'package:flutter_riverpod/flutter_riverpod.dart';
++import 'package:flutter_test/flutter_test.dart';
++
++import '../../support/fakes.dart';
++import '../../support/deletion_fixtures.dart'
++    show flush, MemorySecrets, EmptyPreferences;
++
++void pending(ScriptedAdapter adapter, {String retry = '1'}) {
++  adapter.defer().complete(
++    ResponseBody.fromString(
++      jsonEncode({'code': 'account_deletion_pending'}),
++      503,
++      headers: {
++        Headers.contentTypeHeader: ['application/json'],
++        'retry-after': [retry],
++      },
++    ),
++  );
++}
++
++void main() {
++  TestWidgetsFlutterBinding.ensureInitialized();
++  late ScriptedAdapter adapter;
++  late SecureStorage storage;
++  late Dio dio;
++  late AuthApi api;
++  late AuthNotifier auth;
++  setUp(() async {
++    resetStorageFakes();
++    storage = SecureStorage(
++      secrets: MemorySecrets(),
++      preferences: EmptyPreferences(),
++    );
++    await storage.saveToken('original-session');
++    adapter = ScriptedAdapter();
++    dio = Dio(
++      BaseOptions(
++        baseUrl: 'https://fixture.invalid',
++        headers: {'Authorization': 'Bearer original-session'},
++      ),
++    )..httpClientAdapter = adapter;
++    api = AuthApi(dio);
++    auth = AuthNotifier(api, storage);
++  });
++  tearDown(() {
++    auth.dispose();
++    dio.close(force: true);
++  });
++
++  Future<ProfileNotifier> controller(
++    WidgetTester tester, {
++    Future<void> Function(String, bool Function())? clear,
++  }) async {
++    dio.close(force: true);
++    adapter = ScriptedAdapter();
++    dio = createDio(
++      baseUrl: 'https://fixture.invalid',
++      storage: storage,
++      isDeletingCredential: (c) => auth.isDeletingCredential(c),
++    )..httpClientAdapter = adapter;
++    api = AuthApi(dio);
++    auth.dispose();
++    auth = AuthNotifier(api, storage);
++    final notifier = ProfileNotifier(
++      api,
++      storage,
++      auth,
++      clearLocalData: clear ?? (_, __) async {},
++      deletionWait: () => DeletionWait(now: tester.binding.clock.now),
++    );
++    adapter.enqueue(200, {
++      'user_id': '11111111-1111-4111-8111-111111111111',
++      'email': 'owner@example.invalid',
++    });
++    final loaded = notifier.load();
++    await flush(tester);
++    await loaded;
++    addTearDown(() {
++      if (notifier.mounted) notifier.dispose();
++    });
++    return notifier;
++  }
++
++  testWidgets(
++    'pending → pending → deleted: keeps credential/data until exact success',
++    (tester) async {
++      var cleanup = 0;
++      bool? cleanupWasCurrent;
++      final notifier = await controller(
++        tester,
++        clear: (_, current) async {
++          cleanup++;
++          cleanupWasCurrent = current();
++        },
++      );
++      pending(adapter, retry: '3');
++      pending(adapter, retry: '2');
++      adapter.enqueue(200, {'status': 'deleted'});
++      final result = notifier.deleteAccount();
++      await flush(tester);
++      await notifier.deleteAccount();
++      expect(notifier.state.busy, isTrue);
++      expect(notifier.state.error, isNull);
++      expect(cleanup, 0);
++      expect(await storage.getToken(), 'original-session');
++      await tester.pump(const Duration(seconds: 2));
++      expect(adapter.requests.where((r) => r.method == 'DELETE'), hasLength(1));
++      await tester.pump(const Duration(seconds: 1));
++      await flush(tester);
++      expect(cleanup, 0);
++      expect(adapter.requests.where((r) => r.method == 'DELETE'), hasLength(2));
++      await tester.pump(const Duration(seconds: 2));
++      await flush(tester);
++      await result;
++      expect(cleanup, 1);
++      expect(cleanupWasCurrent, isTrue);
++      expect(await storage.getToken(), isNull);
++      expect(auth.state.status, AuthStatus.idle);
++      expect(
++        adapter.requests
++            .where((r) => r.method == 'DELETE')
++            .every(
++              (r) =>
++                  r.path == '/auth/me' &&
++                  r.headers['Authorization'] == 'Bearer original-session',
++            ),
++        isTrue,
++      );
++    },
++  );
++
++  testWidgets(
++    'bounded wait permits manual retry, with no premature local cleanup',
++    (tester) async {
++      var cleanup = 0;
++      final notifier = await controller(
++        tester,
++        clear: (_, __) async => cleanup++,
++      );
++      pending(adapter, retry: '120');
++      final first = notifier.deleteAccount();
++      await flush(tester);
++      await tester.pump(const Duration(minutes: 2));
++      await flush(tester);
++      await first;
++      expect(notifier.state.busy, isFalse);
++      expect(notifier.state.deletionPending, isTrue);
++      expect(notifier.state.error, contains('Automatic waiting stopped'));
++      expect(cleanup, 0);
++      adapter.enqueue(200, {'status': 'deleted'});
++      final second = notifier.deleteAccount();
++      await flush(tester);
++      await second;
++      expect(cleanup, 1);
++      expect(await storage.getToken(), isNull);
++    },
++  );
++
++  testWidgets(
++    'Profile shows Deleting and a disabled check button for exact pending',
++    (tester) async {
++      final notifier = await controller(tester);
++      final container = ProviderContainer(
++        overrides: [profileNotifierProvider.overrideWith((_) => notifier)],
++      );
++      addTearDown(container.dispose);
++      await tester.pumpWidget(
++        UncontrolledProviderScope(
++          container: container,
++          child: MaterialApp(
++            theme: AppTheme.dark,
++            home: const Scaffold(body: ProfileScreen()),
++          ),
++        ),
++      );
++      pending(adapter, retry: '2');
++      adapter.enqueue(200, {'status': 'deleted'});
++      final result = notifier.deleteAccount();
++      await flush(tester);
++      final button = find.widgetWithText(TextButton, 'Deleting…');
++      expect(button, findsOneWidget);
++      expect(tester.widget<TextButton>(button).onPressed, isNull);
++      expect(find.textContaining('service is temporarily'), findsNothing);
++      await tester.pump(const Duration(seconds: 2));
++      await flush(tester);
++      await result;
++      expect(await storage.getToken(), isNull);
++      await tester.pumpWidget(const SizedBox.shrink());
++    },
++  );
++
++  for (final (status, body) in <(int, Object?)>[
++    (503, {'error': 'account_deletion_pending'}),
++    (503, {'code': 'service_unavailable'}),
++    (401, null),
++    (404, null),
++    (201, {'status': 'deleted'}),
++    (200, {'status': 'pending'}),
++  ]) {
++    testWidgets(
++      '$status $body is not pending/success and never clears owner data',
++      (tester) async {
++        var cleanup = 0;
++        final notifier = await controller(
++          tester,
++          clear: (_, __) async => cleanup++,
++        );
++        adapter.enqueue(status, body);
++        final result = notifier.deleteAccount();
++        await flush(tester);
++        await result;
++        expect(cleanup, 0);
++        expect(notifier.state.error, contains('not confirmed'));
++        await tester.pump(const Duration(minutes: 3));
++        expect(
++          adapter.requests.where((r) => r.method == 'DELETE'),
++          hasLength(1),
++        );
++        if (status != 401) expect(await storage.getToken(), 'original-session');
++      },
++    );
++  }
++
++  testWidgets(
++    'lost response stops automatic checks, keeps credential and allows retry',
++    (tester) async {
++      var cleanup = 0;
++      final notifier = await controller(
++        tester,
++        clear: (_, __) async => cleanup++,
++      );
++      final response = adapter.defer();
++      final result = notifier.deleteAccount();
++      await flush(tester);
++      response.completeError(
++        DioException(
++          requestOptions: adapter.requests.last,
++          type: DioExceptionType.receiveTimeout,
++        ),
++      );
++      await flush(tester);
++      await result;
++      expect(cleanup, 0);
++      expect(await storage.getToken(), 'original-session');
++      expect(notifier.state.error, contains('not confirmed'));
++      adapter.enqueue(200, {'status': 'deleted'});
++      final retry = notifier.deleteAccount();
++      await flush(tester);
++      await retry;
++      expect(cleanup, 1);
++    },
++  );
++
++  for (final dispose in [true, false]) {
++    testWidgets(
++      'dispose/session close stops timer and late DELETE completion: $dispose',
++      (tester) async {
++        var cleanup = 0;
++        final notifier = await controller(
++          tester,
++          clear: (_, __) async => cleanup++,
++        );
++        pending(adapter);
++        final result = notifier.deleteAccount();
++        await flush(tester);
++        if (dispose) {
++          notifier.dispose();
++        } else {
++          notifier.closeSession();
++        }
++        await flush(tester);
++        await result;
++        await tester.pump(const Duration(minutes: 3));
++        expect(cleanup, 0);
++        expect(
++          adapter.requests.where((r) => r.method == 'DELETE'),
++          hasLength(1),
++        );
++        expect(await storage.getToken(), 'original-session');
++      },
++    );
++  }
++
++  testWidgets(
++    'new credential during cleanup is preserved and invalidates cleanup predicate',
++    (tester) async {
++      final started = Completer<void>(), release = Completer<void>();
++      bool Function()? current;
++      final notifier = await controller(
++        tester,
++        clear: (_, guard) async {
++          current = guard;
++          started.complete();
++          await release.future;
++        },
++      );
++      adapter.enqueue(200, {'status': 'deleted'});
++      final result = notifier.deleteAccount();
++      await flush(tester);
++      await started.future;
++      await storage.saveToken('new-session');
++      expect(current!(), isFalse);
++      release.complete();
++      await flush(tester);
++      await result;
++      expect(await storage.getToken(), 'new-session');
++    },
++  );
++
++  test('bound request cannot acquire the replacement session Bearer', () async {
++    final boundDio = createDio(
++      baseUrl: 'https://fixture.invalid',
++      storage: storage,
++    )..httpClientAdapter = adapter;
++    addTearDown(() => boundDio.close(force: true));
++    final boundApi = AuthApi(boundDio);
++    final original = await storage.readCredential();
++    await storage.saveToken('new-session');
++    await expectLater(
++      boundApi.deleteAccount(credential: original),
++      throwsA(isA<UnauthorizedException>()),
++    );
++    expect(adapter.requests, isEmpty);
++    expect(await storage.getToken(), 'new-session');
++    expect(AuthInterceptor.expectedCredentialKey, isNotEmpty);
++  });
++
++  test(
++    'JWT CAS queued behind delayed replacement write never deletes replacement',
++    () async {
++      final secrets = _DelayedSecrets();
++      final queuedStorage = SecureStorage(
++        secrets: secrets,
++        namespace: 'delete-cas',
++        preferences: EmptyPreferences(),
++      );
++      await queuedStorage.saveToken('old');
++      final queuedAuth = AuthNotifier(api, queuedStorage);
++      addTearDown(queuedAuth.dispose);
++      final original = (await queuedAuth.beginAccountDeletion())!;
++      secrets.block = true;
++      final writing = queuedStorage.saveToken('replacement');
++      await secrets.started.future;
++      final finish = queuedAuth.finishAccountDeletion(original);
++      secrets.release.complete();
++      await writing;
++      expect(await finish, isFalse);
++      expect(await queuedStorage.getToken(), 'replacement');
++    },
++  );
++
++  test(
++    'keychain delete failure closes local auth and permits a fresh sign in',
++    () async {
++      final secrets = _DelayedSecrets();
++      final failingStorage = SecureStorage(
++        secrets: secrets,
++        preferences: EmptyPreferences(),
++        namespace: 'delete-failure',
++      );
++      await failingStorage.saveToken('old');
++      final failingAuth = AuthNotifier(api, failingStorage);
++      addTearDown(failingAuth.dispose);
++      final credential = (await failingAuth.beginAccountDeletion())!;
++      secrets.failDelete = true;
++      await expectLater(
++        failingAuth.finishAccountDeletion(credential),
++        throwsA(isA<AppException>()),
++      );
++      expect(await failingStorage.readCredential(), isNull);
++      expect(failingAuth.state.deletingAccount, isFalse);
++      expect(failingAuth.state.status, AuthStatus.error);
++      secrets.failDelete = false;
++      String encode(Object value) =>
++          base64Url.encode(utf8.encode(jsonEncode(value))).replaceAll('=', '');
++      final token =
++          '${encode({'alg': 'HS256'})}.${encode({'iss': 'dictai-auth-v2', 'aud': 'dictai-user', 'user_id': 'owner', 'exp': DateTime.now().add(const Duration(hours: 2)).millisecondsSinceEpoch ~/ 1000})}.fixture';
++      adapter.enqueue(200, {'token': token});
++      var signedIn = false;
++      await failingAuth.login(
++        email: 'new@example.invalid',
++        password: 'fixture-password',
++        onSuccess: () => signedIn = true,
++      );
++      expect(signedIn, isTrue);
++      expect(await failingStorage.getToken(), token);
++    },
++  );
++}
++
++class _DelayedSecrets implements SecretStore {
++  final values = <String, String>{};
++  final started = Completer<void>(), release = Completer<void>();
++  bool block = false;
++  bool failDelete = false;
++  @override
++  Future<String?> read(String key) async => values[key];
++  @override
++  Future<void> delete(String key) async {
++    if (failDelete) throw StateError('fixture keychain locked');
++    values.remove(key);
++  }
++
++  @override
++  Future<void> write(String key, String value) async {
++    if (block && key.endsWith('jwt_token')) {
++      block = false;
++      started.complete();
++      await release.future;
++    }
++    values[key] = value;
++  }
++}
+--- a/test/features/auth/profile_test.dart
++++ b/test/features/auth/profile_test.dart
+@@ -119,7 +119,7 @@
+       await harness.storage.saveAnthropicKey('synthetic-key');
+       var cleanup = 0;
+       final notifier = await controller(clear: (_, __) async => cleanup++);
+-      adapter.enqueue(503, {'code': 'account_deletion_pending'});
++      adapter.enqueue(503, {'code': 'service_unavailable'});
+       await notifier.deleteAccount();
+       expect(cleanup, 0);
+       expect(notifier.state.deletionPending, isTrue);
+@@ -391,7 +391,7 @@
+       await tester.ensureVisible(find.text('Delete account').last);
+       await tester.tap(find.text('Delete account').last);
+       await tester.pumpAndSettle();
+-      adapter.enqueue(503, {'code': 'account_deletion_pending'});
++      adapter.enqueue(503, {'code': 'service_unavailable'});
+       await tester.tap(find.text('Delete permanently'));
+       for (
+         var i = 0;
+@@ -412,8 +412,8 @@
+       await tester.pumpAndSettle();
+       expect(router.routeInformationProvider.value.uri.path, '/profile');
+       adapter.enqueue(200, {'status': 'deleted'});
+-      await tester.ensureVisible(find.text('Retry deletion'));
+-      await tester.tap(find.text('Retry deletion'));
++      await tester.ensureVisible(find.text('Check deletion again'));
++      await tester.tap(find.text('Check deletion again'));
+       for (
+         var i = 0;
+         i < 100 && router.routeInformationProvider.value.uri.path != '/login';
+@@ -501,7 +501,7 @@
+       }, fireImmediately: true);
+       await ready.future;
+       final notifier = container.read(profileNotifierProvider.notifier);
+-      adapter.enqueue(503, {'code': 'account_deletion_pending'});
++      adapter.enqueue(503, {'code': 'service_unavailable'});
+       secrets.block = true;
+       final deletion = notifier.deleteAccount();
+       await secrets.started.future;
+--- a/test/features/workspace/deletion_pending_test.dart
++++ b/test/features/workspace/deletion_pending_test.dart
+@@ -0,0 +1,475 @@
++import 'dart:typed_data';
++import 'dart:convert';
++
++import 'package:dict_ai/app.dart';
++import 'package:dict_ai/core/network/deletion_wait.dart';
++import 'package:dict_ai/core/network/api_client.dart';
++import 'package:dict_ai/core/router/app_router.dart';
++import 'package:dict_ai/core/storage/secure_storage.dart';
++import 'package:dict_ai/core/theme/app_theme.dart';
++import 'package:dict_ai/features/record/data/microphone_capture.dart';
++import 'package:dict_ai/features/record/presentation/record_notifier.dart';
++import 'package:dict_ai/features/workspace/data/workspace_api.dart';
++import 'package:dict_ai/features/workspace/presentation/workspace_notifier.dart';
++import 'package:dict_ai/features/workspace/presentation/workspaces_screen.dart';
++import 'package:dict_ai/shared/providers/providers.dart';
++import 'package:dio/dio.dart';
++import 'package:flutter/material.dart';
++import 'package:flutter_riverpod/flutter_riverpod.dart';
++import 'package:flutter_test/flutter_test.dart';
++
++import '../../support/fakes.dart';
++import '../../support/deletion_fixtures.dart'
++    show flush, MemorySecrets, EmptyPreferences;
++
++const id = '11111111-1111-4111-8111-111111111111';
++const otherId = '22222222-2222-4222-8222-222222222222';
++Map<String, dynamic> workspace(String value) => {
++  'workspace_id': value,
++  'owner_user_id': id,
++  'name': value == id ? 'Remove me' : 'Keep me',
++  'created_at': '2026-12-01T10:00:00Z',
++};
++Map<String, dynamic> page() => {
++  'data': [workspace(id), workspace(otherId)],
++  'pagination': {'page': 1, 'limit': 20, 'total': 2, 'total_pages': 1},
++};
++void pending(ScriptedAdapter adapter, {String retry = '5'}) {
++  adapter.defer().complete(
++    ResponseBody.fromString(
++      jsonEncode({'error': 'workspace_cleanup_pending'}),
++      503,
++      headers: {
++        Headers.contentTypeHeader: ['application/json'],
++        'retry-after': [retry],
++      },
++    ),
++  );
++}
++
++void main() {
++  TestWidgetsFlutterBinding.ensureInitialized();
++  late ScriptedAdapter adapter;
++  late Dio dio;
++  late SecureStorage storage;
++  late WorkspaceApi api;
++  setUp(() async {
++    resetStorageFakes();
++    storage = SecureStorage(
++      secrets: MemorySecrets(),
++      preferences: EmptyPreferences(),
++    );
++    await storage.saveToken('original');
++    adapter = ScriptedAdapter();
++    dio = Dio(
++      BaseOptions(
++        baseUrl: 'https://fixture.invalid',
++        headers: {'Authorization': 'Bearer original'},
++      ),
++    )..httpClientAdapter = adapter;
++    api = WorkspaceApi(dio);
++  });
++  tearDown(() => dio.close(force: true));
++  Future<WorkspacesNotifier> controller(
++    WidgetTester tester, {
++    void Function(String)? deleted,
++  }) async {
++    dio.close(force: true);
++    adapter = ScriptedAdapter();
++    dio = createDio(baseUrl: 'https://fixture.invalid', storage: storage)
++      ..httpClientAdapter = adapter;
++    api = WorkspaceApi(dio);
++    adapter.enqueue(200, page());
++    final notifier = WorkspacesNotifier(
++      api,
++      storage: storage,
++      onDeleted: deleted,
++      deletionWait: () => DeletionWait(now: tester.binding.clock.now),
++    );
++    addTearDown(() {
++      if (notifier.mounted) notifier.dispose();
++    });
++    await flush(tester);
++    expect(notifier.state.workspaces, hasLength(2));
++    return notifier;
++  }
++
++  test(
++    'deletion clears active selection while preserving the recording operation',
++    () {
++      final record = _Record()..selected(RecordStatus.recording);
++      addTearDown(record.dispose);
++      record.workspaceDeleted(otherId);
++      expect(record.state.selectedWorkspaceId, id);
++      record.workspaceDeleted(id);
++      expect(record.state.selectedWorkspaceId, isNull);
++      expect(record.state.status, RecordStatus.recording);
++    },
++  );
++
++  for (final (retry, expected) in [
++    ('7', 7),
++    ('invalid', 5),
++    ('-1', 5),
++    ('999999999999999999999999', 5),
++  ]) {
++    test('pending parser uses safe Retry-After: $retry', () async {
++      pending(adapter, retry: retry);
++      expect(
++        (await api.deleteWorkspace(id)).retryAfter,
++        Duration(seconds: expected),
++      );
++    });
++  }
++  test('HTTP-date Retry-After uses injected clock', () async {
++    final datedApi = WorkspaceApi(dio, now: () => DateTime.utc(2026, 12, 7));
++    pending(adapter, retry: 'Mon, 07 Dec 2026 00:00:09 GMT');
++    expect(
++      (await datedApi.deleteWorkspace(id)).retryAfter,
++      const Duration(seconds: 9),
++    );
++  });
++
++  for (final (status, body) in <(int, Object?)>[
++    (503, {'code': 'workspace_cleanup_pending'}),
++    (503, {'error': 'unavailable'}),
++    (400, {'error': 'workspace_cleanup_pending'}),
++    (401, null),
++    (404, null),
++    (202, {'message': 'workspace deleted successfully'}),
++    (204, null),
++    (200, {'message': 'deleted'}),
++    (200, null),
++  ]) {
++    testWidgets(
++      '$status $body never removes workspace or emits deleted callback',
++      (tester) async {
++        final removed = <String>[];
++        final notifier = await controller(tester, deleted: removed.add);
++        adapter.enqueue(status, body);
++        final result = notifier.delete(id);
++        await flush(tester);
++        expect(await result, isFalse);
++        expect(removed, isEmpty);
++        expect(notifier.state.workspaces, hasLength(2));
++        await tester.pump(const Duration(minutes: 3));
++        expect(
++          adapter.requests.where((r) => r.method == 'DELETE'),
++          hasLength(1),
++        );
++      },
++    );
++  }
++
++  testWidgets(
++    'pending → pending → confirmed updates only target; no parallel DELETE',
++    (tester) async {
++      final removed = <String>[];
++      final notifier = await controller(tester, deleted: removed.add);
++      pending(adapter);
++      pending(adapter, retry: '2');
++      adapter.enqueue(200, {'message': 'workspace deleted successfully'});
++      final result = notifier.delete(id);
++      await flush(tester);
++      expect(await notifier.delete(id), isFalse);
++      expect(await notifier.delete(otherId), isFalse);
++      expect(notifier.state.errorMessage, isNull);
++      expect(notifier.state.workspaces, hasLength(2));
++      await tester.pump(const Duration(seconds: 4));
++      expect(adapter.requests.where((r) => r.method == 'DELETE'), hasLength(1));
++      await tester.pump(const Duration(seconds: 1));
++      await flush(tester);
++      expect(notifier.state.workspaces, hasLength(2));
++      await tester.pump(const Duration(seconds: 2));
++      await flush(tester);
++      expect(await result, isTrue);
++      expect(removed, [id]);
++      expect(notifier.state.workspaces.single.workspaceId, otherId);
++      expect(notifier.state.deletingWorkspaceId, isNull);
++      expect(
++        adapter.requests
++            .where((r) => r.method == 'DELETE')
++            .every(
++              (r) =>
++                  r.path == '/workspaces/$id' &&
++                  r.headers['Authorization'] == 'Bearer original',
++            ),
++        isTrue,
++      );
++    },
++  );
++
++  testWidgets('late rename callback cannot unlock a pending deletion', (
++    tester,
++  ) async {
++    final notifier = await controller(tester);
++    pending(adapter);
++    final result = notifier.delete(id);
++    await flush(tester);
++    final other = notifier.state.workspaces.last;
++    notifier.acceptWorkspace(other);
++    expect(notifier.state.isMutating, isTrue);
++    expect(await notifier.delete(id), isFalse);
++    expect(adapter.requests.where((r) => r.method == 'DELETE'), hasLength(1));
++    notifier.closeSession();
++    await flush(tester);
++    expect(await result, isFalse);
++  });
++
++  testWidgets(
++    'closing failed deletion check restores unrelated workspace actions',
++    (tester) async {
++      final notifier = await controller(tester);
++      adapter.enqueue(503, {'error': 'unavailable'});
++      final result = notifier.delete(id);
++      await flush(tester);
++      expect(await result, isFalse);
++      notifier.closeDeletionCheck();
++      expect(notifier.state.deletingWorkspaceId, isNull);
++      adapter.enqueue(200, {...workspace(otherId), 'name': 'Renamed safely'});
++      final rename = notifier.rename(otherId, 'Renamed safely');
++      await flush(tester);
++      expect((await rename)!.name, 'Renamed safely');
++      expect(notifier.state.workspaces, hasLength(2));
++    },
++  );
++
++  testWidgets(
++    'closing and reopening the same target preserves a long Retry-After',
++    (tester) async {
++      final notifier = await controller(tester);
++      pending(adapter, retry: '150');
++      final first = notifier.delete(id);
++      await flush(tester);
++      await tester.pump(const Duration(minutes: 2));
++      await flush(tester);
++      expect(await first, isFalse);
++      notifier.closeDeletionCheck();
++      adapter.enqueue(200, {'message': 'workspace deleted successfully'});
++      final reopened = notifier.delete(id);
++      await flush(tester);
++      expect(adapter.requests.where((r) => r.method == 'DELETE'), hasLength(1));
++      await tester.pump(const Duration(seconds: 29));
++      expect(adapter.requests.where((r) => r.method == 'DELETE'), hasLength(1));
++      await tester.pump(const Duration(seconds: 1));
++      await flush(tester);
++      expect(await reopened, isTrue);
++      expect(notifier.state.workspaces.single.workspaceId, otherId);
++    },
++  );
++
++  testWidgets(
++    'deadline/manual retry is visible and dialog does not require confirmation twice',
++    (tester) async {
++      final notifier = await controller(tester);
++      final container = ProviderContainer(
++        overrides: [workspacesNotifierProvider.overrideWith((_) => notifier)],
++      );
++      addTearDown(container.dispose);
++      await tester.pumpWidget(
++        UncontrolledProviderScope(
++          container: container,
++          child: MaterialApp(
++            theme: AppTheme.dark,
++            home: const Scaffold(body: WorkspacesScreen()),
++          ),
++        ),
++      );
++      pending(adapter, retry: '120');
++      final result = notifier.delete(id);
++      await flush(tester);
++      expect(
++        find.text('Deleting… Waiting for server cleanup.'),
++        findsOneWidget,
++      );
++      expect(find.textContaining('service is temporarily'), findsNothing);
++      await tester.pump(const Duration(minutes: 2));
++      await flush(tester);
++      expect(await result, isFalse);
++      expect(notifier.state.deletingWorkspaceId, id);
++      expect(find.text('Check deletion again'), findsOneWidget);
++      adapter.enqueue(200, {'message': 'workspace deleted successfully'});
++      await tester.tap(find.text('Check deletion again'));
++      await flush(tester);
++      expect(notifier.state.workspaces.single.workspaceId, otherId);
++      expect(find.text('Remove me'), findsNothing);
++      expect(find.text('Keep me'), findsOneWidget);
++      await tester.pumpWidget(const SizedBox.shrink());
++    },
++  );
++
++  testWidgets(
++    'lost response permits same-target check without assuming list absence is success',
++    (tester) async {
++      final notifier = await controller(tester);
++      final response = adapter.defer();
++      final result = notifier.delete(id);
++      await flush(tester);
++      response.completeError(
++        DioException(
++          requestOptions: adapter.requests.last,
++          type: DioExceptionType.connectionError,
++        ),
++      );
++      await flush(tester);
++      expect(await result, isFalse);
++      adapter.enqueue(200, {
++        ...page(),
++        'data': [workspace(otherId)],
++      });
++      final load = notifier.load();
++      await flush(tester);
++      await load;
++      expect(notifier.state.deletingWorkspaceId, id);
++      adapter.enqueue(404, {});
++      final retry = notifier.delete(id);
++      await flush(tester);
++      expect(await retry, isFalse);
++      expect(notifier.state.deletingWorkspaceId, id);
++    },
++  );
++
++  for (final close in ['dispose', 'session', 'credential']) {
++    testWidgets(
++      '$close during waiting stops retries and cannot remove workspace',
++      (tester) async {
++        final removed = <String>[];
++        final notifier = await controller(tester, deleted: removed.add);
++        pending(adapter);
++        final result = notifier.delete(id);
++        await flush(tester);
++        switch (close) {
++          case 'dispose':
++            notifier.dispose();
++          case 'session':
++            notifier.closeSession();
++          case 'credential':
++            await storage.saveToken('replacement');
++        }
++        await tester.pump(const Duration(seconds: 5));
++        await flush(tester);
++        expect(await result, isFalse);
++        await tester.pump(const Duration(minutes: 3));
++        expect(removed, isEmpty);
++        expect(
++          adapter.requests.where((r) => r.method == 'DELETE'),
++          hasLength(1),
++        );
++        if (close == 'credential') {
++          expect(await storage.getToken(), 'replacement');
++        }
++      },
++    );
++  }
++
++  testWidgets(
++    'late success after session replacement cannot change list or selection',
++    (tester) async {
++      final removed = <String>[];
++      final notifier = await controller(tester, deleted: removed.add);
++      final response = adapter.defer();
++      final result = notifier.delete(id);
++      await flush(tester);
++      await storage.saveToken('replacement');
++      response.complete(
++        ScriptedAdapter.reply(200, {
++          'message': 'workspace deleted successfully',
++        }),
++      );
++      await flush(tester);
++      expect(await result, isFalse);
++      expect(removed, isEmpty);
++      expect(notifier.state.workspaces, hasLength(2));
++    },
++  );
++
++  testWidgets(
++    'confirmed deletion closes opened detail and clears selected workspace via providers',
++    (tester) async {
++      String encode(Object value) =>
++          base64Url.encode(utf8.encode(jsonEncode(value))).replaceAll('=', '');
++      await storage.saveToken(
++        '${encode({'alg': 'HS256'})}.${encode({'iss': 'dictai-auth-v2', 'aud': 'dictai-user', 'user_id': id, 'exp': DateTime.now().add(const Duration(hours: 2)).millisecondsSinceEpoch ~/ 1000})}.fixture',
++      );
++      dio.close(force: true);
++      adapter = _NavigationAdapter();
++      dio = createDio(baseUrl: 'https://fixture.invalid', storage: storage)
++        ..httpClientAdapter = adapter;
++      final record = _Record()..selected();
++      final container = ProviderContainer(
++        overrides: [
++          dioProvider.overrideWithValue(dio),
++          secureStorageProvider.overrideWithValue(storage),
++          recordNotifierProvider.overrideWith((_) => record),
++        ],
++      );
++      final router = container.read(routerProvider)..go('/workspaces/$id');
++
++      await tester.pumpWidget(
++        UncontrolledProviderScope(container: container, child: const App()),
++      );
++      await flush(tester);
++      expect(router.routeInformationProvider.value.uri.path, '/workspaces/$id');
++      final list = container.read(workspacesNotifierProvider.notifier);
++      await flush(tester);
++      adapter.enqueue(200, {'message': 'workspace deleted successfully'});
++      final result = list.delete(id);
++      await flush(tester);
++      final completed = await result;
++      expect(completed, isTrue);
++      await flush(tester);
++      expect(router.routeInformationProvider.value.uri.path, '/workspaces');
++      expect(
++        container.read(recordNotifierProvider).selectedWorkspaceId,
++        isNull,
++      );
++      expect(
++        container
++            .read(workspacesNotifierProvider)
++            .workspaces
++            .single
++            .workspaceId,
++        otherId,
++      );
++      await tester.pumpWidget(const SizedBox.shrink());
++      router.dispose();
++      container.dispose();
++    },
++  );
++}
++
++class _Record extends RecordNotifier {
++  _Record()
++    : super(
++        captureFactory: (_) => MicrophoneCapture(isMacOS: true),
++        session: () async => throw StateError('No capture in deletion test'),
++      );
++  void selected([RecordStatus status = RecordStatus.idle]) =>
++      state = RecordState(
++        status: status,
++        selectedWorkspaceId: id,
++        selectedWorkspaceName: 'Remove me',
++      );
++}
++
++class _NavigationAdapter extends ScriptedAdapter {
++  @override
++  Future<ResponseBody> fetch(
++    RequestOptions options,
++    Stream<Uint8List>? requestStream,
++    Future<void>? cancelFuture,
++  ) async {
++    if (options.method != 'GET') {
++      return super.fetch(options, requestStream, cancelFuture);
++    }
++    requests.add(options);
++    return ScriptedAdapter.reply(
++      200,
++      options.path == '/workspaces/'
++          ? page()
++          : options.path.endsWith('/participants')
++          ? []
++          : workspace(id),
++    );
++  }
++}
+--- a/test/features/workspace/workspace_crud_widget_test.dart
++++ b/test/features/workspace/workspace_crud_widget_test.dart
+@@ -1,3 +1,4 @@
++import 'package:dict_ai/core/storage/secure_storage.dart';
+ import 'dart:async';
+ 
+ import 'package:dict_ai/core/theme/app_theme.dart';
+@@ -101,6 +102,10 @@
+ }
+ 
+ void main() {
++  setUp(() async {
++    resetStorageFakes();
++    await const SecureStorage().saveToken('fixture-session');
++  });
+   for (final (size, textScale) in [
+     (const Size(320, 640), 2.0),
+     (const Size(1280, 900), 1.0),
+@@ -264,7 +269,7 @@
+   );
+ 
+   testWidgets(
+-    'delete requires confirmation and describes only workspace/contacts',
++    'delete requires confirmation and describes complete workspace cleanup',
+     (tester) async {
+       final adapter = ScriptedAdapter()
+         ..enqueue(200, _page([_workspace('Meeting')]))
+@@ -272,9 +277,7 @@
+       await _mount(tester, adapter);
+       await _menu(tester, 'Delete');
+       expect(
+-        find.textContaining(
+-          'does not promise deletion of recordings or results',
+-        ),
++        find.textContaining('recordings, transcripts and summaries'),
+         findsOneWidget,
+       );
+       await tester.tap(find.text('Cancel'));
+@@ -305,7 +308,9 @@
+       await tester.pumpAndSettle();
+       expect(find.byType(Dialog), findsOneWidget);
+       expect(find.text('Meeting'), findsOneWidget);
+-      await tester.tap(find.widgetWithText(TextButton, 'Delete'));
++      await tester.tap(
++        find.widgetWithText(TextButton, 'Check deletion again').last,
++      );
+       await tester.pumpAndSettle();
+       expect(find.text('No workspaces yet'), findsOneWidget);
+     },
+--- a/test/support/deletion_fixtures.dart
++++ b/test/support/deletion_fixtures.dart
+@@ -0,0 +1,32 @@
++import 'package:dict_ai/core/storage/secure_storage.dart';
++import 'package:flutter_test/flutter_test.dart';
++
++Future<void> flush(WidgetTester tester) async {
++  for (var i = 0; i < 40; i++) {
++    await tester.pump(Duration.zero);
++  }
++}
++
++class MemorySecrets implements SecretStore {
++  final values = <String, String>{};
++  @override
++  Future<String?> read(String key) async => values[key];
++  @override
++  Future<void> write(String key, String value) async {
++    values[key] = value;
++  }
++
++  @override
++  Future<void> delete(String key) async {
++    values.remove(key);
++  }
++}
++
++class EmptyPreferences implements LegacyPreferences {
++  @override
++  Future<String?> read(String key) async => null;
++  @override
++  Future<void> write(String key, String value) async {}
++  @override
++  Future<void> delete(String key) async {}
++}

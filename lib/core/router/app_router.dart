@@ -1,12 +1,15 @@
+import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../shell/main_shell.dart';
 import '../../features/auth/presentation/login_screen.dart';
+import '../../features/auth/presentation/email_activation_screen.dart';
 import '../../features/auth/presentation/profile_screen.dart';
 import '../../features/record/presentation/record_exit_guard.dart';
 import '../../features/record/presentation/record_screen.dart';
 import '../../features/workspace/presentation/workspaces_screen.dart';
 import '../../features/workspace/presentation/workspace_detail_screen.dart';
+import '../../features/workspace/presentation/workspace_notifier.dart';
 import '../../features/results/presentation/results_screen.dart';
 import '../../features/results/presentation/result_detail_screen.dart';
 import '../../features/auth/presentation/auth_notifier.dart';
@@ -23,17 +26,53 @@ final routerProvider = Provider<GoRouter>((ref) {
           .hasValidSession();
       final onLogin = state.matchedLocation == '/login';
 
-      if (!hasToken && !onLogin) return '/login';
+      final onVerification = state.matchedLocation == '/verify-email';
+      final pending = ref.read(authNotifierProvider).pending;
+      if (!hasToken && onVerification && pending == null) return '/login';
+      if (!hasToken && !onLogin && !onVerification) return '/login';
       if (hasToken &&
           ref.read(authNotifierProvider).deletingAccount &&
           state.matchedLocation != '/profile') {
         return '/profile';
       }
-      if (hasToken && onLogin) return '/record';
+      if (hasToken && (onLogin || onVerification)) return '/record';
+      final workspaceId = state.pathParameters['workspaceId'];
+      if (hasToken &&
+          workspaceId != null &&
+          ref.read(deletedWorkspaceIdsProvider).contains(workspaceId)) {
+        return '/workspaces';
+      }
       return null;
     },
     routes: [
-      GoRoute(path: '/login', builder: (_, __) => const LoginScreen()),
+      GoRoute(
+        path: '/login',
+        builder: (_, __) => const LoginScreen(),
+        onExit: (_) {
+          final auth = ref.read(authNotifierProvider.notifier);
+          if (ref.read(authNotifierProvider).pending == null &&
+              ref.read(authNotifierProvider).status == AuthStatus.loading) {
+            auth.cancelActivation();
+          }
+          return true;
+        },
+      ),
+      GoRoute(
+        path: '/verify-email',
+        builder: (_, __) => const EmailActivationScreen(),
+        onExit: (context) async {
+          final id = ref.read(authNotifierProvider).pending?.registrationId;
+          if (id == null) return true;
+          final confirmed = await confirmRegistrationCancellation(context);
+          if (confirmed &&
+              ref.read(authNotifierProvider).pending?.registrationId == id) {
+            unawaited(
+              ref.read(authNotifierProvider.notifier).cancelRegistration(),
+            );
+          }
+          return confirmed;
+        },
+      ),
       ShellRoute(
         builder: (context, state, child) => MainShell(child: child),
         routes: [

@@ -72,3 +72,18 @@ final class ApiFailure extends AppException {
   final Duration? retryAfter;
   final Set<ApiRecoveryAction> actions;
 }
+
+/// Safe feature-specific facts; raw auth payloads and server messages are omitted.
+final class AuthFailure extends AppException {
+  const AuthFailure(
+    super.message, {
+    required this.code,
+    required this.kind,
+    this.statusCode,
+    this.retryAfter,
+  });
+  final String? code;
+  final ApiFailureKind kind;
+  final int? statusCode;
+  final Duration? retryAfter;
+}

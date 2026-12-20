@@ -135,6 +135,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         ),
                         const SizedBox(height: 8),
                         SelectableText(profile.email),
+                        const SizedBox(height: 8),
+                        const Text(
+                          'Changing your email is temporarily unavailable.',
+                          style: TextStyle(color: AppColors.textSecondary),
+                        ),
                       ],
                     ),
                   ),
@@ -216,13 +221,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   ),
                   const SizedBox(height: 8),
                   const Text(
-                    'Normal account activity is paused. Keep this screen open and retry until deletion is confirmed.',
+                    'Normal account activity is paused. We will check deletion automatically for up to two minutes. Stopping this wait does not cancel server deletion.',
                   ),
                   const SizedBox(height: 16),
                   GlassAction(
                     onPressed: state.busy ? null : notifier.deleteAccount,
                     highlight: glassError,
-                    child: const Text('Retry deletion'),
+                    child: Text(
+                      state.busy ? 'Deleting…' : 'Check deletion again',
+                    ),
                   ),
                 ],
               ],

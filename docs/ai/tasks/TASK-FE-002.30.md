@@ -2,77 +2,78 @@
 id: "TASK-FE-002.30"
 plan: "PLAN-FE-002"
 title: "Добавить API и состояния подтверждения email"
-status: "draft"
+status: "review"
 owner: "/root"
 depends_on: ["TASK-FE-002.29"]
-scope: ["lib/features/auth/data/auth_api.dart", "lib/features/auth/data/dto/email_activation_dto.dart", "lib/features/auth/presentation/auth_notifier.dart", "lib/core/network/auth_interceptor.dart", "test/features/auth/auth_api_test.dart", "test/features/auth/email_activation_notifier_test.dart", "test/core/network/storage_interceptor_test.dart"]
+scope: ["lib/features/auth/data/auth_api.dart", "lib/features/auth/data/dto/email_activation_dto.dart", "lib/features/auth/presentation/auth_notifier.dart", "lib/core/network/auth_interceptor.dart", "test/features/auth/auth_api_test.dart", "test/features/auth/email_activation_notifier_test.dart", "test/core/network/storage_interceptor_test.dart", "lib/core/error/app_exception.dart", "lib/core/storage/secure_storage.dart", "test/features/auth/session_navigation_test.dart"]
 planned_paths: ["lib/features/auth/data/dto/email_activation_dto.dart", "test/features/auth/email_activation_notifier_test.dart"]
 ---
 
-# TASK-FE-002.30: Добавить API и состояния подтверждения email
+# TASK-FE-002.30: API и состояния подтверждения email
 
 ## Goal
 
-Добавить проверяемое состояние ожидания активации, подтверждение и resend через
-общий Dio по подтверждённому контракту .29, без полноценной сессии до активации.
+Публичные activation-операции через общий Dio без создания сессии; отдельные
+pending context, deadlines и безопасное восстановление.
 
 ## Context
 
-Серверные работы — отдельные backend TASK-002.47/.48/.49 в sobrano_backend;
-эта карточка меняет только Flutter-клиент. .29 проверяет готовность их контракта.
-
-[Контракт и серверная готовность](TASK-FE-002.29.md) — обязательная зависимость.
-Сейчас register возвращает void; AuthState не различает pending email,
-AuthNotifier использует operation counter и mounted для защиты от поздних ответов.
-Новые ошибки активации разбирать внутри auth feature, сохраняя общую семантику
-ApiErrorMapper для остальных функций. Перед началом повторно сверить текущие файлы.
-Разрешено только создание карточки; реализация не выбрана.
+2026-12-05 пользователь явно выбрал весь scope .29–.31: реализация по локальному
+контракту backend TASK-002.47–49, проверки и независимый read-only review.
+Frontend baseline e9530d19c87ce23b6bc16512613b002eefa6c446; backend baseline
+570068fbb04ad07e5f9e0bce4f97b0753e7e492f + локальный uncommitted контракт,
+только чтение docs/email-activation.md
+и contracts/api/openai.yml. Backend/SMTP/secrets/deployment не изменяются.
+Исходные .DS_Store, Xcode project и untracked DIFF-FE-002.25.patch сохранены
+(checksums PASS). Задачи не дублируются; прежний draft был только планированием.
+Текущее поручение разрешает fixtures до deployment; реальная почта и E2E
+не подменяются локальными проверками. Один writer /root, reviewer /root/activation_review.
 
 ## Acceptance criteria
 
-- [ ] AuthApi/ручные DTO соответствуют проверенному .29: регистрация, verify,
-  resend, error codes, сроки и retry limits; некорректный JSON не означает успех.
-- [ ] Регистрация и корректно распознанный вход pending-аккаунта переводят
-  состояние в ожидание активации. Неизвестный ответ или обычный 401 не считается
-  признаком pending. Подтверждение возвращает к Sign In; JWT и пароль не сохраняются
-  для автоматического входа. Обычный вход активированного аккаунта продолжает работать.
-- [ ] Ошибочный, просроченный, использованный код, исчерпанные попытки,
-  rate limit, ошибка почты, network/timeout и повторный запрос имеют определённые
-  состояния по контракту. Timeout не объявляется доказательством отказа сервера.
-- [ ] Resend имеет серверный cooldown/Retry-After; возврат из background
-  пересчитывает оставшееся время по deadline. UI timer не заменяет серверные лимиты.
-  Несколько нажатий не создают дублирующих запросов, поздний ответ предыдущего email
-  или отменённой операции не меняет новое состояние.
-- [ ] Новый публичный auth flow использует общий Dio; точный allowlist
-  AuthInterceptor расширен только подтверждёнными публичными paths. Ошибка verify
-  не удаляет чужую/новую сессию. Охрана защищённых API и обработка настоящего 401 сохранены.
-- [ ] Pending-контекст очищается при отмене/смене email/успешной активации;
-  timers/subscriptions завершаются при dispose. Код и пароль не пишутся в логи,
-  storage или URL. После перезапуска продолжение идёт по контракту .29.
-- [ ] Targeted API/state/interceptor tests, format и analyze пройдены;
-  независимый review завершён без блокирующих findings.
+- [x] Register/resend 202 parse challenge, verify 200 требует status=verified;
+  некорректный JSON не принимается. Code string сохраняет ведущие нули.
+- [x] Register/verify/resend не сохраняют JWT и не запускают login. Только
+  login 403/email_unverified предлагает pending recovery; 401 остаётся обычным отказом.
+- [x] 400/409/429/503/empty body/network обработаны безопасно; при неопределённом
+  результате нет автоматического повтора, есть явные Sign In/resend.
+- [x] Verify/resend взаимно исключены, сроки вычисляются по clock/deadlines;
+  Retry-After numeric/date/fallback и отдельные ограничения verify/resend.
+- [x] Resend сохраняет verify budget, ошибки сохраняют reference/TTL; поздние
+  ответы после cancel/dispose не применяются. Password/code не хранятся и не логируются.
+- [x] Public allowlist не отправляет stale Bearer, не запускает logout/refresh/replay.
+- [x] Выбранная пользователем гонка OS credential write исправлена и покрыта
+  blocking-store tests; rollback сохраняет новую сессию и предшествующий локальный отзыв JWT.
+- [x] Финальный независимый review полного diff .31-01: новых findings нет,
+  оба P2 .30-01/.30-02 закрыты; reviewer повторил 38 host tests, PASS.
+- [ ] Стандартные flutter analyze/test завершились успешно в разрешённой среде.
+  Сейчас блокированы системными permissions; альтернативные результаты выделены отдельно.
 
 ## Implementation notes
 
-Один writer последовательно меняет AuthApi, AuthNotifier и AuthInterceptor.
-.31 начинает изменения только после checks/review этой задачи. Providers,
-общая error taxonomy, зависимости и storage schema не входят в scope; если контракт
-требует их изменения, сначала актуализировать scope в рамках выбранной задачи.
-Серверные лимиты и признаки pending не выводить из текста пользовательских ошибок.
+Точные изменённые файлы — scope frontmatter. Новые DTO/test — planned_paths.
+SecureStorage включён по явному выбору владельцем finding .30-01: сохранение
+login/rollback выполняются внутри существующей очереди. Delta .30-02 выявил
+suppression edge в этом rollback; исправлен в рамках выбранной гонки, добавлен test.
+Storage schema/dependencies/Keychain policy не изменены. Общий error subtype
+AuthFailure добавлен в sealed taxonomy, безопасные feature messages остаются в AuthApi.
 
 ## Verification
 
-| Command / scenario | Cwd / environment | Expected | Actual | Status | Limitation |
-|---|---|---|---|---|---|
-| `dart format --output=none --set-exit-if-changed <изменённые Dart paths из scope>` | Корень frontend / совместимый SDK | Формат корректен | Нет | NOT RUN | План; подставить конечный список файлов |
-| `flutter analyze --no-pub` | Корень frontend / подготовленные зависимости | Нет новых errors/warnings | Нет | NOT RUN | Реализация не выбрана |
-| `flutter test --no-pub test/features/auth/auth_api_test.dart test/features/auth/email_activation_notifier_test.dart test/core/network/storage_interceptor_test.dart` | Корень frontend / Flutter host | Contract fixtures, ошибки, гонки, cooldown, cleanup, 401 | Нет | NOT RUN | Новый тест указан в planned_paths |
-| Независимый review полного diff задачи | Отдельный reviewer | Нет открытых блокирующих findings | Нет | NOT RUN | Выполняется после реализации |
+Cwd: /Users/verliiar/web_dict_ai. Flutter 3.50.1 / Dart 3.14.0, macOS.
+Подробная матрица команд и результаты: [EMAIL_ACTIVATION.ru.md](../../testing/EMAIL_ACTIVATION.ru.md).
+
+| Command / scenario | Actual | Status | Limitation |
+|---|---|---|---|
+| Host suites AuthApi/AuthNotifier/session/interceptor/storage | 17/19/17/2/12 PASS; all-host 865 PASS, 1 socket environment FAIL | PASS targeted | Альтернативный runner, не flutter test PASS |
+| dart analyze lib test | 0 errors/warnings; SDK deprecation info | PASS direct | flutter analyze отдельно ограничен telemetry |
+| flutter analyze --no-pub | Telemetry file write denied | FAIL environment | Стандартный analyzer не завершён |
+| flutter test --no-pub | localhost bind denied | FAIL environment | Тесты не загружаются обычным runner |
+| Независимые .30-01/.30-02/.31-01 | Оба P2 закрыты, новых findings нет, reviewer 38/38 PASS | PASS | Native/server/device не проверены |
 
 ## Result
 
-2026-12-01: создана карточка по поручению пользователя о добавлении задач.
-Выбрано только планирование. Реализация не начата, критерии функциональности
-не закрыты, accepted не назначен. Owner /root отвечает за планирование;
-перед реализацией подтвердить исполнителя и точные пути. Итог проверки
-документов и независимого review хранится в разделе активации PLAN-FE-002.
+Реализация API/state и fixture evidence готовы. Сценарий независим от auth session;
+существующие refresh/logout/delete/password проходят целевую регрессию. Финальный
+review/evidence сохранены в .31-01. Backend/mail/device NOT RUN. Status review,
+не verified и не accepted. Commit/push/deployment не выполнялись.

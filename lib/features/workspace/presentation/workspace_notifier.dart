@@ -1,10 +1,14 @@
+import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../auth/presentation/auth_notifier.dart';
 import '../data/workspace_api.dart';
 import '../data/dto/workspace_dto.dart';
 import '../data/dto/participant_dto.dart';
 import '../../record/presentation/record_notifier.dart';
+import '../../results/presentation/results_notifier.dart';
 import '../../../core/error/app_exception.dart';
+import '../../../core/network/deletion_wait.dart';
+import '../../../core/storage/secure_storage.dart';
 import '../../../shared/providers/providers.dart';
 
 enum WorkspacesStatus { idle, loading, loaded, creating, error }
@@ -14,27 +18,37 @@ class WorkspacesState {
   final List<WorkspaceDto> workspaces;
   final String? errorMessage;
   final bool isMutating;
+  final String? deletingWorkspaceId;
   const WorkspacesState({
     this.status = WorkspacesStatus.idle,
     this.workspaces = const [],
     this.errorMessage,
     this.isMutating = false,
+    this.deletingWorkspaceId,
   });
   WorkspacesState copyWith({
     WorkspacesStatus? status,
     List<WorkspaceDto>? workspaces,
     String? errorMessage,
     bool? isMutating,
+    String? deletingWorkspaceId,
+    bool clearDeletion = false,
   }) => WorkspacesState(
     status: status ?? this.status,
     workspaces: workspaces ?? this.workspaces,
     errorMessage: errorMessage,
     isMutating: isMutating ?? this.isMutating,
+    deletingWorkspaceId: clearDeletion
+        ? null
+        : deletingWorkspaceId ?? this.deletingWorkspaceId,
   );
 }
 
 class WorkspacesNotifier extends StateNotifier<WorkspacesState> {
   final WorkspaceApi _api;
+  final SecureStorage? _storage;
+  final DeletionWait Function() _newDeletionWait;
+  final _deletionChecks = <String, DeletionWait>{};
   final void Function(WorkspaceDto)? onUpdated;
   final void Function(String)? onDeleted;
   bool _sessionActive = true;
@@ -45,8 +59,15 @@ class WorkspacesNotifier extends StateNotifier<WorkspacesState> {
   final _updatedDuringLoad = <String, WorkspaceDto>{};
   final _removedDuringLoad = <String>{};
   String? get errorMessage => mounted ? state.errorMessage : null;
-  WorkspacesNotifier(this._api, {this.onUpdated, this.onDeleted})
-    : super(const WorkspacesState()) {
+  WorkspacesNotifier(
+    this._api, {
+    this.onUpdated,
+    this.onDeleted,
+    SecureStorage? storage,
+    DeletionWait Function()? deletionWait,
+  }) : _storage = storage,
+       _newDeletionWait = deletionWait ?? DeletionWait.new,
+       super(const WorkspacesState()) {
     load();
   }
 
@@ -92,7 +113,9 @@ class WorkspacesNotifier extends StateNotifier<WorkspacesState> {
   Future<WorkspaceDto?> rename(String id, String name) => _save(name, id: id);
 
   Future<WorkspaceDto?> _save(String name, {String? id}) async {
-    if (!_current || state.isMutating) return null;
+    if (!_current || state.isMutating || state.deletingWorkspaceId != null) {
+      return null;
+    }
     if (name.trim().isEmpty) {
       state = state.copyWith(errorMessage: 'Enter a workspace name.');
       return null;
@@ -127,7 +150,7 @@ class WorkspacesNotifier extends StateNotifier<WorkspacesState> {
     final exists = state.workspaces.any((w) => w.workspaceId == ws.workspaceId);
     state = state.copyWith(
       status: _loading ? WorkspacesStatus.loading : WorkspacesStatus.loaded,
-      isMutating: false,
+      isMutating: state.deletingWorkspaceId != null && state.isMutating,
       workspaces: List.unmodifiable(
         exists
             ? state.workspaces.map(
@@ -139,20 +162,60 @@ class WorkspacesNotifier extends StateNotifier<WorkspacesState> {
   }
 
   Future<bool> delete(String workspaceId) async {
-    if (!_current || state.isMutating) return false;
-    state = state.copyWith(isMutating: true);
+    if (!_current ||
+        state.isMutating ||
+        (state.deletingWorkspaceId != null &&
+            state.deletingWorkspaceId != workspaceId)) {
+      return false;
+    }
+    state = state.copyWith(isMutating: true, deletingWorkspaceId: workspaceId);
     try {
-      await _api.deleteWorkspace(workspaceId);
+      final storage = _storage;
+      final credential = await storage?.readCredential();
       if (!_current) return false;
+      if (storage != null && credential == null) {
+        throw const UnauthorizedException();
+      }
+      bool current() =>
+          _current &&
+          (credential == null ||
+              storage!.isCredentialRevisionCurrent(credential));
+      final wait = _deletionChecks.putIfAbsent(workspaceId, _newDeletionWait);
+      final confirmed = await wait.run(
+        (cancel) => _api.deleteWorkspace(
+          workspaceId,
+          cancelToken: cancel,
+          credential: credential,
+        ),
+        isCurrent: current,
+      );
+      if (!_current) return false;
+      if (!confirmed ||
+          !current() ||
+          (storage != null && await storage.readCredential() != credential)) {
+        throw const UnauthorizedException();
+      }
+      if (!_current) return false;
+      _deletionChecks.remove(workspaceId);
       removeWorkspace(workspaceId);
       onDeleted?.call(workspaceId);
       return true;
+    } on DeletionWaitExpired {
+      if (_current) {
+        state = state.copyWith(
+          isMutating: false,
+          errorMessage:
+              'Deletion is not confirmed yet. Automatic waiting stopped after two minutes. Check deletion again.',
+        );
+      }
+      return false;
     } on AppException catch (e) {
       if (_current) {
         state = state.copyWith(
           isMutating: false,
           status: _loading ? WorkspacesStatus.loading : WorkspacesStatus.loaded,
-          errorMessage: e.message,
+          errorMessage:
+              '${e.message} Deletion is not confirmed. Check deletion again.',
         );
       }
       return false;
@@ -168,15 +231,28 @@ class WorkspacesNotifier extends StateNotifier<WorkspacesState> {
     state = state.copyWith(
       status: _loading ? WorkspacesStatus.loading : WorkspacesStatus.loaded,
       isMutating: false,
+      clearDeletion: true,
       workspaces: List.unmodifiable(
         state.workspaces.where((w) => w.workspaceId != id),
       ),
     );
   }
 
+  /// Stops tracking the check locally; the server operation is not cancelled.
+  void closeDeletionCheck() {
+    if (!_current || state.isMutating) return;
+    // The completed window has no live timers. Retain its not-before deadline
+    // so closing/reopening this target cannot bypass the server Retry-After.
+    state = state.copyWith(clearDeletion: true);
+  }
+
   void closeSession() {
     if (!_current) return;
     _sessionActive = false;
+    for (final wait in _deletionChecks.values) {
+      wait.stop();
+    }
+    _deletionChecks.clear();
     _epoch++;
     _loading = false;
     _updatedDuringLoad.clear();
@@ -187,16 +263,38 @@ class WorkspacesNotifier extends StateNotifier<WorkspacesState> {
     );
   }
 
+  @override
+  void dispose() {
+    _sessionActive = false;
+    for (final wait in _deletionChecks.values) {
+      wait.stop();
+    }
+    _deletionChecks.clear();
+    super.dispose();
+  }
+
   void clearError() {
     if (_current) state = state.copyWith();
   }
 }
+
+// Cheap navigation signal: watching it does not start a workspace request.
+final deletedWorkspaceIdsProvider = StateProvider<Set<String>>((ref) {
+  void clear() {
+    if (ref.controller.state.isNotEmpty) ref.controller.state = const {};
+  }
+
+  ref.listen(authNotifierProvider, (_, __) => clear());
+  ref.listen(sessionNotifierProvider, (_, __) => clear());
+  return const {};
+});
 
 final StateNotifierProvider<WorkspacesNotifier, WorkspacesState>
 workspacesNotifierProvider =
     StateNotifierProvider<WorkspacesNotifier, WorkspacesState>((ref) {
       final notifier = WorkspacesNotifier(
         ref.read(workspaceApiProvider),
+        storage: ref.read(secureStorageProvider),
         onUpdated: (ws) {
           if (ref.exists(workspaceDetailProvider(ws.workspaceId))) {
             ref
@@ -210,8 +308,20 @@ workspacesNotifierProvider =
           }
         },
         onDeleted: (id) {
+          if (ref.exists(batchSessionProvider)) {
+            final session = ref.read(batchSessionProvider).asData?.value;
+            if (session != null &&
+                ref.exists(resultsNotifierProvider(session))) {
+              unawaited(
+                ref.read(resultsNotifierProvider(session).notifier).refresh(),
+              );
+            }
+          }
+          ref
+              .read(deletedWorkspaceIdsProvider.notifier)
+              .update((ids) => {...ids, id});
           if (ref.exists(workspaceDetailProvider(id))) {
-            ref.invalidate(workspaceDetailProvider(id));
+            ref.read(workspaceDetailProvider(id).notifier).closeSession();
           }
           if (ref.exists(recordNotifierProvider)) {
             ref.read(recordNotifierProvider.notifier).workspaceDeleted(id);

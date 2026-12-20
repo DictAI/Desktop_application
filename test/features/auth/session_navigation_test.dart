@@ -14,6 +14,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/fakes.dart';
+import '../../support/registration_fixtures.dart';
 
 String jwt(
   DateTime expiration, {
@@ -272,7 +273,9 @@ void main() {
       );
       expect(auth.state.errorMessage, isNull);
       expect(auth.state.status, AuthStatus.loading);
-      reply.complete(ScriptedAdapter.reply(200, {'message': 'registered'}));
+      reply.complete(
+        ScriptedAdapter.reply(202, registrationFixture(clock: now)),
+      );
       await pending;
       expect(registered, isTrue);
       expect(await storage.getToken(), isNull);

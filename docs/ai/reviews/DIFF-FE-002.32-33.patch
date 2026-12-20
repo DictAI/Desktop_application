@@ -1,0 +1,3725 @@
+diff --git a/docs/ai/active-plan.md b/docs/ai/active-plan.md
+--- a/docs/ai/active-plan.md
++++ b/docs/ai/active-plan.md
+@@ -1,3 +1,26 @@
++# Единая временная регистрация — 2026-12-05
++
++Пользователь явно выбрал новый API/state/UI lifecycle по backend .51–.53.
++TASK-FE-002.32/.33 зарезервированы и созданы последовательно, owner /root, один writer всех общих
++файлов. Backend только read-only, HEAD 8d8afd8; секреты не читаются. Baseline
++текущего dirty checkout сохранён в /tmp/sobrano-registration-v2-baseline.
++Предыдущие auth .29–.31/icon .28 и посторонние изменения не удаляются.
++
++| ID | Owner | Path | Reservation |
++|---|---|---|---|
++| TASK-FE-002.32 | /root | docs/ai/tasks/TASK-FE-002.32.md | created |
++| TASK-FE-002.33 | /root | docs/ai/tasks/TASK-FE-002.33.md | created |
++| REVIEW-FE-002.32-01 | /root/registration_review | docs/ai/reviews/REVIEW-FE-002.32-01.md | created |
++| REVIEW-FE-002.32-02 | /root/registration_review | docs/ai/reviews/REVIEW-FE-002.32-02.md | created |
++| REVIEW-FE-002.33-01 | /root/registration_review | docs/ai/reviews/REVIEW-FE-002.33-01.md | created |
++
++Результат .32/.33 — review, без accepted. Full review .33-01 завершён без новых
++findings; обаP2 .32-01 закрыты, reviewer61PASS. Format13/direct analyzer PASS;
++host900PASS/1existing localhost environment FAIL, standard Flutter/native ограничены
++средой. Server/mail/device E2E NOT RUN. Исходный unrelated snapshot сохранён.
++Diff: docs/ai/reviews/DIFF-FE-002.32-33.patch; матрица/список файлов:
++docs/testing/EMAIL_ACTIVATION.ru.md. Commit/push/deploy не выполнялись.
++
+ # Обновление иконки iOS — 2026-12-05
+ 
+ Пользователь выбрал замену иконки на локальный sobrano-new-icon.png (2048×2048 RGBA).
+diff --git a/docs/ai/plans/PLAN-FE-002.md b/docs/ai/plans/PLAN-FE-002.md
+--- a/docs/ai/plans/PLAN-FE-002.md
++++ b/docs/ai/plans/PLAN-FE-002.md
+@@ -3,7 +3,7 @@
+ title: "DictAI для iOS/iPhone на существующем Flutter и batch API"
+ status: "in_progress"
+ owner: "primary-agent"
+-selected_tasks: ["TASK-FE-002.01", "TASK-FE-002.02", "TASK-FE-002.03", "TASK-FE-002.04", "TASK-FE-002.05", "TASK-FE-002.06", "TASK-FE-002.07", "TASK-FE-002.08", "TASK-FE-002.09", "TASK-FE-002.10", "TASK-FE-002.11", "TASK-FE-002.12", "TASK-FE-002.13", "TASK-FE-002.14", "TASK-FE-002.15", "TASK-FE-002.16", "TASK-FE-002.17", "TASK-FE-002.18", "TASK-FE-002.19", "TASK-FE-002.20", "TASK-FE-002.21", "TASK-FE-002.22", "TASK-FE-002.23", "TASK-FE-002.24", "TASK-FE-002.25", "TASK-FE-002.26", "TASK-FE-002.27", "TASK-FE-002.28", "TASK-FE-002.29", "TASK-FE-002.30", "TASK-FE-002.31"]
++selected_tasks: ["TASK-FE-002.01", "TASK-FE-002.02", "TASK-FE-002.03", "TASK-FE-002.04", "TASK-FE-002.05", "TASK-FE-002.06", "TASK-FE-002.07", "TASK-FE-002.08", "TASK-FE-002.09", "TASK-FE-002.10", "TASK-FE-002.11", "TASK-FE-002.12", "TASK-FE-002.13", "TASK-FE-002.14", "TASK-FE-002.15", "TASK-FE-002.16", "TASK-FE-002.17", "TASK-FE-002.18", "TASK-FE-002.19", "TASK-FE-002.20", "TASK-FE-002.21", "TASK-FE-002.22", "TASK-FE-002.23", "TASK-FE-002.24", "TASK-FE-002.25", "TASK-FE-002.26", "TASK-FE-002.27", "TASK-FE-002.28", "TASK-FE-002.29", "TASK-FE-002.30", "TASK-FE-002.31", "TASK-FE-002.32", "TASK-FE-002.33"]
+ planning_authorized: true
+ implementation_authorized: true
+ frontend_commit: "44ace4d"
+@@ -11,6 +11,31 @@
+ ---
+ 
+ # PLAN-FE-002: DictAI для iOS/iPhone
++
++## Временная регистрация .32–.33 — 2026-12-05
++
++Полный scope явно выбран пользователем. .32 — текущий API/capability/состояния,
++.33 — Verify UI/router/отмена/автовход и интеграционные fixtures. Owner /root,
++последовательная запись. .29–.31 сохраняют историю старого email-only контракта.
++Текущий источник — backend .51–.53, docs/email-activation.md, openai.yml, HEAD8d8afd8.
++Регистрация только RAM; verify возвращает JWT; холодный запуск начинает форму заново.
++
++| Task | Status | Dependencies | Owner | Scope |
++|---|---|---|---|---|
++| [TASK-FE-002.32](../tasks/TASK-FE-002.32.md) | review | Backend .51–.53 read-only | /root | DTO/API/state/interceptor/unit fixtures |
++| [TASK-FE-002.33](../tasks/TASK-FE-002.33.md) | review | .32 | /root | UI/router/widget tests/smoke docs |
++
++Непроверенные server/mail/device критерии не закрываются fixtures. Приёмка и
++commit/push/deploy отдельно не разрешены. Итоговый review — .33-01.
++
++Итог .32–.33: API/state/UI временной регистрации реализованы, обе задачи в review,
++без accepted. [Финальный review](../reviews/REVIEW-FE-002.33-01.md) — новых findings
++нет, обаP2 из .32-01 исправлены, reviewer61/61PASS. Format13 PASS, direct analyzer
++0errors/warnings (46 SDK info). Host51 suites с isolated widget rerun:900PASS/1
++existing localhost environment FAIL. Стандартные flutter analyze/test и simulator
++build FAIL environment. Реальные backend/mail/DB/iPhone E2E NOT RUN.
++[Матрица и файлы](../../testing/EMAIL_ACTIVATION.ru.md),
++[isolated diff](../reviews/DIFF-FE-002.32-33.patch). Публикация не выполнялась.
+ 
+ ## Реализация активации — 2026-12-05
+ 
+diff --git a/docs/ai/research/EMAIL_ACTIVATION_CONTRACT.ru.md b/docs/ai/research/EMAIL_ACTIVATION_CONTRACT.ru.md
+--- a/docs/ai/research/EMAIL_ACTIVATION_CONTRACT.ru.md
++++ b/docs/ai/research/EMAIL_ACTIVATION_CONTRACT.ru.md
+@@ -1,58 +1,65 @@
+-# Клиентский контракт подтверждения email — 2026-12-05
++# Временная регистрация: текущий frontend-контракт
+ 
+-Источники (read-only): `/Users/verliiar/sobrano_backend/docs/email-activation.md`,
+-`/Users/verliiar/sobrano_backend/contracts/api/openai.yml`, commit 570068fbb04ad07e5f9e0bce4f97b0753e7e492f.
+-Локальная реализация не доказывает deploy, доставку Gmail и полный PostgreSQL E2E.
++2026-12-05, backend HEAD 8d8afd8f9ae0bc25f1db761e5b4ae2a6aa426850.
++Источники read-only: docs/email-activation.md, contracts/api/openai.yml,
++TASK-002.51–.53 и activation handlers/Gateway. Это заменяет .47–.49 / FE .29–.31.
++Не читаются SMTP/env/keyring; backend не изменяется. Наличие локального кода
++не доказывает runtime server/DB/Gmail/iPhone проверки.
+ 
++| POST через Gateway | Body / header | Успех |
++|---|---|---|
++| /auth/register | email,password; Idempotency-Key UUID | 202 RegistrationAttempt |
++| /auth/verify-email | registration_token,challenge_id,code | 200 status=verified,token,token_type=Bearer |
++| /auth/resend-code | registration_token,challenge_id | 202 RegistrationAttempt |
++| /auth/cancel-registration | registration_token | 200 status=cancelled |
++| /auth/login | email,password | 200 token |
++| /auth/refresh | {} + Bearer JWT | 200 token |
+ 
+-Важно: это текущий локальный working tree поверх HEAD 570068f, не опубликованный
+-commit контракта: docs/email-activation.md — untracked, contracts/api/openai.yml — modified.
+-SHA-256 прочитанных источников:
++Первые пять операций публичны; capability не является JWT, не передаётся как
++Authorization и не даёт доступ к данным. Public errors не запускают refresh/logout.
++RegistrationAttempt: registration_id, registration_token, registration_expires_at
++(UTC), registration_expires_in, challenge_id, expires_in, resend_after. Все поля
++обязательны, сроки неотрицательные, zero разрешён. Строки передаются без изменений.
++Код — шесть ASCII цифр, включая leading zeros. Никаких email-only resend/verify.
+ 
+-- `docs/email-activation.md`: `dc4f864ca7bd4ee470fd1a04bfa2b92b96e4c06fdfcad521c26076a0be12d113`
+-- `contracts/api/openai.yml`: `4578a12a4eb8bfe1062e998ad3f14ce59c6d2554a7340087e6bb50323690b87f`
++Новый намеренный старт — новый случайный UUID. При потере register response тот
++же email/password + прежний key восстанавливает ту же попытку. Клиент хранит эти
++credentials только в RAM до определённого исхода/отмены; после 202 пароль не нужен.
++При изменении credentials — новый намеренный старт, не автоматический key reset.
++Повторная регистрация pending email заменяет попытку/пароль, не сбрасывая квоты.
++Для verified/deleting email server возвращает cover 202 без раскрытия состояния;
++email_already_exists новый register не возвращает. 202 не гарантирует доставку.
+ 
++Verify сохраняет JWT через существующий serialized storage guard и сразу открывает
++Record без login/password. Exact capability+challenge+code retry в течение 300с
++после подтверждения возвращает тот же JWT receipt; после confirmation_replay_expired
++нужен Sign In. Потеря ответа не отменяет flow; UI предлагает повторить тот же код.
+ 
+-Все пути через существующий Gateway/API_BASE_URL, JSON:
++Resend использует capability и последний известный challenge. При потере ответа
++повтор со старым reference восстанавливает current challenge без нового письма.
++Успех заменяет reference/очищает code; total deadline не продлевается, verify budget
++не сбрасывается. Локальные deadlines консервативны: min(absolute UTC, now+remaining,
++previous deadline). Resume пересчитывает countdown/expiry, но ничего не отправляет.
+ 
+-| POST | Body | Успех |
+-|---|---|---|
+-| /auth/register | email, password | 202: challenge_id, expires_in, resend_after |
+-| /auth/verify-email | email, challenge_id, code | 200: status=verified |
+-| /auth/resend-code | email | 202: challenge_id, expires_in, resend_after |
+-| /auth/login | email, password | 200: token |
+-| /auth/refresh | {} + Bearer JWT | 200: token |
+-| /auth/change-email | new_email + Bearer JWT | 409: email_change_requires_verification |
++Cancel: capability текущей попытки; 200 идемпотентен для отменённой попытки.
++409 registration_completed не меняет verified account, stale capability 410 не
++затрагивает replacement. Локальная отмена немедленно fences HTTP/JWT callbacks;
++remote request best effort, ошибка не восстанавливает pending. Cold restart не
++восстанавливает регистрацию. Нет гарантий cancel при kill; серверный TTL обязателен.
+ 
+-Первые четыре операции публичные без Bearer. JWT выдаётся только login/refresh.
+-Code — строка из шести ASCII цифр, включая ведущие нули. Challenge — непрозрачная
+-строка (текущий backend 32 символа), клиент передаёт без trim/декодирования.
+-Сроки берутся из ответа: сейчас expires_in=600, resend_after=60 секунд.
++Ошибки: business error/code, protected 401/503 может быть пустым.
++400 invalid_request/invalid_email/invalid_password/invalid_idempotency_key;
++400 registration_invalid → новая форма; malformed_code/invalid_code → поправить код;
++code_expired → resend. 409 idempotency_conflict → новый start; challenge_superseded
++→ актуальный code/resend; challenge_conflict → новая форма; registration_completed
++→ Sign In. 410 registration_expired/cancelled/superseded/inactive → очистить RAM,
++Sign Up; confirmation_replay_expired → Sign In. 429 resend_cooldown/rate_limited/
++attempts_exhausted → operation-specific Retry-After (safe seconds/date parser,
++60с fallback). 503/network → сохранить текущую попытку и explicit retry.
++Login 401 остаётся обычным отказом; 403 email_unverified предлагает продолжить
++живую попытку или новую регистрацию, не email-only resend. Change email временно
++недоступен как прежде; password/logout/delete/refresh сохраняются.
+ 
+-Business errors содержат error/code; тело пустого protected 401/503 допустимо.
+-400: invalid_request, invalid_email, invalid_password, malformed_code, invalid_code.
+-invalid_code объединяет неверный/неизвестный/истёкший/использованный/заменённый код.
+-409 email_already_exists не раскрывает состояние аккаунта. 403 email_unverified
+-у login означает правильный пароль pending, без challenge и JWT. 401
+-invalid_credentials остаётся обычным отказом входа. 429: resend_cooldown,
+-rate_limited, attempts_exhausted + Retry-After. 503: service_unavailable.
+-Retry-After разбирается безопасно как секунды или HTTP-date, fallback 60 секунд.
+-Лимиты verify и resend независимы; resend не сбрасывает бюджет verify.
++SHA-256 docs/email-activation.md: bf2ab55f4c741bf4c62bdbc9d4a34d5573c6eea345fb0ee14037482ffa930b4b
+ 
+-Sign Up → pending challenge → Verify → Sign In с email → отдельный login → JWT.
+-После регистрации пароль очищается, автоматического входа нет. Register/resend
+-202 означает принятый запрос, без гарантии доставки. Timeout/потеря ответа могут
+-скрывать успешную обработку: регистрации автоматически не повторяются, recovery
+-через Sign In и явный Request verification code. 409 предлагает те же действия
+-без утверждений о подтверждении. Resend неизвестного/verified/deleting email
+-возвращает синтетический challenge, не подтверждая существование аккаунта.
+-
+-Успешный resend заменяет challenge, очищает code и обновляет deadlines. Неуспех
+-сохраняет challenge/TTL; 429 добавляет отдельное ограничение на операцию. Таймеры
+-считаются от deadlines, resume ничего не отправляет. После restart challenge не
+-восстанавливается из storage: Sign In и явный resend получают новый контекст.
+-Код/пароль не сохраняются в storage, URL, логах или аналитике. Старые пользователи
+-сохраняют доступ; pending не является удалённым или authenticated состоянием.
+-
+-Реальные backend/SMTP/device проверки: NOT RUN, backend не развёрнут по сообщению
+-владельца. Эти ограничения не подменяются fixture PASS.
++SHA-256 contracts/api/openai.yml: 26f2b7956766a898515a2bbc6abc06d5c9df0b55639368b42744f9c83f41ec81
+diff --git a/docs/ai/reviews/REVIEW-FE-002.32-01.md b/docs/ai/reviews/REVIEW-FE-002.32-01.md
+new file mode 100644
+--- /dev/null
++++ b/docs/ai/reviews/REVIEW-FE-002.32-01.md
+@@ -0,0 +1,56 @@
++---
++id: REVIEW-FE-002.32-01
++task_ids: [TASK-FE-002.32]
++reviewer: /root/registration_review
++mode: read-only
++status: reviewed
++---
++
++# REVIEW-FE-002.32-01
++
++## Scope
++
++2026-12-05. API/state .32 против baseline current dirty tree в
++/tmp/sobrano-registration-v2-baseline/files + manifest.json. Старые .28–.31,
++DSStore/platform/source PNG deletion вне scope. Reviewer не писал реализацию;
++findings передал coordinator /root, который сохраняет их дословно.
++
++## Findings
++
++**[P2] `lib/features/auth/presentation/auth_notifier.dart:280` — terminal register retry сохраняет недействительный Idempotency-Key**
++
++- **Impact:** после потери ответа register и последующего `410 registration_expired/cancelled/superseded/inactive` пользователь не может заново зарегистрироваться с теми же credentials: следующий submit опять использует старый ключ.
++- **Evidence:** `_terminalRegistrationError()` применяется только к verify/resend. В register catch код 410 получает `ApiFailureKind.invalidResponse` из общего mapper, `_uncertain()` считает его повторяемым и сохраняет `_registerRetry` на строках 280–295. Следующий вызов register выбирает прежний key на строках 243–247. Backend прямо запрещает оживление истёкшей/отменённой/заменённой попытки старым ключом.
++- **Recommendation:** обработать terminal registration errors до вычисления retryable: очистить intent/key и выбрать Sign Up либо Sign In согласно коду. Добавить тест timeout → same-key register retry получает 410 → новый явный submit получает новый key.
++- **Disposition:** open.
++
++**[P2] `lib/features/auth/presentation/auth_notifier.dart:287` — rate limit сбрасывает ещё не разрешённый idempotency intent**
++
++- **Impact:** после timeout → same-key retry → `429 rate_limited` следующее повторение с прежними credentials неожиданно начинает новую попытку. Если первоначальный register уже был обработан, новый ключ заменяет его, ротирует код и может инициировать дополнительное письмо.
++- **Evidence:** 429 имеет kind `rateLimited`, не входит в `_uncertain()`/retryable server kinds; строка 287 очищает `_registerRetry`. После Retry-After register создаёт новый ключ. Backend учитывает IP quota и для network retries, поэтому 429 не доказывает отсутствие первоначально созданной попытки.
++- **Recommendation:** сохранять исходный intent/key через recoverable 429/503 до определённого исхода, явного cancel или изменения credentials. Добавить timeout → 429 → retry test, проверяющий одинаковый key во всех трёх запросах.
++- **Disposition:** open.
++
++## Verification
++
++Проверки reviewer, cwd `/Users/verliiar/web_dict_ai`:
++
++- `git diff --check` — PASS.
++- Самостоятельный повторный запуск готового compiled activation-notifier host suite — **36/36 PASS**.
++- Прочитано предоставленное evidence: AuthApi19/notifier36/session17/storage12 — **84 PASS**.
++
++## Strengths and residual risk
++
++Остальной API/state scope соответствует контракту .51–.53: capability-only activation, verify JWT без дополнительного login, RAM-only pending, общий TTL, отдельные resend/verify ограничения, cancellation/stale-response fencing и guarded storage с сохранением suppression.
++
++Ограничения: kernels самостоятельно не перекомпилировались; найденные register retry ветки существующими 36 тестами не покрыты. UI/task .33, окончательные организационные записи, стандартные Flutter runner/native build и реальные backend/DB/mail/device проверки не входят в этот проход. Файлы reviewer не изменял.
++
++## Coordinator disposition
++
++Оба замечания исправлены в выбранном scope согласно AGENTS/WORKFLOW: terminal
++errors обрабатываются до retryable, intent сохраняется через 429. Добавлены
++4 terminal retry tests и timeout→429→retry. Также self-check добавил cleanup
++retry credentials при dispose страницы после неопределённого ответа. Targeted
++notifier 42/42 PASS после исправлений. Независимое delta review — .32-02.
++
++Итог .32-02: независимый reviewer подтвердил закрытие обоих P2, новых findings нет.
+diff --git a/docs/ai/reviews/REVIEW-FE-002.32-02.md b/docs/ai/reviews/REVIEW-FE-002.32-02.md
+new file mode 100644
+--- /dev/null
++++ b/docs/ai/reviews/REVIEW-FE-002.32-02.md
+@@ -0,0 +1,35 @@
++---
++id: REVIEW-FE-002.32-02
++task_ids: [TASK-FE-002.32]
++reviewer: /root/registration_review
++mode: read-only
++status: reviewed
++---
++
++# REVIEW-FE-002.32-02
++
++## Scope
++
++2026-12-05, delta к .32-01: register terminal/rate-limited retries, ephemeral
++credentials cleanup, новые unit fixtures. Reviewer полностью read-only;
++ниже дословно переданный итог, записан coordinator /root.
++
++## Findings
++
++REVIEW-FE-002.32-02 — reviewed, оба P2 исправлены, новых actionable findings нет.
++
++- Register теперь обрабатывает terminal errors до retryability-классификации: недействительный intent/key очищается, последующий явный старт получает новый ключ.
++- Recoverable 429 сохраняет существующий idempotency intent и учитывает Retry-After; timeout → 429 → retry использует прежний ключ.
++- `abandonPublicPage()` очищает RAM retry credentials/key также после ошибочного ответа формы.
++- Добавленные тесты покрывают четыре terminal register retry, промежуточный rate limit, уход с ошибочной формы, exact verify replay и expiry/dispose во время записи JWT. Исходная защита storage и suppression не изменена.
++
++## Verification
++
++Самостоятельные проверки reviewer:
++
++- `git diff --check` — PASS.
++- Повторный запуск предоставленного compiled activation-notifier host suite — **45/45 PASS**.
++
++## Strengths and residual risk
++
++Ограничения: kernels самостоятельно не перекомпилировались; полный UI/router/doc diff .33, стандартные Flutter runner/native build и реальные backend/DB/mail/device проверки не входят в этот delta. Файлы reviewer не изменял.
+diff --git a/docs/ai/reviews/REVIEW-FE-002.33-01.md b/docs/ai/reviews/REVIEW-FE-002.33-01.md
+new file mode 100644
+--- /dev/null
++++ b/docs/ai/reviews/REVIEW-FE-002.33-01.md
+@@ -0,0 +1,49 @@
++---
++id: REVIEW-FE-002.33-01
++task_ids: [TASK-FE-002.32, TASK-FE-002.33]
++reviewer: /root/registration_review
++mode: read-only
++status: reviewed
++---
++
++# REVIEW-FE-002.33-01
++
++## Scope
++
++2026-12-05, полный интеграционный source/test/doc diff .32–.33 против исходного
++current dirty snapshot /tmp/sobrano-registration-v2-baseline. Прежняя .28–.31,
++platform/source PNG deletion вне scope. Reviewer не писал реализацию, работал
++read-only. Ниже дословно переданный итог, записан coordinator /root после
++восстановления exec-server. Финальная организационная delta сверяется отдельно.
++
++## Findings
++
++REVIEW-FE-002.33-01 — reviewed, новых actionable findings нет. Оба P2 из .32-01 исправлены и подтверждены delta .32-02.
++
++Проверен полный интеграционный scope .32–.33 относительно исходного dirty snapshot: API/DTO/state, Idempotency-Key и capability, verify→JWT→Record, cancel/back confirmation, deadlines/resume/cold launch, public interceptor, guarded JWT publication, unit/widget fixtures и текущие contract/task/plan/runbook записи.
++
++Подтверждены:
++
++- Автоматический Verify после register без дополнительной отправки первого кода.
++- JWT сохраняется после успешного verify; дополнительный login не выполняется.
++- Pending/capability/code/retry credentials не записываются в постоянное хранилище.
++- Cancel и expiry отсекают поздние HTTP/storage ответы; background не отменяет попытку.
++- Resend сохраняет общий срок и ограничения verify; recovery использует актуальный контракт.
++- Незавершённая регистрация не открывает защищённые экраны и не восстанавливается после холодного запуска.
++- Исходные иконки, профиль, storage, посторонние platform/auth изменения и удаление пользовательского PNG сохранены.
++
++## Verification
++
++Самостоятельные проверки reviewer:
++
++- `git diff --check` — PASS.
++- Reverse applicability изолированного patch, исключая ожидаемо обновлённый registry — PASS.
++- SHA-256 исходных файлов вне выбранного scope относительно baseline — PASS.
++- Агрегат `final-results.json`: **51 suite, 900 PASS / 1 environment FAIL**, подсчёт проверен.
++- Повторные запуски предоставленных compiled host suites: notifier **45/45**, activation widgets **16/16** — PASS, суммарно **61/61**.
++
++Прочитанные логи согласованы с runbook: стандартные Flutter analyze/test и iOS build ограничены telemetry/localhost/CoreSimulator/SwiftPM/clang permissions. Единственный итоговый host failure — существующий loopback socket test. Первоначальный timeout widget fixture и отдельная свежая перекомпиляция/rerun 16 tests раскрыты корректно.
++
++## Strengths and residual risk
++
++Ограничения: kernels самостоятельно не перекомпилировались; реальные backend/PostgreSQL/Gmail и iPhone/native autofill/background E2E не проверены. Последняя дополнительная попытка автоматической сверки source fingerprints/task schema не выполнилась из-за `exec-server transport disconnected`; это не PASS. Предшествующее чтение документов, проверки baseline/patch и runtime reruns завершились до отключения. Файлы reviewer не изменял. Финальная организационная запись отчёта ещё подлежит delta-проверке после восстановления окружения.
+diff --git a/docs/ai/tasks/TASK-FE-002.32.md b/docs/ai/tasks/TASK-FE-002.32.md
+new file mode 100644
+--- /dev/null
++++ b/docs/ai/tasks/TASK-FE-002.32.md
+@@ -0,0 +1,81 @@
++---
++id: "TASK-FE-002.32"
++plan: "PLAN-FE-002"
++title: "API и жизненный цикл временной регистрации"
++status: "review"
++owner: "/root"
++depends_on: []
++scope: ["lib/features/auth/data/auth_api.dart", "lib/features/auth/data/dto/email_activation_dto.dart", "lib/features/auth/presentation/auth_notifier.dart", "lib/core/network/auth_interceptor.dart", "test/features/auth/auth_api_test.dart", "test/features/auth/email_activation_notifier_test.dart", "test/features/auth/session_navigation_test.dart", "test/support/registration_fixtures.dart", "docs/ai/research/EMAIL_ACTIVATION_CONTRACT.ru.md"]
++planned_paths: ["test/support/registration_fixtures.dart"]
++---
++
++# TASK-FE-002.32: API и жизненный цикл временной регистрации
++
++## Goal
++
++Безопасная временная регистрация: Idempotency-Key/capability, bounded RAM state,
++server cancellation/expiry и guarded JWT publication только после verify.
++
++## Context
++
++Полный scope явно выбран пользователем 2026-12-05. Backend .51–.53 заменяет
++.47–.49; источники docs/email-activation.md + contracts/api/openai.yml, read-only
++HEAD8d8afd8. Историческая frontend .29–.31 не выдаётся за текущий контракт.
++База frontend — dirty checkout поверх e9530d1; точный snapshot/files/SHA сохранён
++в /tmp/sobrano-registration-v2-baseline. Иконка15, профиль, storage и прочие
++изменения/удаления пользователя сохранены. Один writer /root, reviewer отдельный.
++
++## Acceptance criteria
++
++- [x] Register: случайный UUID на intent, exact key при network retry/429;
++  terminal410 очищает старый intent, новый явный старт создаёт новый ключ.
++- [x] Verify/resend/cancel имеют capability-only JSON; verified DTO требует
++  status/token/token_type=Bearer; public requests не отправляют старый user Bearer.
++- [x] Attempt/capability/password/code не записываются в storage. Пароль retry
++  только RAM до исхода/отмены/смены credentials; после202 не нужен и очищается.
++- [x] Общий deadline не продлевается при resend. Error400/code_expired остаётся
++  внутри попытки; terminal410/invalid/completed очищает её с правильным re-entry.
++- [x] Cancel/late register/verify/resend, двойные запросы, expiry/dispose и OS
++  credential write защищены. Существующий serialized rollback/suppression не изменён.
++- [x] Новые unit fixtures и прежняя storage/session регрессия проходят host runner.
++- [x] Независимые .32-01/.32-02: дваP2 исправлены, новых findings нет, reviewer45PASS.
++- [ ] Стандартные flutter analyze/test/native build и реальные server/mail/device
++  проверки завершились PASS. Сейчас environment blockers / NOT RUN, см. матрицу.
++
++## Implementation notes
++
++Точные files/planned_paths — frontmatter. .32 владеет API/state/unit/shared fixtures,
++.33 использует fixtures на чтение и меняет UI/router/widget tests. Существующая
++архитектура Provider/StateNotifier/Dio/GoRouter/SecureStorage сохранена; новых
++зависимостей, платформенных permissions, SDK/lock changes нет. Никаких запросов
++из build/background; никакого обещания доставки202. No force-quit callback contract.
++Storage.saveSessionIfCurrent не изменён, его rollback/suppression используются
++при verify и проверены новыми OS-write races вместе с прежними login tests.
++
++## Verification
++
++Cwd /Users/verliiar/web_dict_ai. macOS, Flutter3.50.1/Dart3.14.0, прежняя writable
++копия SDK той же версии. Полная матрица/команды/ограничения:
++[EMAIL_ACTIVATION.ru.md](../../testing/EMAIL_ACTIVATION.ru.md).
++
++| Command / scenario | Actual | Status | Limitation |
++|---|---|---|---|
++| `dart format --output=none --set-exit-if-changed` 13 changed Dart paths | 0 changes | PASS | Source formatting |
++| Direct `dart analyze lib test` | 0 errors/warnings, 46 SDK deprecation info | PASS direct | Не wrapper Flutter |
++| `flutter analyze --no-pub` | analysis-server telemetry write denied | FAIL environment | Стандартная проверка не завершена |
++| `flutter test --no-pub` | localhost bind denied, 51files не загружаются | FAIL environment | Обычным runner тесты не выполнены |
++| Host suite API/state/storage/session | 19/45/12/17 PASS | PASS | HTTP fixtures/controlled clocks |
++| Host widget/login/router | 16/15/11 PASS | PASS | Native IO заменён на fake boundary |
++| Full host51 suites, включая isolated widget rerun | 900PASS /1localhost environment FAIL | Частичный PASS | Existing loopback redirect socket test blocked |
++| `flutter build ios --simulator --debug --no-pub` | CoreSimulator/SwiftPM/clang permissions | FAIL environment | Native binary не собран |
++| Реальный server/DB/Gmail/iPhone | Не запускались | NOT RUN | Нужен тестовый ящик и устройство |
++| Independent read-only review .32-01/.32-02/.33-01 | ОбаP2 закрыты, новых findings нет; reviewer61/61PASS | PASS | Native/server/device не проверены |
++
++## Result
++
++Выбранный функционал реализован; source/test/doc diff сохраняется в
++[DIFF-FE-002.32-33.patch](../reviews/DIFF-FE-002.32-33.patch). Полная проверка51
++suites после обновления fixture системного Back использует отдельный свежий
++widget rerun16PASS; прежний timeout тестовой фикстуры не скрыт в runbook.
++Стандартные Flutter/native/realE2E ограничения остаются открытыми.
++Status review, не verified/accepted. Commit/push/deployment не выполнялись.
+diff --git a/docs/ai/tasks/TASK-FE-002.33.md b/docs/ai/tasks/TASK-FE-002.33.md
+new file mode 100644
+--- /dev/null
++++ b/docs/ai/tasks/TASK-FE-002.33.md
+@@ -0,0 +1,84 @@
++---
++id: "TASK-FE-002.33"
++plan: "PLAN-FE-002"
++title: "Единый Verify UI, отмена и вход после подтверждения"
++status: "review"
++owner: "/root"
++depends_on: ["TASK-FE-002.32"]
++scope: ["lib/features/auth/presentation/login_screen.dart", "lib/features/auth/presentation/email_activation_screen.dart", "lib/core/router/app_router.dart", "test/features/auth/email_activation_screen_test.dart", "test/features/auth/ios_login_layout_test.dart", "docs/testing/EMAIL_ACTIVATION.ru.md"]
++planned_paths: []
++---
++
++# TASK-FE-002.33: Verify UI, отмена и вход после подтверждения
++
++## Goal
++
++Единый Sign Up → Verify → Record без повторного ввода credentials, с текущим
++Sobrano UI, явной отменой/back, cooldown mm:ss и без cold-start recovery.
++
++## Context
++
++Полный scope явно выбран пользователем 2026-12-05. Backend .51–.53 заменяет
++.47–.49; источники docs/email-activation.md + contracts/api/openai.yml, read-only
++HEAD8d8afd8. Историческая frontend .29–.31 не выдаётся за текущий контракт.
++База frontend — dirty checkout поверх e9530d1; точный snapshot/files/SHA сохранён
++в /tmp/sobrano-registration-v2-baseline. Иконка15, профиль, storage и прочие
++изменения/удаления пользователя сохранены. Один writer /root, reviewer отдельный.
++
++## Acceptance criteria
++
++- [x] Register202 сам открывает Verify, первый код не требует отдельной кнопки;
++  успешный verify сразу открывает Record с JWT, без login/password.
++- [x] Иконка email, английские тексты, numeric/paste/leadingzeros/oneTimeCode hint,
++  disabled incomplete Verify, existing glass/Manrope/theme. Фокус/удаление штатные.
++- [x] Resend mm:ss/deadlines, success очищает code/обновляет challenge/notice;
++  failures сохраняют попытку. Resume не отправляет запросов и актуализирует время.
++- [x] Cancel и hardware/router back требуют подтверждения, declined сохраняет
++  attempt, confirmed отправляет cancel и открывает чистую Sign Up.
++- [x] Общий TTL/terminal state очищают memory; cold launch не восстанавливает
++  Verify. Новый Sign Up с тем же email отправляет новый intent/key.
++- [x] Protected routes до verify недоступны; controller/timer/observer dispose и
++  поздний verify после отмены проверены. Убрана email-only recovery кнопка.
++- [x] Widget16/login15/router11 PASS в host runner, 320px/крупныйtext/keyboard.
++- [x] Полный независимый read-only review интеграции .33-01 завершён без
++  новых actionable findings; reviewer повторил61/61host tests PASS.
++- [ ] Стандартный Flutter/native/iPhone/реальная почта E2E PASS. Внешние проверки
++  не закрываются fixtures, см. матрицу и ручной checklist.
++
++## Implementation notes
++
++Точные files/planned_paths — frontmatter. .32 владеет API/state/unit/shared fixtures,
++.33 использует fixtures на чтение и меняет UI/router/widget tests. Существующая
++архитектура Provider/StateNotifier/Dio/GoRouter/SecureStorage сохранена; новых
++зависимостей, платформенных permissions, SDK/lock changes нет. Никаких запросов
++из build/background; никакого обещания доставки202. No force-quit callback contract.
++Storage.saveSessionIfCurrent не изменён, его rollback/suppression используются
++при verify и проверены новыми OS-write races вместе с прежними login tests.
++
++## Verification
++
++Cwd /Users/verliiar/web_dict_ai. macOS, Flutter3.50.1/Dart3.14.0, прежняя writable
++копия SDK той же версии. Полная матрица/команды/ограничения:
++[EMAIL_ACTIVATION.ru.md](../../testing/EMAIL_ACTIVATION.ru.md).
++
++| Command / scenario | Actual | Status | Limitation |
++|---|---|---|---|
++| `dart format --output=none --set-exit-if-changed` 13 changed Dart paths | 0 changes | PASS | Source formatting |
++| Direct `dart analyze lib test` | 0 errors/warnings, 46 SDK deprecation info | PASS direct | Не wrapper Flutter |
++| `flutter analyze --no-pub` | analysis-server telemetry write denied | FAIL environment | Стандартная проверка не завершена |
++| `flutter test --no-pub` | localhost bind denied, 51files не загружаются | FAIL environment | Обычным runner тесты не выполнены |
++| Host suite API/state/storage/session | 19/45/12/17 PASS | PASS | HTTP fixtures/controlled clocks |
++| Host widget/login/router | 16/15/11 PASS | PASS | Native IO заменён на fake boundary |
++| Full host51 suites, включая isolated widget rerun | 900PASS /1localhost environment FAIL | Частичный PASS | Existing loopback redirect socket test blocked |
++| `flutter build ios --simulator --debug --no-pub` | CoreSimulator/SwiftPM/clang permissions | FAIL environment | Native binary не собран |
++| Реальный server/DB/Gmail/iPhone | Не запускались | NOT RUN | Нужен тестовый ящик и устройство |
++| Independent read-only review .32-01/.32-02/.33-01 | ОбаP2 закрыты, новых findings нет; reviewer61/61PASS | PASS | Native/server/device не проверены |
++
++## Result
++
++Выбранный функционал реализован; source/test/doc diff сохраняется в
++[DIFF-FE-002.32-33.patch](../reviews/DIFF-FE-002.32-33.patch). Полная проверка51
++suites после обновления fixture системного Back использует отдельный свежий
++widget rerun16PASS; прежний timeout тестовой фикстуры не скрыт в runbook.
++Стандартные Flutter/native/realE2E ограничения остаются открытыми.
++Status review, не verified/accepted. Commit/push/deployment не выполнялись.
+diff --git a/docs/testing/EMAIL_ACTIVATION.ru.md b/docs/testing/EMAIL_ACTIVATION.ru.md
+--- a/docs/testing/EMAIL_ACTIVATION.ru.md
++++ b/docs/testing/EMAIL_ACTIVATION.ru.md
+@@ -1,141 +1,131 @@
+-# Email activation: проверки и подключение к серверу
++# Временная регистрация: клиентские проверки
+ 
+-Дата: 2026-12-05. Tasks FE-002.29–31. Cwd всех команд:
+-`/Users/verliiar/web_dict_ai`. Frontend base e9530d1; backend source
+-570068fbb04ad07e5f9e0bce4f97b0753e7e492f, только чтение.
+-Backend ещё не deployed по сообщению владельца; реальные SMTP/Gmail/PostgreSQL
+-проверки текущим фронтенд-поручением не подтверждены.
++2026-12-05. Выбранные TASK-FE-002.32/.33, frontend current dirty baseline поверх
++e9530d1; backend read-only HEAD 8d8afd8f9ae0bc25f1db761e5b4ae2a6aa426850.
++Источники и точный HTTP: [EMAIL_ACTIVATION_CONTRACT.ru.md](../ai/research/EMAIL_ACTIVATION_CONTRACT.ru.md).
++Контракт .51–.53 заменяет email-only .47–.49. Исторические результаты первой версии:
++REVIEW-FE-002.31-01 и DIFF-FE-002.29-31.patch; не выдавать их за новые runtime checks.
+ 
++## Реализованный сценарий
+ 
+-Важно: это текущий локальный working tree поверх HEAD 570068f, не опубликованный
+-commit контракта: docs/email-activation.md — untracked, contracts/api/openai.yml — modified.
+-SHA-256 прочитанных источников:
++Sign Up отправляет credentials + случайный Idempotency-Key UUID. 202 автоматически
++открывает Verify your email с иконкой почты, email, шестизначным полем, Verify,
++Resend code in mm:ss и Cancel registration. Первый код уже инициирован register;
++дополнительной кнопки отправки нет. Пароль очищается после 202 и не используется
++в verify. Capability, attempt/challenge IDs, code и retry credentials только RAM.
+ 
+-- `docs/email-activation.md`: `dc4f864ca7bd4ee470fd1a04bfa2b92b96e4c06fdfcad521c26076a0be12d113`
+-- `contracts/api/openai.yml`: `4578a12a4eb8bfe1062e998ad3f14ce59c6d2554a7340087e6bb50323690b87f`
++Verify отправляет capability+challenge+code. При 200 проверяется status/token_type/JWT,
++JWT и email записываются через существующую защищённую очередь, затем Record.
++Дополнительный login не выполняется. Пока verify не завершён, защищённые routes
++недоступны. Guard текущей операции и срока действует и во время OS token write.
++Старые login-write/suppression tests сохранены, добавлены verification-write races.
+ 
++Неполный code не включает Verify; digits/paste/leading zeros/oneTimeCode hint
++сохраняются. Таймеры используют deadlines из серверных absolute/remaining данных,
++а не количество ticks. Resend принимает только capability и текущий reference;
++успех очищает code, меняет challenge, не продлевает общий TTL/verify budget.
++После потери resend response тот же reference безопасно восстанавливает current
++challenge без нового письма. Register network retry сохраняет key+credentials;
++429 не сбрасывает неизвестный intent, terminal410 очищает его перед новым стартом.
+ 
+-## Подтверждённое поведение клиента
++Явная кнопка Cancel, system back и уход по router запрашивают подтверждение.
++Подтверждённая отмена очищает RAM/отсекает callbacks до первого await, отправляет
++cancel-registration capability, возвращает пустую Sign Up. Ошибка cancel не
++воскрешает попытку и не удаляет уже verified аккаунт. Поздний register 202 после
++локальной отмены best-effort отменяет только свою obsolete capability.
+ 
+-Sign Up получает 202 challenge, очищает пароль и открывает Verify your email.
+-Code — шесть цифр с ведущими нулями, paste и oneTimeCode hint. Контекст только
+-в памяти; нет code/password в storage, URL или логах. Pending не является JWT.
+-Verify 200 очищает context/code и открывает Sign In с email и успехом.
+-Отдельный Sign In создаёт сессию. Register/verify/resend не вызывают login.
++Background/inactive не отменяет регистрацию. Resume пересчитывает сроки без
++сетевых запросов; общий expiry очищает состояние и открывает Sign Up. Cold launch
++не восстанавливает pending экран; пользователь заново заполняет форму с новым key.
++Force quit не требует callback: невостребованная серверная попытка ограничена TTL.
++Login403 предлагает новую регистрацию; email-only resend/recovery удалён.
++202 подтверждает намерение отправки, доставка не гарантируется. Ошибки английские,
++серверные payload/stack traces/credentials не логируются. Existing profile/password/
++logout/refresh/deletion и новая иконка остаются в сохранённом baseline.
+ 
+-Resend выполняется только кнопкой, заменяет reference и очищает code при 202.
+-Неуспешный запрос сохраняет reference/TTL/code; 429 добавляет отдельное ограничение.
+-Deadline countdown использует clock, resume лишь обновляет отображение.
+-Verify budget сохраняется при resend. Локальное истечение не означает ответ сервера.
+-202 не обещает доставку; uncertain failures предлагают Sign In или явный resend.
+-Login 403/email_unverified показывает запрос кода; login не придумывает challenge.
+-409 email_already_exists не раскрывает состояние аккаунта. После restart — Sign In
+-или явный Request verification code. Профиль сообщает о временной недоступности
+-смены email, смена пароля/удаление сохраняются.
++## Проверки
+ 
+-## Окружение и матрица команд
++Cwd /Users/verliiar/web_dict_ai. macOS, Flutter3.50.1 / Dart3.14.0, исходный SDK
++и lock не обновлялись. Для sandbox использована прежняя APFS-копия SDK того же
++содержимого /tmp/sobrano-flutter-sdk и XDG_CONFIG_HOME=/tmp/sobrano-flutter-config.
++DASH__SUPPRESS_ANALYTICS=true, Flutter CLI с --suppress-analytics.
+ 
+-macOS, installed Flutter 3.50.1 / Dart 3.14.0, pubspec.lock не обновлён.
+-Исходный SDK read-only для sandbox; использована его APFS-копия той же версии
+-`/tmp/sobrano-flutter-sdk` (это не обновление SDK). Для Flutter CLI:
+-`XDG_CONFIG_HOME=/tmp/sobrano-flutter-config`, `DASH__SUPPRESS_ANALYTICS=true`,
+-`flutter --suppress-analytics`. Никакие auth/SMTP secrets не читаются.
++| Проверка | Actual | Status | Ограничение |
++|---|---|---|---|
++| Формат всех 13 изменённых Dart paths | 0 changes | PASS | Финальный source |
++| Прямой `dart analyze lib test` | 0 errors/warnings, 46 SDK deprecation info | PASS | Не Flutter wrapper |
++| `flutter analyze --no-pub` | analysis-server telemetry write denied | FAIL environment | Стандартная проверка не завершена |
++| `flutter test --no-pub` | localhost bind denied, 51 files не загружаются | FAIL environment | Обычным runner тесты не выполнены |
++| Host API/state/storage/session | 19/45/12/17 PASS | PASS | Реальные test files, HTTP fixtures |
++| Host activation widget / login layout / router | 16/15/11 PASS | PASS | Не native keyboard/autofill |
++| Все51 suites через host с isolated widget rerun | 900 PASS /1 environment FAIL | Частичный PASS | Existing actual loopback redirect socket test blocked |
++| `flutter build ios --simulator --debug --no-pub` | CoreSimulator unavailable, SwiftPM/clang cache write denied | FAIL environment | Native binary не собран |
++| Реальный PostgreSQL/Gateway/Gmail E2E и физический iPhone | Не запускались этим поручением | NOT RUN | Нужен контролируемый тестовый ящик и устройство |
++| .32-01/.32-02 independent read-only review | ДваP2 idempotency исправлены; новых findings нет, reviewer45/45PASS | PASS | API/state scope |
++| .33-01 final integration review | Новых findings нет; обаP2 закрыты, reviewer61/61PASS | PASS | Полный source/test/doc diff, внешние E2E не проверены |
+ 
+-| Проверка | Результат | Ограничение |
+-|---|---|---|
+-| dart format --output=none --set-exit-if-changed, все 17 изменённых Dart files | PASS, 0 changes | Не native build |
+-| dart analyze lib test | PASS direct, 0 errors/warnings, SDK deprecation info | Стандартный Flutter wrapper отдельно ниже |
+-| flutter analyze --no-pub | FAIL environment: analysis-server пишет запрещённый telemetry log | Не объявлен PASS |
+-| flutter test --no-pub (полный suite) | FAIL environment: 51 test files не загружаются, localhost bind denied | Обычным runner тесты не выполнены |
+-| Host runner, все 51 *_test.dart | 865 PASS / 1 FAIL | Единственный FAIL — существующий loopback redirect socket test, errno=1 |
+-| Host activation notifier suite | 17/17 PASS | Fixtures и управляемые часы |
+-| Host activation screen suite | 9/9 PASS | Widget, не физический autofill |
+-| Host AuthApi / session / interceptor / storage | 19/17/2/12 PASS | Без реальных сетевых запросов |
+-| Host login layout / profile / router | 15/20/11 PASS | Без iPhone |
+-| flutter build ios --simulator --debug --no-pub | FAIL environment | CoreSimulator unavailable, SwiftPM/clang cache write denied |
+-| Реальный HTTPS registration/mail/verify/login E2E | NOT RUN | Новый backend не развёрнут |
+-| iPhone keyboard/clipboard/autofill/resume smoke | NOT RUN | Физическое устройство не проверено |
+-| git diff --check, source/untracked review, initial checksums | PASS | Не runtime |
++Альтернативный runner компилирует каждый настоящий *_test.dart в отдельный kernel
++cached frontend_server_aot, запускает свежий flutter_tester с --disable-vm-service
++--non-interactive --use-test-fonts, FLUTTER_TEST=true, build/unit_test_assets.
++Declarer/Suite/Invoker из существующего test_api не меняют исходные expectations.
++Это не стандартный flutter test PASS. Логи текущей сессии:
++/tmp/sobrano-reg-v2-all-host/{summary.log,host-results.json,compile-*.log,test-*.log}.
++Стандартные логи: /tmp/sobrano-reg-v2-{flutter-analyze,flutter-test,build}.log.
++Baseline и isolated diff scripts: /tmp/sobrano-registration-v2-baseline.
+ 
+-Прямой analyzer запускался тем же Dart:
+-
+-```sh
+-XDG_CONFIG_HOME=/tmp/sobrano-flutter-config DASH__SUPPRESS_ANALYTICS=true /tmp/sobrano-flutter-sdk/bin/dart analyze lib test
+-```
+-
+-Альтернативный runner компилирует каждый настоящий test file в отдельный kernel
+-через cached frontend_server_aot snapshot и запускает в свежем flutter_tester
+-процессе с `--disable-vm-service --non-interactive --use-test-fonts`,
+-`FLUTTER_TEST=true`, `build/unit_test_assets`. Использованы существующие
+-Declarer/Suite/Invoker из test_api, исходные tests/expectations не подменялись.
+-Это не стандартный flutter test PASS. Логи текущей сессии:
+-`/tmp/sobrano-activation-all-host/summary.log`, `host-results.json`, `test-*.log`;
+-стандартные команды — `/tmp/sobrano-activation-{analyze,full-flutter-test,build}.log`.
+-Долговечное evidence — эта матрица и review reports в репозитории.
+-
+-Пример фактически использованной компиляции и запуска одного wrapper:
+-
+-```sh
+-/tmp/sobrano-flutter-sdk/bin/cache/dart-sdk/bin/dartaotruntime /tmp/sobrano-flutter-sdk/bin/cache/artifacts/engine/darwin-x64/frontend_server_aot.dart.snapshot --sdk-root /tmp/sobrano-flutter-sdk/bin/cache/artifacts/engine/common/flutter_patched_sdk/ --target=flutter --packages=.dart_tool/package_config.json --output-dill=/tmp/sobrano-activation-all-host/suite-0.dill /tmp/sobrano-activation-all-host/suite-0.dart
+-FLUTTER_TEST=true /tmp/sobrano-flutter-sdk/bin/cache/artifacts/engine/darwin-x64/flutter_tester --disable-vm-service --non-interactive --use-test-fonts --flutter-assets-dir=build/unit_test_assets /tmp/sobrano-activation-all-host/suite-0.dill
+-```
+-
+-## Проверки после deploy
+-
+-Использовать разрешённый HTTPS тестовый Gateway и контролируемый тестовый ящик.
+-Не сохранять реальный пароль, код, JWT или содержимое письма в evidence.
+-Для каждого шага записать version/frontend/backend, дату, ожидаемое/фактическое и
+-PASS/FAIL; до выполнения все пункты ниже NOT RUN.
+-
+-1. Повторить `flutter analyze`, `flutter test`, `flutter build ios --simulator --debug`
+-   в обычном macOS terminal с доступными Xcode/cache/localhost. Зафиксировать результаты.
+-2. Подключить API_BASE_URL к Gateway, на котором deployed .47–49 и миграция;
+-   source docs/contract и server version должны совпасть. Frontend routes уже точные,
+-   fallback на старый register/login контракт не нужен.
+-3. Sign Up новым тестовым email: 202, Verify экран, нет JWT/доступа к Record,
+-   пароль очищен. Отдельно проверить реальное получение Inbox/Spam; принятый запрос
+-   сам по себе доставку не доказывает.
+-4. Ввести неверный код, убедиться в generic invalid_code. Проверить paste кода
+-   с ведущим нулём и oneTimeCode autofill на iPhone. Не фотографировать реальные коды.
+-5. Resend до/после cooldown, новый reference, старый code больше не работает;
+-   429 и Retry-After учитываются, verify budget новым кодом не сброшен.
+-6. Verify правильный code → Sign In с email, без JWT. Replay/expiration →
+-   generic invalid_code. Отдельный вход → JWT/Record. Проверить logout/refresh,
+-   смену пароля и удаление тестового аккаунта.
+-7. Pending login с правильным password → 403/email_unverified, до явного Request
+-   verification code запросов resend нет. Wrong password → обычный invalid_credentials.
+-8. Перезапуск с потерянным challenge → Sign In и явный resend. Register 409 для
+-   разных состояний email даёт generic recovery; resend 202 для неизвестного/verified
+-   email не раскрывает существование/состояние аккаунта.
+-9. Background/resume дольше TTL/cooldown: нет автоматических запросов; доступ
+-   не появляется. Уход со страницы во время verify/resend/login не применяет
+-   устаревшие ответы. Проверить double tap и временно недоступный Gateway.
+-10. На iPhone 320px/крупный текст/keyboard все действия доступны; профиль показывает
+-    недоступность смены email, локальный email при 409 не меняется.
+-
+-## Review и приёмка
+-
+-Reports: REVIEW-FE-002.29-03 (contract), .30-01 и .30-02 (credential races),
+-.31-01 (финальный полный read-only review). Владелец выбрал исправление гонки
+-отменённого login; крайний случай suppression исправлен в том же rollback.
+-Status tasks review, accepted не назначен. Commit/push/deployment не выполнялись.
++Первый полный проход: 884PASS/1socket environment FAIL и один test-file TIMEOUT.
++Timeout был в новом test fixture system-back: ожидание handlePopRoute до ответа
++на modal-dialog. Fixture исправлена (dialog обслуживается до await back), без
++изменения production поведения. Свежая перекомпиляция и отдельный повтор всех16
++activation widgets PASS. Итоговый агрегат900/1 для51 suites записан в
++/tmp/sobrano-reg-v2-all-host/final-results.json; исходный host-results.json сохранён.
++Widget rerun log: /tmp/sobrano-reg-v2-screen-delta/{summary.log,test-0.log}.
++Это не заявление о полностью зелёном стандартном flutter test.
+ 
+ ## Изменённые Dart files
+ 
+-- `lib/core/error/app_exception.dart`
+ - `lib/core/network/auth_interceptor.dart`
+ - `lib/core/router/app_router.dart`
+-- `lib/core/storage/secure_storage.dart`
+-- `lib/core/theme/glass_widgets.dart`
+ - `lib/features/auth/data/auth_api.dart`
+ - `lib/features/auth/data/dto/email_activation_dto.dart`
+ - `lib/features/auth/presentation/auth_notifier.dart`
+ - `lib/features/auth/presentation/email_activation_screen.dart`
+ - `lib/features/auth/presentation/login_screen.dart`
+-- `lib/features/auth/presentation/profile_screen.dart`
+ - `test/features/auth/auth_api_test.dart`
+ - `test/features/auth/email_activation_notifier_test.dart`
+ - `test/features/auth/email_activation_screen_test.dart`
+ - `test/features/auth/ios_login_layout_test.dart`
+-- `test/features/auth/profile_test.dart`
+ - `test/features/auth/session_navigation_test.dart`
++- `test/support/registration_fixtures.dart`
++
++## Ручная проверка на сервере и iPhone — NOT RUN
++
++1. Сверить deployed Gateway/Auth/Notification и migration15 с контрактом .51–.53.
++   Backend source/status и слова о deploy сами по себе не доказывают frontend E2E.
++2. В обычном Mac terminal повторить flutter analyze, flutter test и simulator build.
++3. Sign Up на контролируемый ящик: Verify открывается автоматически, нет JWT.
++   Отдельно проверить Inbox/Spam; не сохранять реальный code/password/JWT в evidence.
++4. Проверить invalid_code, code_expired, paste/leading zeros и oneTimeCode autofill.
++   Verify успех сразу открывает Record, без нового ввода credentials/login.
++5. Resend до/после cooldown, актуальный reference, oldcode superseded. Проверить
++   потерю ответа и same-reference retry без второго письма, не продлевая TTL/лимиты.
++6. Cancel/back с обоими ответами диалога, cancel во время verify/JWT-write;
++   networkcancel failure очищает local attempt, не удаляет verified user.
++7. Переключиться в почту и вернуться: attempt сохраняется. Force quit/cold launch:
++   только обычная авторизация, новая форма/newkey заменяет pending attempt.
++8. Общий TTL и terminal410 очищают capability; replay_expired ведёт к Sign In.
++   Lost register reply → retry samekey; промежуточный429 сохраняет key.
++9. Переход на protectedroutes до verify не даёт data; обычный verified login,
++   refresh/logout/password/profile/delete работают. iPhone320px/крупныйtext/keyboard.
++
++## Приёмка
++
++Текущие задачи review не означают accepted. Server/device проверки остаются
++открытыми до фактического выполнения. Commit/push/deployment не выполнялись.
++
++
++Итог независимого review .33-01: оба idempotency findings закрыты, новых actionable
++findings нет. Reviewer самостоятельно повторил notifier45 и widget16 (61PASS),
++проверил baseline/patch и агрегат900/1. Финальная повторная schema/fingerprint
++команда reviewer оборвалась на reconnect; она не объявлена PASS. После восстановления
++coordinator повторяет проверку metadata/links/baseline в финальной орг-delta.
+diff --git a/lib/core/network/auth_interceptor.dart b/lib/core/network/auth_interceptor.dart
+--- a/lib/core/network/auth_interceptor.dart
++++ b/lib/core/network/auth_interceptor.dart
+@@ -18,6 +18,7 @@
+     '/auth/register',
+     '/auth/verify-email',
+     '/auth/resend-code',
++    '/auth/cancel-registration',
+   };
+   static const _revisionKey = 'dictai.credentialRevision';
+ 
+diff --git a/lib/core/router/app_router.dart b/lib/core/router/app_router.dart
+--- a/lib/core/router/app_router.dart
++++ b/lib/core/router/app_router.dart
+@@ -1,3 +1,4 @@
++import 'dart:async';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+ import 'package:go_router/go_router.dart';
+ import '../shell/main_shell.dart';
+@@ -52,11 +53,17 @@
+       GoRoute(
+         path: '/verify-email',
+         builder: (_, __) => const EmailActivationScreen(),
+-        onExit: (_) {
+-          if (ref.read(authNotifierProvider).pending != null) {
+-            ref.read(authNotifierProvider.notifier).cancelActivation();
++        onExit: (context) async {
++          final id = ref.read(authNotifierProvider).pending?.registrationId;
++          if (id == null) return true;
++          final confirmed = await confirmRegistrationCancellation(context);
++          if (confirmed &&
++              ref.read(authNotifierProvider).pending?.registrationId == id) {
++            unawaited(
++              ref.read(authNotifierProvider.notifier).cancelRegistration(),
++            );
+           }
+-          return true;
++          return confirmed;
+         },
+       ),
+       ShellRoute(
+diff --git a/lib/features/auth/data/auth_api.dart b/lib/features/auth/data/auth_api.dart
+--- a/lib/features/auth/data/auth_api.dart
++++ b/lib/features/auth/data/auth_api.dart
+@@ -18,33 +18,64 @@
+     return LoginResponse.fromJson(data);
+   });
+ 
+-  Future<EmailActivationChallenge> register(RegisterRequest request) =>
+-      _perform(
+-        () async => EmailActivationChallenge.fromJson(
+-          await _post('/auth/register', request.toJson(), status: 202),
+-        ),
+-      );
+-
+-  Future<EmailActivationChallenge> resendCode(String email) => _perform(
++  Future<EmailActivationChallenge> register(
++    RegisterRequest request, {
++    required String idempotencyKey,
++  }) => _perform(() async {
++    final response = await _dio.post<Object?>(
++      '/auth/register',
++      data: request.toJson(),
++      options: Options(headers: {'Idempotency-Key': idempotencyKey}),
++    );
++    return EmailActivationChallenge.fromJson(_object(response, status: 202));
++  });
++
++  Future<EmailActivationChallenge> resendCode({
++    required String registrationToken,
++    required String challengeId,
++  }) => _perform(
+     () async => EmailActivationChallenge.fromJson(
+-      await _post('/auth/resend-code', {'email': email}, status: 202),
++      await _post('/auth/resend-code', {
++        'registration_token': registrationToken,
++        'challenge_id': challengeId,
++      }, status: 202),
+     ),
+   );
+ 
+-  Future<void> verifyEmail({
+-    required String email,
++  Future<RegistrationVerified> verifyEmail({
++    required String registrationToken,
+     required String challengeId,
+     required String code,
+-  }) => _perform(() async {
+-    final data = await _post('/auth/verify-email', {
+-      'email': email,
+-      'challenge_id': challengeId,
+-      'code': code,
+-    }, status: 200);
+-    if (data['status'] != 'verified') {
+-      throw const FormatException('Unconfirmed email verification');
+-    }
+-  });
++  }) => _perform(
++    () async => RegistrationVerified.fromJson(
++      await _post('/auth/verify-email', {
++        'registration_token': registrationToken,
++        'challenge_id': challengeId,
++        'code': code,
++      }, status: 200),
++    ),
++  );
++
++  Future<void> cancelRegistration(String registrationToken) =>
++      _perform(() async {
++        final data = await _post('/auth/cancel-registration', {
++          'registration_token': registrationToken,
++        }, status: 200);
++        if (data['status'] != 'cancelled') {
++          throw const FormatException('Unconfirmed cancellation');
++        }
++      });
++
++  Map<String, dynamic> _object(
++    Response<Object?> response, {
++    required int status,
++  }) {
++    if (response.statusCode != status ||
++        response.data is! Map<String, dynamic>) {
++      throw const FormatException('Invalid auth response');
++    }
++    return response.data! as Map<String, dynamic>;
++  }
+ 
+   /// Requires a valid JWT; empty HTTP body is NOT an empty JSON object.
+   Future<LoginResponse> refresh() => _perform(() async {
+@@ -134,13 +165,36 @@
+         (400, 'invalid_email') => 'Enter a valid email address.',
+         (400, 'invalid_password') => 'Use a password of 8–72 UTF-8 bytes.',
+         (400, 'invalid_request') => 'Check the request and try again.',
++        (400, 'invalid_idempotency_key') =>
++          'Could not start registration. Start again.',
++        (400, 'registration_invalid') =>
++          'This registration is no longer available. Sign up again.',
++        (400, 'code_expired') => 'This code has expired. Request a new code.',
++        (409, 'idempotency_conflict') =>
++          'This registration request has changed. Start a new registration.',
++        (409, 'challenge_superseded') =>
++          'This code was replaced. Use the latest code or resend to update it.',
++        (409, 'challenge_conflict') =>
++          'This code does not belong to this registration. Start again.',
++        (409, 'registration_completed') =>
++          'This registration is already confirmed. Please sign in.',
++        (410, 'registration_expired') =>
++          'Your registration has expired. Sign up again.',
++        (410, 'registration_cancelled') =>
++          'Your registration was cancelled. Sign up again.',
++        (410, 'registration_superseded') =>
++          'A newer registration replaced this attempt. Sign up again.',
++        (410, 'registration_inactive') =>
++          'This registration is no longer available. Sign up again.',
++        (410, 'confirmation_replay_expired') =>
++          'Your email was confirmed. Please sign in to continue.',
+         (400, 'malformed_code') => 'Enter the six-digit code.',
+         (400, 'invalid_code') =>
+           'This code is invalid or no longer available. Check the latest code or request a new one.',
+         (409, 'email_already_exists') =>
+-          'An account with this email already exists. Sign in or request a verification code.',
++          'An account with this email already exists. Please sign in.',
+         (403, 'email_unverified') =>
+-          'Verify your email before signing in. Request a verification code to continue.',
++          'Finish your current registration or sign up again to verify your email.',
+         (401, 'invalid_credentials') =>
+           'Could not sign in. Check your email and password.',
+         (409, 'email_change_requires_verification') =>
+diff --git a/lib/features/auth/data/dto/email_activation_dto.dart b/lib/features/auth/data/dto/email_activation_dto.dart
+--- a/lib/features/auth/data/dto/email_activation_dto.dart
++++ b/lib/features/auth/data/dto/email_activation_dto.dart
+@@ -1,31 +1,64 @@
+-/// Wire challenge reference is opaque and must be passed back unchanged.
++import 'login_response.dart';
++
++/// Confidential registration-only capability, held in memory and sent unchanged.
+ final class EmailActivationChallenge {
+   const EmailActivationChallenge({
++    required this.registrationId,
++    required this.registrationToken,
++    required this.registrationExpiresAt,
++    required this.registrationExpiresIn,
+     required this.challengeId,
+     required this.expiresIn,
+     required this.resendAfter,
+   });
+-  final String challengeId;
+-  final int expiresIn, resendAfter;
++  final String registrationId, registrationToken, challengeId;
++  final DateTime registrationExpiresAt;
++  final int registrationExpiresIn, expiresIn, resendAfter;
+ 
+   factory EmailActivationChallenge.fromJson(Map<String, dynamic> json) {
+-    final id = json['challenge_id'];
+-    final expires = json['expires_in'];
+-    final resend = json['resend_after'];
+-    if (id is! String ||
+-        id.isEmpty ||
+-        expires is! int ||
+-        expires <= 0 ||
+-        expires > 2147483647 ||
+-        resend is! int ||
+-        resend < 0 ||
+-        resend > 2147483647) {
+-      throw const FormatException('Invalid activation challenge');
++    String reference(String name) {
++      final value = json[name];
++      if (value is! String || value.trim().isEmpty) {
++        throw const FormatException('Invalid registration reference');
++      }
++      return value;
++    }
++
++    int seconds(String name) {
++      final value = json[name];
++      if (value is! int || value < 0 || value > 2147483647) {
++        throw const FormatException('Invalid registration interval');
++      }
++      return value;
++    }
++
++    final rawDate = reference('registration_expires_at');
++    if (!RegExp(r'(Z|[+-]\d{2}:\d{2})$').hasMatch(rawDate)) {
++      throw const FormatException('Registration deadline requires a timezone');
++    }
++    final deadline = DateTime.tryParse(rawDate);
++    if (deadline == null) {
++      throw const FormatException('Invalid registration deadline');
+     }
+     return EmailActivationChallenge(
+-      challengeId: id,
+-      expiresIn: expires,
+-      resendAfter: resend,
++      registrationId: reference('registration_id'),
++      registrationToken: reference('registration_token'),
++      registrationExpiresAt: deadline.toUtc(),
++      registrationExpiresIn: seconds('registration_expires_in'),
++      challengeId: reference('challenge_id'),
++      expiresIn: seconds('expires_in'),
++      resendAfter: seconds('resend_after'),
+     );
+   }
+ }
++
++final class RegistrationVerified {
++  const RegistrationVerified(this.token);
++  final String token;
++  factory RegistrationVerified.fromJson(Map<String, dynamic> json) {
++    if (json['status'] != 'verified' || json['token_type'] != 'Bearer') {
++      throw const FormatException('Unconfirmed registration');
++    }
++    return RegistrationVerified(LoginResponse.fromJson(json).token);
++  }
++}
+diff --git a/lib/features/auth/presentation/auth_notifier.dart b/lib/features/auth/presentation/auth_notifier.dart
+--- a/lib/features/auth/presentation/auth_notifier.dart
++++ b/lib/features/auth/presentation/auth_notifier.dart
+@@ -1,5 +1,6 @@
+ import 'dart:async';
+ import 'dart:convert';
++import 'dart:math';
+ 
+ import 'package:flutter/foundation.dart';
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+@@ -19,18 +20,24 @@
+ final class PendingVerification {
+   const PendingVerification({
+     required this.email,
++    required this.registrationId,
++    required this.registrationToken,
++    required this.registrationEndsAt,
+     required this.challengeId,
+     required this.expiresAt,
+     required this.resendAt,
+     this.verifyAt,
+   });
+-  final String email, challengeId;
+-  final DateTime expiresAt, resendAt;
++  final String email, registrationId, registrationToken, challengeId;
++  final DateTime registrationEndsAt, expiresAt, resendAt;
+   final DateTime? verifyAt;
+ 
+   PendingVerification limited({DateTime? resendAt, DateTime? verifyAt}) =>
+       PendingVerification(
+         email: email,
++        registrationId: registrationId,
++        registrationToken: registrationToken,
++        registrationEndsAt: registrationEndsAt,
+         challengeId: challengeId,
+         expiresAt: expiresAt,
+         resendAt: resendAt ?? this.resendAt,
+@@ -65,13 +72,21 @@
+ }
+ 
+ class AuthNotifier extends StateNotifier<AuthState> {
+-  AuthNotifier(this._api, this._storage, {DateTime Function()? now})
+-    : _now = now ?? DateTime.now,
+-      super(const AuthState());
++  AuthNotifier(
++    this._api,
++    this._storage, {
++    DateTime Function()? now,
++    String Function()? newRegistrationKey,
++  }) : _newRegistrationKey = newRegistrationKey ?? _registrationKey,
++       _now = now ?? DateTime.now,
++       super(const AuthState());
+ 
+   final AuthApi _api;
+   final SecureStorage _storage;
+   final DateTime Function() _now;
++  final String Function() _newRegistrationKey;
++  ({String email, String password, String key})? _registerRetry;
++  Timer? _registrationExpiry;
+   Timer? _renewal;
+   Timer? _expiration;
+   int? _scheduledRevision;
+@@ -135,7 +150,7 @@
+   bool _current(int operation) => mounted && _operation == operation;
+ 
+   Future<bool> hasValidSession() async {
+-    if (_locallySignedOut) return false;
++    if (_locallySignedOut || state.pending != null) return false;
+     final operation = _operation;
+     try {
+       final credential = await _storage.readCredential();
+@@ -218,56 +233,107 @@
+     required String password,
+     required VoidCallback onSuccess,
+   }) async {
+-    if (state.status == AuthStatus.loading ||
++    if (!mounted ||
++        state.status == AuthStatus.loading ||
++        state.pending != null ||
+         (state.retryUntil?.isAfter(_now()) ?? false)) {
+       return;
+     }
++    final normalized = email.trim();
++    final retry = _registerRetry;
++    final request =
++        retry != null && retry.email == normalized && retry.password == password
++        ? retry
++        : (email: normalized, password: password, key: _newRegistrationKey());
++    _registerRetry = request;
+     final operation = ++_operation;
++    _locallySignedOut = true;
++    _clearTimers();
+     state = const AuthState(status: AuthStatus.loading);
+     try {
+       final challenge = await _api.register(
+-        RegisterRequest(email: email.trim(), password: password),
+-      );
+-      if (!_current(operation)) return;
++        RegisterRequest(email: normalized, password: password),
++        idempotencyKey: request.key,
++      );
++      if (!_current(operation)) {
++        // A cancelled start may still have committed on the server. Its own
++        // capability can only cancel that obsolete attempt, never its replacement.
++        unawaited(_safeCancel(challenge.registrationToken));
++        return;
++      }
++      _registerRetry = null; // No password retained throughout the OTP flow.
++      final pending = _pending(normalized, challenge);
++      if (!pending.registrationEndsAt.isAfter(_now())) {
++        _finishRegistration('Your registration has expired. Sign up again.');
++        return;
++      }
+       state = AuthState(
+-        pending: _pending(email.trim(), challenge),
+-        emailHint: email.trim(),
++        pending: pending,
++        emailHint: normalized,
+         notice:
+-            'Verification requested. Check your inbox and spam folder. Delivery may take time.',
+-      );
++            'A verification code has been requested for this email. Check your inbox and spam folder.',
++      );
++      _armRegistrationExpiry();
+       onSuccess();
+     } on AppException catch (error) {
+       if (!_current(operation)) return;
+-      final kind = _kind(error);
+-      final uncertain = _uncertain(kind);
++      if (_terminalRegistrationError(error)) return;
++      final retryable =
++          _uncertain(_kind(error)) ||
++          {
++            ApiFailureKind.serviceUnavailable,
++            ApiFailureKind.rateLimited,
++            ApiFailureKind.serverError,
++            ApiFailureKind.badGateway,
++          }.contains(_kind(error));
++      if (!retryable) _registerRetry = null;
+       state = AuthState(
+         status: AuthStatus.error,
+-        failureKind: kind,
+-        emailHint: email.trim(),
+-        offerRecovery:
+-            uncertain ||
+-            (error is AuthFailure &&
+-                error.statusCode == 409 &&
+-                error.code == 'email_already_exists'),
++        editEmail: true,
++        emailHint: normalized,
++        failureKind: _kind(error),
+         retryUntil: _retryDeadline(error),
+-        errorMessage: uncertain
+-            ? 'Registration may have completed. Sign in or request a verification code. Do not register again automatically.'
++        errorMessage: retryable && _kind(error) != ApiFailureKind.rateLimited
++            ? 'Registration could not be confirmed. Retry with the same email and password to safely continue this request.'
+             : error.message,
+       );
+     }
+   }
+ 
++  static String _registrationKey() {
++    final random = Random.secure();
++    final bytes = List<int>.generate(16, (_) => random.nextInt(256));
++    bytes[6] = (bytes[6] & 15) | 64;
++    bytes[8] = (bytes[8] & 63) | 128;
++    final hex = bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
++    return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
++  }
++
++  static DateTime _earlier(DateTime a, DateTime b) => a.isBefore(b) ? a : b;
+   PendingVerification _pending(
+     String email,
+     EmailActivationChallenge challenge, {
+-    DateTime? verifyAt,
+-  }) => PendingVerification(
+-    email: email,
+-    challengeId: challenge.challengeId,
+-    expiresAt: _now().add(Duration(seconds: challenge.expiresIn)),
+-    resendAt: _now().add(Duration(seconds: challenge.resendAfter)),
+-    verifyAt: verifyAt,
+-  );
++    PendingVerification? previous,
++  }) {
++    var end = _earlier(
++      challenge.registrationExpiresAt,
++      _now().add(Duration(seconds: challenge.registrationExpiresIn)),
++    );
++    if (previous != null) end = _earlier(end, previous.registrationEndsAt);
++    return PendingVerification(
++      email: email,
++      registrationId: challenge.registrationId,
++      registrationToken: challenge.registrationToken,
++      registrationEndsAt: end,
++      challengeId: challenge.challengeId,
++      expiresAt: _earlier(
++        end,
++        _now().add(Duration(seconds: challenge.expiresIn)),
++      ),
++      resendAt: _now().add(Duration(seconds: challenge.resendAfter)),
++      verifyAt: previous?.verifyAt,
++    );
++  }
+ 
+   static ApiFailureKind? _kind(AppException error) => switch (error) {
+     ApiFailure e => e.kind,
+@@ -289,48 +355,111 @@
+     return duration == null ? null : _now().add(duration);
+   }
+ 
+-  /// Explicit user action only; no lifecycle or build callback sends email.
+-  Future<void> resendCode({
+-    required String email,
+-    required VoidCallback onSuccess,
+-  }) async {
++  void _armRegistrationExpiry() {
++    _registrationExpiry?.cancel();
++    final pending = state.pending;
++    if (pending == null) return;
++    final remaining = pending.registrationEndsAt.difference(_now());
++    _registrationExpiry = Timer(
++      remaining.isNegative ? Duration.zero : remaining,
++      checkRegistrationExpiry,
++    );
++  }
++
++  /// Local expiry only ends this RAM flow. Server authority still decides
++  /// validity; no forced-termination callback or background cancel is required.
++  void checkRegistrationExpiry() {
++    if (!mounted) return;
++    final pending = state.pending;
++    if (pending != null && !pending.registrationEndsAt.isAfter(_now())) {
++      _finishRegistration('Your registration has expired. Sign up again.');
++    }
++  }
++
++  void _finishRegistration(String message, {bool signIn = false}) {
++    _operation++;
++    _registerRetry = null;
++    _registrationExpiry?.cancel();
++    state = AuthState(
++      errorMessage: message,
++      status: AuthStatus.error,
++      editEmail: !signIn,
++    );
++  }
++
++  bool _terminalRegistrationError(AppException error) {
++    if (error is! AuthFailure) return false;
++    if (error.statusCode == 410 ||
++        error.code == 'registration_invalid' ||
++        error.code == 'challenge_conflict' ||
++        error.code == 'registration_completed') {
++      _finishRegistration(
++        error.message,
++        signIn:
++            error.code == 'confirmation_replay_expired' ||
++            error.code == 'registration_completed',
++      );
++      return true;
++    }
++    return false;
++  }
++
++  bool _currentRegistration(int operation, PendingVerification pending) =>
++      _current(operation) &&
++      state.pending?.registrationId == pending.registrationId &&
++      pending.registrationEndsAt.isAfter(_now());
++
++  Future<void> resendCode({required VoidCallback onSuccess}) async {
+     if (!mounted || state.status == AuthStatus.loading) return;
++    checkRegistrationExpiry();
+     final pending = state.pending;
+-    if (pending != null && pending.email != email.trim()) return;
+-    if ((pending?.resendAt ?? state.retryUntil)?.isAfter(_now()) ?? false) {
+-      return;
+-    }
++    if (pending == null || pending.resendAt.isAfter(_now())) return;
+     final operation = ++_operation;
+     state = AuthState(
+       status: AuthStatus.loading,
+       pending: pending,
+       phase: ActivationPhase.resending,
+-      emailHint: email.trim(),
+-      offerRecovery: true,
+-    );
+-    try {
+-      final challenge = await _api.resendCode(email.trim());
+-      if (!_current(operation)) return;
++      emailHint: pending.email,
++    );
++    try {
++      final challenge = await _api.resendCode(
++        registrationToken: pending.registrationToken,
++        challengeId: pending.challengeId,
++      );
++      if (!_currentRegistration(operation, pending)) {
++        checkRegistrationExpiry();
++        return;
++      }
++      if (challenge.registrationId != pending.registrationId ||
++          challenge.registrationToken != pending.registrationToken) {
++        throw const ValidationException(
++          'Could not update this registration. Try again.',
++        );
++      }
+       state = AuthState(
+-        pending: _pending(email.trim(), challenge, verifyAt: pending?.verifyAt),
+-        emailHint: email.trim(),
++        pending: _pending(pending.email, challenge, previous: pending),
++        emailHint: pending.email,
+         notice:
+-            'Verification requested. Use the latest code if an email arrives. Delivery is not guaranteed.',
+-      );
++            'A new code has been requested. Use the latest email if it arrives.',
++      );
++      checkRegistrationExpiry();
++      if (state.pending == null) return;
++      _armRegistrationExpiry();
+       onSuccess();
+     } on AppException catch (error) {
+-      if (!_current(operation)) return;
+-      final retry = _retryDeadline(error);
++      if (!_currentRegistration(operation, pending)) {
++        checkRegistrationExpiry();
++        return;
++      }
++      if (_terminalRegistrationError(error)) return;
+       state = AuthState(
+         status: AuthStatus.error,
+-        pending: retry == null ? pending : pending?.limited(resendAt: retry),
++        pending: pending.limited(resendAt: _retryDeadline(error)),
+         phase: ActivationPhase.error,
+-        emailHint: email.trim(),
+-        offerRecovery: true,
+-        retryUntil: retry,
++        emailHint: pending.email,
+         failureKind: _kind(error),
+         errorMessage: _uncertain(_kind(error))
+-            ? 'The request may have been processed. The previous code may no longer work. Wait, then explicitly request another code, or return to Sign In.'
++            ? 'The response was lost. Retry Resend code to recover the current code safely; this retry will not send a duplicate email.'
+             : error.message,
+       );
+     }
+@@ -338,18 +467,10 @@
+ 
+   Future<void> verifyEmail(String code) async {
+     if (!mounted || state.status == AuthStatus.loading) return;
++    checkRegistrationExpiry();
+     final pending = state.pending;
+     if (pending == null || (pending.verifyAt?.isAfter(_now()) ?? false)) return;
+-    if (!RegExp(r'^[0-9]{6}$').hasMatch(code)) {
+-      state = AuthState(
+-        status: AuthStatus.error,
+-        pending: pending,
+-        phase: ActivationPhase.error,
+-        emailHint: pending.email,
+-        errorMessage: 'Enter the six-digit code.',
+-      );
+-      return;
+-    }
++    if (!RegExp(r'^[0-9]{6}$').hasMatch(code)) return;
+     final operation = ++_operation;
+     state = AuthState(
+       status: AuthStatus.loading,
+@@ -358,19 +479,43 @@
+       emailHint: pending.email,
+     );
+     try {
+-      await _api.verifyEmail(
+-        email: pending.email,
++      final response = await _api.verifyEmail(
++        registrationToken: pending.registrationToken,
+         challengeId: pending.challengeId,
+         code: code,
+       );
+-      if (!_current(operation)) return;
+-      state = AuthState(
++      if (!_currentRegistration(operation, pending)) {
++        checkRegistrationExpiry();
++        return;
++      }
++      final claims = _claims(response.token);
++      if (claims == null || !claims.expiration.isAfter(_now())) {
++        throw const ValidationException(
++          'The server returned an invalid session. Retry the same code.',
++        );
++      }
++      final saved = await _storage.saveSessionIfCurrent(
++        email: pending.email,
++        token: response.token,
++        isCurrent: () => _currentRegistration(operation, pending),
++      );
++      if (!saved || !_currentRegistration(operation, pending)) {
++        checkRegistrationExpiry();
++        return;
++      }
++      _registrationExpiry?.cancel();
++      _locallySignedOut = false;
++      _deletingCredential = null;
++      state = const AuthState(
++        status: AuthStatus.success,
+         phase: ActivationPhase.verified,
+-        emailHint: pending.email,
+-        notice: 'Email verified. Please sign in.',
+       );
+     } on AppException catch (error) {
+-      if (!_current(operation)) return;
++      if (!_currentRegistration(operation, pending)) {
++        checkRegistrationExpiry();
++        return;
++      }
++      if (_terminalRegistrationError(error)) return;
+       state = AuthState(
+         status: AuthStatus.error,
+         pending: pending.limited(verifyAt: _retryDeadline(error)),
+@@ -378,39 +523,69 @@
+         emailHint: pending.email,
+         failureKind: _kind(error),
+         errorMessage: _uncertain(_kind(error))
+-            ? 'Verification may have completed. Try signing in, or check the code and try again.'
++            ? 'Verification may have completed. Retry the same code to finish signing in.'
+             : error.message,
+       );
+     }
+   }
+ 
+-  /// Cancels local intent and fences late replies; never replays requests.
++  Future<AppException?> _safeCancel(String token) async {
++    try {
++      await _api.cancelRegistration(token);
++      return null;
++    } on AppException catch (error) {
++      return error;
++    }
++  }
++
++  /// Explicit cancellation fences requests/storage before the first await.
++  /// A failed remote cancel never retains a local pending attempt.
++  Future<void> cancelRegistration() async {
++    if (!mounted) return;
++    final pending = state.pending;
++    cancelActivation(editEmail: true);
++    final operation = _operation;
++    if (pending == null) return;
++    final error = await _safeCancel(pending.registrationToken);
++    if (!_current(operation) || error == null) return;
++    state = AuthState(
++      editEmail:
++          !(error is AuthFailure && error.code == 'registration_completed'),
++      errorMessage:
++          error is AuthFailure && error.code == 'registration_completed'
++          ? error.message
++          : 'Registration was cleared on this device. Server cancellation could not be confirmed. Start a new registration to continue.',
++    );
++  }
++
++  /// Abandon local intent; no password/capability is persisted for cold restart.
+   void cancelActivation({bool editEmail = false, String? email}) {
+     if (!mounted) return;
+     _operation++;
+-    state = AuthState(
+-      emailHint: email ?? state.pending?.email ?? state.emailHint,
+-      editEmail: editEmail,
+-    );
+-  }
+-
+-  /// Dispose may run while Riverpod forbids notifications. Fence async work
+-  /// synchronously, then clear the abandoned flow outside widget teardown.
++    _registerRetry = null;
++    _registrationExpiry?.cancel();
++    state = AuthState(emailHint: email, editEmail: editEmail);
++  }
++
+   void abandonPublicPage({required bool verification}) {
+     if (!mounted || state.deletingAccount) return;
+     if (verification
+         ? state.pending == null
+-        : state.pending != null || state.status != AuthStatus.loading) {
++        : state.pending != null ||
++              (state.status != AuthStatus.loading && _registerRetry == null)) {
+       return;
+     }
+     final operation = ++_operation;
+-    final email = state.pending?.email ?? state.emailHint;
++    _registerRetry = null;
++    _registrationExpiry?.cancel();
+     scheduleMicrotask(() {
+-      if (_current(operation)) state = AuthState(emailHint: email);
++      if (_current(operation)) state = const AuthState();
+     });
+   }
+ 
+   Future<void> logout() async {
++    _registerRetry = null;
++    _registrationExpiry?.cancel();
+     final operation = ++_operation;
+     _locallySignedOut = true;
+     _deletingCredential = null;
+@@ -553,6 +728,8 @@
+ 
+   @override
+   void dispose() {
++    _registerRetry = null;
++    _registrationExpiry?.cancel();
+     _clearTimers();
+     super.dispose();
+   }
+diff --git a/lib/features/auth/presentation/email_activation_screen.dart b/lib/features/auth/presentation/email_activation_screen.dart
+--- a/lib/features/auth/presentation/email_activation_screen.dart
++++ b/lib/features/auth/presentation/email_activation_screen.dart
+@@ -8,6 +8,28 @@
+ import 'auth_notifier.dart';
+ import 'login_screen.dart' show AuthNotice;
+ 
++Future<bool> confirmRegistrationCancellation(BuildContext context) async =>
++    await showDialog<bool>(
++      context: context,
++      builder: (context) => AlertDialog(
++        title: const Text('Cancel registration?'),
++        content: const Text(
++          'This will end this registration attempt. You will need to sign up again.',
++        ),
++        actions: [
++          TextButton(
++            onPressed: () => Navigator.pop(context, false),
++            child: const Text('Keep registering'),
++          ),
++          TextButton(
++            onPressed: () => Navigator.pop(context, true),
++            child: const Text('Cancel registration'),
++          ),
++        ],
++      ),
++    ) ??
++    false;
++
+ class EmailActivationScreen extends ConsumerStatefulWidget {
+   const EmailActivationScreen({super.key});
+   @override
+@@ -21,6 +43,7 @@
+   final _code = TextEditingController();
+   final _form = GlobalKey<FormState>();
+   Timer? _timer;
++  bool _showingCancel = false;
+ 
+   @override
+   void initState() {
+@@ -28,14 +51,13 @@
+     _auth = ref.read(authNotifierProvider.notifier);
+     WidgetsBinding.instance.addObserver(this);
+     // Ticks repaint only. Remaining time always comes from stored deadlines.
+-    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+-      if (mounted) setState(() {});
+-    });
++    _code.addListener(_changed);
++    _timer = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
+   }
+ 
+   @override
+   void didChangeAppLifecycleState(AppLifecycleState state) {
+-    if (state == AppLifecycleState.resumed && mounted) setState(() {});
++    if (state == AppLifecycleState.resumed) _tick();
+   }
+ 
+   @override
+@@ -43,6 +65,7 @@
+     _auth.abandonPublicPage(verification: true);
+     WidgetsBinding.instance.removeObserver(this);
+     _timer?.cancel();
++    _code.removeListener(_changed);
+     _code.dispose();
+     super.dispose();
+   }
+@@ -60,11 +83,31 @@
+     ref.read(authNotifierProvider.notifier).verifyEmail(_code.text);
+   }
+ 
+-  void _leave({bool editEmail = false}) {
++  void _changed() {
++    if (mounted) setState(() {});
++  }
++
++  void _tick() {
++    if (!mounted) return;
++    _auth.checkRegistrationExpiry();
++    if (mounted) setState(() {});
++  }
++
++  String _countdown(int seconds) =>
++      '${(seconds ~/ 60).toString().padLeft(2, '0')}:${(seconds % 60).toString().padLeft(2, '0')}';
++  Future<void> _cancel() async {
++    if (_showingCancel) return;
++    _showingCancel = true;
++    final id = ref.read(authNotifierProvider).pending?.registrationId;
++    final confirmed = await confirmRegistrationCancellation(context);
++    _showingCancel = false;
++    if (!mounted ||
++        !confirmed ||
++        ref.read(authNotifierProvider).pending?.registrationId != id) {
++      return;
++    }
+     _code.clear();
+-    ref
+-        .read(authNotifierProvider.notifier)
+-        .cancelActivation(editEmail: editEmail);
++    unawaited(_auth.cancelRegistration());
+     context.go('/login');
+   }
+ 
+@@ -74,7 +117,7 @@
+     ref.listen(authNotifierProvider, (previous, next) {
+       if (next.phase == ActivationPhase.verified) {
+         _code.clear();
+-        context.go('/login');
++        context.go('/record');
+       } else if (previous?.pending?.challengeId != next.pending?.challengeId) {
+         _code.clear();
+       }
+@@ -86,124 +129,136 @@
+     final verify = _remaining(pending.verifyAt);
+     final expires = _remaining(pending.expiresAt);
+     final notice = state.errorMessage ?? state.notice;
+-    return Scaffold(
+-      backgroundColor: AppColors.atmosphereBase,
+-      body: DecoratedBox(
+-        decoration: const BoxDecoration(gradient: AppColors.atmosphereGradient),
+-        child: SafeArea(
+-          child: Center(
+-            child: SingleChildScrollView(
+-              padding: const EdgeInsets.all(20),
+-              child: ConstrainedBox(
+-                constraints: const BoxConstraints(maxWidth: 420),
+-                child: GlassSurface(
+-                  radius: 32,
+-                  child: Padding(
+-                    padding: const EdgeInsets.all(24),
+-                    child: Column(
+-                      mainAxisSize: MainAxisSize.min,
+-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+-                      children: [
+-                        Text(
+-                          'Verify your email',
+-                          style: Theme.of(context).textTheme.headlineSmall,
+-                        ),
+-                        const SizedBox(height: 12),
+-                        Text(
+-                          pending.email,
+-                          key: const ValueKey('verification-email'),
+-                        ),
+-                        const SizedBox(height: 8),
+-                        const Text(
+-                          'Enter the six-digit code from the latest verification email.',
+-                        ),
+-                        const SizedBox(height: 12),
+-                        Form(
+-                          key: _form,
+-                          child: GlassTextField(
+-                            inputKey: const ValueKey('verification-code'),
+-                            controller: _code,
+-                            label: 'Verification code',
+-                            leadingIcon: Icons.password_rounded,
+-                            enabled: !busy,
+-                            keyboardType: TextInputType.number,
+-                            textInputAction: TextInputAction.done,
+-                            autofillHints: const [AutofillHints.oneTimeCode],
+-                            inputFormatters: [
+-                              FilteringTextInputFormatter.digitsOnly,
+-                              LengthLimitingTextInputFormatter(6),
+-                            ],
+-                            validator: (value) =>
+-                                RegExp(r'^[0-9]{6}$').hasMatch(value ?? '')
++    return PopScope(
++      canPop: false,
++      onPopInvokedWithResult: (didPop, _) {
++        if (!didPop) unawaited(_cancel());
++      },
++      child: Scaffold(
++        backgroundColor: AppColors.atmosphereBase,
++        body: DecoratedBox(
++          decoration: const BoxDecoration(
++            gradient: AppColors.atmosphereGradient,
++          ),
++          child: SafeArea(
++            child: Center(
++              child: SingleChildScrollView(
++                padding: const EdgeInsets.all(20),
++                child: ConstrainedBox(
++                  constraints: const BoxConstraints(maxWidth: 420),
++                  child: GlassSurface(
++                    radius: 32,
++                    child: Padding(
++                      padding: const EdgeInsets.all(24),
++                      child: Column(
++                        mainAxisSize: MainAxisSize.min,
++                        crossAxisAlignment: CrossAxisAlignment.stretch,
++                        children: [
++                          const Icon(
++                            Icons.mark_email_unread_rounded,
++                            size: 52,
++                            color: AppColors.accent,
++                          ),
++                          const SizedBox(height: 16),
++                          Text(
++                            'Verify your email',
++                            style: Theme.of(context).textTheme.headlineSmall,
++                          ),
++                          const SizedBox(height: 12),
++                          Text(
++                            pending.email,
++                            key: const ValueKey('verification-email'),
++                          ),
++                          const SizedBox(height: 8),
++                          const Text(
++                            'Check your email for the six-digit code. Delivery may take a moment.',
++                          ),
++                          const SizedBox(height: 12),
++                          Form(
++                            key: _form,
++                            child: GlassTextField(
++                              inputKey: const ValueKey('verification-code'),
++                              controller: _code,
++                              label: 'Verification code',
++                              leadingIcon: Icons.password_rounded,
++                              enabled: !busy,
++                              keyboardType: TextInputType.number,
++                              textInputAction: TextInputAction.done,
++                              autofillHints: const [AutofillHints.oneTimeCode],
++                              inputFormatters: [
++                                FilteringTextInputFormatter.digitsOnly,
++                                LengthLimitingTextInputFormatter(6),
++                              ],
++                              validator: (value) =>
++                                  RegExp(r'^[0-9]{6}$').hasMatch(value ?? '')
++                                  ? null
++                                  : 'Enter the six-digit code.',
++                              onFieldSubmitted: (_) {
++                                if (!busy && verify == 0) _verify();
++                              },
++                            ),
++                          ),
++                          if (expires == 0)
++                            const Text(
++                              'This code may have expired. Request a new code.',
++                            )
++                          else
++                            Text('Code expires in ${_countdown(expires)}'),
++                          const SizedBox(height: 12),
++                          ElevatedButton(
++                            onPressed:
++                                busy ||
++                                    verify > 0 ||
++                                    !RegExp(r'^[0-9]{6}$').hasMatch(_code.text)
+                                 ? null
+-                                : 'Enter the six-digit code.',
+-                            onFieldSubmitted: (_) {
+-                              if (!busy && verify == 0) _verify();
+-                            },
+-                          ),
+-                        ),
+-                        if (expires == 0)
++                                : _verify,
++                            child: Text(
++                              state.phase == ActivationPhase.verifying
++                                  ? 'Verifying…'
++                                  : 'Verify email',
++                            ),
++                          ),
++                          if (verify > 0)
++                            Text('Try verification again in ${verify}s'),
++                          TextButton(
++                            onPressed: busy || resend > 0
++                                ? null
++                                : () {
++                                    ref
++                                        .read(authNotifierProvider.notifier)
++                                        .resendCode(onSuccess: _code.clear);
++                                  },
++                            child: Text(
++                              state.phase == ActivationPhase.resending
++                                  ? 'Requesting code…'
++                                  : resend > 0
++                                  ? 'Resend code in ${_countdown(resend)}'
++                                  : 'Resend code',
++                            ),
++                          ),
+                           const Text(
+-                            'The code may have expired. Request a new code or let the server check it.',
+-                          )
+-                        else
+-                          Text('Code expires in ${expires}s'),
+-                        const SizedBox(height: 12),
+-                        ElevatedButton(
+-                          onPressed: busy || verify > 0 ? null : _verify,
+-                          child: Text(
+-                            state.phase == ActivationPhase.verifying
+-                                ? 'Verifying…'
+-                                : 'Verify email',
+-                          ),
+-                        ),
+-                        if (verify > 0)
+-                          Text('Try verification again in ${verify}s'),
+-                        TextButton(
+-                          onPressed: busy || resend > 0
+-                              ? null
+-                              : () {
+-                                  ref
+-                                      .read(authNotifierProvider.notifier)
+-                                      .resendCode(
+-                                        email: pending.email,
+-                                        onSuccess: _code.clear,
+-                                      );
+-                                },
+-                          child: Text(
+-                            state.phase == ActivationPhase.resending
+-                                ? 'Requesting code…'
+-                                : resend > 0
+-                                ? 'Resend code in ${resend}s'
+-                                : 'Resend code',
+-                          ),
+-                        ),
+-                        const Text(
+-                          'A new code does not reset verification attempt limits.',
+-                          style: TextStyle(color: AppColors.textSecondary),
+-                        ),
+-                        if (notice != null) ...[
+-                          const SizedBox(height: 12),
+-                          LayoutBuilder(
+-                            builder: (_, constraints) => AuthNotice(
+-                              key: const ValueKey('verification-notice'),
+-                              message: notice,
+-                              highlight: state.errorMessage == null
+-                                  ? AppColors.success
+-                                  : glassError,
+-                              width: constraints.maxWidth,
+-                            ),
++                            'A new code does not reset verification attempt limits.',
++                            style: TextStyle(color: AppColors.textSecondary),
++                          ),
++                          if (notice != null) ...[
++                            const SizedBox(height: 12),
++                            LayoutBuilder(
++                              builder: (_, constraints) => AuthNotice(
++                                key: const ValueKey('verification-notice'),
++                                message: notice,
++                                highlight: state.errorMessage == null
++                                    ? AppColors.success
++                                    : glassError,
++                                width: constraints.maxWidth,
++                              ),
++                            ),
++                          ],
++                          TextButton(
++                            onPressed: _cancel,
++                            child: const Text('Cancel registration'),
+                           ),
+                         ],
+-                        TextButton(
+-                          onPressed: () => _leave(),
+-                          child: const Text('Back to Sign In'),
+-                        ),
+-                        TextButton(
+-                          onPressed: () => _leave(editEmail: true),
+-                          child: const Text('Edit email'),
+-                        ),
+-                      ],
++                      ),
+                     ),
+                   ),
+                 ),
+diff --git a/lib/features/auth/presentation/login_screen.dart b/lib/features/auth/presentation/login_screen.dart
+--- a/lib/features/auth/presentation/login_screen.dart
++++ b/lib/features/auth/presentation/login_screen.dart
+@@ -113,27 +113,6 @@
+             _regPasswordCtrl.clear();
+             _regConfirmCtrl.clear();
+             _loginPasswordCtrl.clear();
+-            context.go('/verify-email');
+-          },
+-        );
+-  }
+-
+-  void _requestCode() {
+-    final email = _selectedTab == 0 ? _loginEmailCtrl.text : _regEmailCtrl.text;
+-    if (_validateEmail(email) != null) {
+-      (_selectedTab == 0 ? _loginFormKey : _registerFormKey).currentState
+-          ?.validate();
+-      return;
+-    }
+-    ref
+-        .read(authNotifierProvider.notifier)
+-        .resendCode(
+-          email: email,
+-          onSuccess: () {
+-            if (!mounted) return;
+-            _loginPasswordCtrl.clear();
+-            _regPasswordCtrl.clear();
+-            _regConfirmCtrl.clear();
+             context.go('/verify-email');
+           },
+         );
+@@ -329,21 +308,22 @@
+                         'Try again in ${retrySeconds}s',
+                         textAlign: TextAlign.center,
+                       ),
+-                    TextButton(
+-                      onPressed: isLoading || retrySeconds > 0
+-                          ? null
+-                          : _requestCode,
+-                      child: const Text('Request verification code'),
+-                    ),
+-                    if (!isLogin && authState.offerRecovery)
++                    if (authState.offerRecovery)
+                       TextButton(
+                         onPressed: isLoading
+                             ? null
+                             : () {
+-                                _loginEmailCtrl.text = _regEmailCtrl.text;
+-                                _tabController.animateTo(0);
++                                if (authState.pending != null) {
++                                  context.go('/verify-email');
++                                } else {
++                                  _tabController.animateTo(1);
++                                }
+                               },
+-                        child: const Text('Back to Sign In'),
++                        child: Text(
++                          authState.pending != null
++                              ? 'Continue registration'
++                              : 'Sign up again',
++                        ),
+                       ),
+                   ],
+                 ),
+diff --git a/test/features/auth/auth_api_test.dart b/test/features/auth/auth_api_test.dart
+--- a/test/features/auth/auth_api_test.dart
++++ b/test/features/auth/auth_api_test.dart
+@@ -9,6 +9,7 @@
+ import 'package:flutter_test/flutter_test.dart';
+ 
+ import '../../support/fakes.dart';
++import '../../support/registration_fixtures.dart';
+ 
+ void main() {
+   TestWidgetsFlutterBinding.ensureInitialized();
+@@ -58,13 +59,10 @@
+   test(
+     'register consumes 202 challenge; no invented user_id or auto-login',
+     () async {
+-      adapter.enqueue(202, {
+-        'challenge_id': 'opaque-reference',
+-        'expires_in': 600,
+-        'resend_after': 60,
+-      });
++      adapter.enqueue(202, registrationFixture());
+       await api.register(
+         const RegisterRequest(email: 'owner@example.invalid', password: 'яяяя'),
++        idempotencyKey: 'fixture-registration-key',
+       );
+       expect(adapter.requests.single.data, {
+         'email': 'owner@example.invalid',
+@@ -72,6 +70,10 @@
+       });
+       expect(adapter.requests.single.headers['Authorization'], isNull);
+       expect(adapter.requests.single.path, '/auth/register');
++      expect(
++        adapter.requests.single.headers['Idempotency-Key'],
++        'fixture-registration-key',
++      );
+       expect(await storage.getToken(), 'synthetic-current-token');
+     },
+   );
+@@ -183,6 +185,7 @@
+             email: 'owner@example.invalid',
+             password: 'synthetic',
+           ),
++          idempotencyKey: 'fixture-registration-key',
+         ),
+         throwsA(isA<ApiFailure>()),
+       );
+diff --git a/test/features/auth/email_activation_notifier_test.dart b/test/features/auth/email_activation_notifier_test.dart
+--- a/test/features/auth/email_activation_notifier_test.dart
++++ b/test/features/auth/email_activation_notifier_test.dart
+@@ -9,12 +9,7 @@
+ import 'package:dio/dio.dart';
+ import 'package:flutter_test/flutter_test.dart';
+ import '../../support/fakes.dart';
+-
+-Map<String, dynamic> challenge(String id, {int ttl = 600, int wait = 60}) => {
+-  'challenge_id': id,
+-  'expires_in': ttl,
+-  'resend_after': wait,
+-};
++import '../../support/registration_fixtures.dart';
+ 
+ void main() {
+   TestWidgetsFlutterBinding.ensureInitialized();
+@@ -23,22 +18,36 @@
+   late AuthApi api;
+   late AuthNotifier auth;
+   late DateTime clock;
++  var keyNumber = 0;
+   const storage = SecureStorage();
+   setUp(() {
+     resetStorageFakes();
++    keyNumber = 0;
+     clock = DateTime.utc(2026, 12, 5);
+     adapter = ScriptedAdapter();
+     dio = createDio(baseUrl: 'https://fixture.invalid', storage: storage)
+       ..httpClientAdapter = adapter;
+     api = AuthApi(dio, now: () => clock);
+-    auth = AuthNotifier(api, storage, now: () => clock);
++    auth = AuthNotifier(
++      api,
++      storage,
++      now: () => clock,
++      newRegistrationKey: () => 'fixture-registration-key-${++keyNumber}',
++    );
+   });
+   tearDown(() {
+     if (auth.mounted) auth.dispose();
+     dio.close(force: true);
+   });
+-  Future<void> register({String id = ' opaque unchanged '}) async {
+-    adapter.enqueue(202, challenge(id));
++  Map<String, dynamic> challenge(String id, {int ttl = 600, int wait = 60}) =>
++      registrationFixture(
++        clock: clock,
++        challengeId: id,
++        codeTtl: ttl,
++        wait: wait,
++      );
++  Future<void> start({int lifetime = 1800}) async {
++    adapter.enqueue(202, registrationFixture(clock: clock, lifetime: lifetime));
+     await auth.register(
+       email: ' owner@example.invalid ',
+       password: 'password',
+@@ -46,7 +55,7 @@
+     );
+   }
+ 
+-  Future<void> waitForRequest(int count) async {
++  Future<void> waitRequests(int count) async {
+     for (var i = 0; i < 100 && adapter.requests.length < count; i++) {
+       await Future<void>.delayed(Duration.zero);
+     }
+@@ -56,7 +65,7 @@
+   void limit(String code, String retry) {
+     adapter.defer().complete(
+       ResponseBody.fromString(
+-        jsonEncode({'code': code, 'error': 'safe'}),
++        jsonEncode({'code': code}),
+         429,
+         headers: {
+           Headers.contentTypeHeader: ['application/json'],
+@@ -67,289 +76,509 @@
+   }
+ 
+   test(
+-    'register 202 retains deadlines and creates no session; verify preserves zeros and opaque id',
+-    () async {
+-      await register();
+-      final pending = auth.state.pending!;
+-      expect(pending.resendAt, clock.add(const Duration(seconds: 60)));
+-      expect(pending.expiresAt, clock.add(const Duration(seconds: 600)));
++    'register automatically obtains attempt but cannot access session before verification',
++    () async {
++      await start();
++      expect(
++        auth.state.pending!.registrationToken,
++        'fixture-capability-attempt-a',
++      );
++      expect(
++        adapter.requests.single.headers['Idempotency-Key'],
++        'fixture-registration-key-1',
++      );
+       expect(await auth.hasValidSession(), isFalse);
+       expect(await storage.getToken(), isNull);
+-      adapter.enqueue(200, {'status': 'verified'});
++      expect(await storage.getEmail(), isNull);
++      expect(adapter.requests, hasLength(1));
++    },
++  );
++  test(
++    'verify sends capability and leading zeros, saves JWT and never logs in again',
++    () async {
++      await start();
++      adapter.enqueue(200, verifiedFixture(clock));
+       await auth.verifyEmail('001234');
+       expect(adapter.requests.last.data, {
+-        'email': 'owner@example.invalid',
+-        'challenge_id': ' opaque unchanged ',
++        'registration_token': 'fixture-capability-attempt-a',
++        'challenge_id': 'challenge-a',
+         'code': '001234',
+       });
+-      expect(auth.state.phase, ActivationPhase.verified);
+       expect(auth.state.pending, isNull);
+-      expect(auth.state.emailHint, 'owner@example.invalid');
+-      expect(await storage.getToken(), isNull);
++      expect(auth.state.status, AuthStatus.success);
++      expect(await auth.hasValidSession(), isTrue);
++      expect(await storage.getToken(), registrationJwt(clock));
++      expect(await storage.getEmail(), 'owner@example.invalid');
+       expect(adapter.requests.any((r) => r.path == '/auth/login'), isFalse);
+     },
+   );
+-  test(
+-    'resend is explicit, uses response values, and preserves verify budget',
+-    () async {
+-      await register();
++  test('incomplete codes never submit', () async {
++    await start();
++    for (final code in ['', '123', '12a456', '1234567']) {
++      await auth.verifyEmail(code);
++    }
++    expect(adapter.requests, hasLength(1));
++  });
++  test(
++    'ambiguous register retry reuses key; explicit new registration uses a new UUID intent',
++    () async {
++      final first = adapter.defer();
++      final request = auth.register(
++        email: 'a@b.c',
++        password: 'password',
++        onSuccess: () {},
++      );
++      await waitRequests(1);
++      first.completeError(
++        DioException(
++          requestOptions: adapter.requests.last,
++          type: DioExceptionType.receiveTimeout,
++        ),
++      );
++      await request;
++      adapter.enqueue(202, registrationFixture(clock: clock));
++      await auth.register(
++        email: 'a@b.c',
++        password: 'password',
++        onSuccess: () {},
++      );
++      expect(
++        adapter.requests[0].headers['Idempotency-Key'],
++        adapter.requests[1].headers['Idempotency-Key'],
++      );
++      adapter.enqueue(200, {'status': 'cancelled'});
++      await auth.cancelRegistration();
++      adapter.enqueue(202, registrationFixture(clock: clock, id: 'attempt-b'));
++      await auth.register(
++        email: 'a@b.c',
++        password: 'password',
++        onSuccess: () {},
++      );
++      expect(
++        adapter.requests.last.headers['Idempotency-Key'],
++        'fixture-registration-key-2',
++      );
++    },
++  );
++  test(
++    'changed credentials after failed start receive new key; no automatic registration replay',
++    () async {
++      adapter.enqueue(503, '');
++      await auth.register(
++        email: 'a@b.c',
++        password: 'password',
++        onSuccess: () {},
++      );
++      expect(adapter.requests, hasLength(1));
++      adapter.enqueue(202, registrationFixture(clock: clock));
++      await auth.register(
++        email: 'a@b.c',
++        password: 'different',
++        onSuccess: () {},
++      );
++      expect(
++        adapter.requests.last.headers['Idempotency-Key'],
++        'fixture-registration-key-2',
++      );
++    },
++  );
++
++  for (final terminal in [
++    'registration_expired',
++    'registration_cancelled',
++    'registration_superseded',
++    'registration_inactive',
++  ]) {
++    test(
++      'register timeout → $terminal → explicit submit gets new key',
++      () async {
++        final response = adapter.defer();
++        final first = auth.register(
++          email: 'a@b.c',
++          password: 'password',
++          onSuccess: () {},
++        );
++        await waitRequests(1);
++        response.completeError(
++          DioException(
++            requestOptions: adapter.requests.last,
++            type: DioExceptionType.receiveTimeout,
++          ),
++        );
++        await first;
++        adapter.enqueue(410, {'code': terminal});
++        await auth.register(
++          email: 'a@b.c',
++          password: 'password',
++          onSuccess: () {},
++        );
++        expect(
++          adapter.requests[0].headers['Idempotency-Key'],
++          adapter.requests[1].headers['Idempotency-Key'],
++        );
++        expect(auth.state.editEmail, isTrue);
++        adapter.enqueue(202, registrationFixture(clock: clock));
++        await auth.register(
++          email: 'a@b.c',
++          password: 'password',
++          onSuccess: () {},
++        );
++        expect(
++          adapter.requests.last.headers['Idempotency-Key'],
++          'fixture-registration-key-2',
++        );
++      },
++    );
++  }
++  test(
++    'uncertain register retry preserves key through rate limiting',
++    () async {
++      final response = adapter.defer();
++      final first = auth.register(
++        email: 'a@b.c',
++        password: 'password',
++        onSuccess: () {},
++      );
++      await waitRequests(1);
++      response.completeError(
++        DioException(
++          requestOptions: adapter.requests.last,
++          type: DioExceptionType.receiveTimeout,
++        ),
++      );
++      await first;
++      limit('rate_limited', '20');
++      await auth.register(
++        email: 'a@b.c',
++        password: 'password',
++        onSuccess: () {},
++      );
++      expect(auth.state.errorMessage, contains('Too many requests'));
++      clock = clock.add(const Duration(seconds: 21));
++      adapter.enqueue(202, registrationFixture(clock: clock));
++      await auth.register(
++        email: 'a@b.c',
++        password: 'password',
++        onSuccess: () {},
++      );
++      expect(
++        adapter.requests.map((r) => r.headers['Idempotency-Key']).toSet(),
++        {'fixture-registration-key-1'},
++      );
++    },
++  );
++  test(
++    'leaving a failed registration form clears its RAM retry credentials/key',
++    () async {
++      adapter.enqueue(503, '');
++      await auth.register(
++        email: 'a@b.c',
++        password: 'password',
++        onSuccess: () {},
++      );
++      auth.abandonPublicPage(verification: false);
++      await Future<void>.delayed(Duration.zero);
++      adapter.enqueue(202, registrationFixture(clock: clock));
++      await auth.register(
++        email: 'a@b.c',
++        password: 'password',
++        onSuccess: () {},
++      );
++      expect(
++        adapter.requests.last.headers['Idempotency-Key'],
++        'fixture-registration-key-2',
++      );
++    },
++  );
++  test(
++    'successful resend rotates challenge and preserves total lifetime / verify limit',
++    () async {
++      await start();
++      final original = auth.state.pending!;
+       limit('attempts_exhausted', '120');
+       await auth.verifyEmail('123456');
+-      final blocked = auth.state.pending!.verifyAt;
++      final verifyLimit = auth.state.pending!.verifyAt;
+       clock = clock.add(const Duration(seconds: 60));
+-      adapter.enqueue(202, challenge('replacement', ttl: 81, wait: 17));
+-      var success = 0;
+-      await auth.resendCode(
+-        email: 'owner@example.invalid',
+-        onSuccess: () => success++,
+-      );
+-      expect(success, 1);
+-      expect(auth.state.pending!.challengeId, 'replacement');
+-      expect(auth.state.pending!.verifyAt, blocked);
++      adapter.enqueue(
++        202,
++        registrationFixture(
++          clock: clock,
++          challengeId: 'rotated',
++          lifetime: 1740,
++          wait: 17,
++        ),
++      );
++      await auth.resendCode(onSuccess: () {});
++      expect(adapter.requests.last.data, {
++        'registration_token': original.registrationToken,
++        'challenge_id': original.challengeId,
++      });
++      expect(auth.state.pending!.challengeId, 'rotated');
++      expect(
++        auth.state.pending!.registrationEndsAt,
++        original.registrationEndsAt,
++      );
++      expect(auth.state.pending!.verifyAt, verifyLimit);
+       expect(
+         auth.state.pending!.resendAt,
+         clock.add(const Duration(seconds: 17)),
+       );
+-      expect(
+-        auth.state.pending!.expiresAt,
+-        clock.add(const Duration(seconds: 81)),
+-      );
++    },
++  );
++  test(
++    'resend network retry uses old challenge and restores current reference without extending deadline',
++    () async {
++      await start();
++      clock = clock.add(const Duration(minutes: 1));
++      final response = adapter.defer();
++      final request = auth.resendCode(onSuccess: () {});
++      await waitRequests(2);
++      response.completeError(
++        DioException(
++          requestOptions: adapter.requests.last,
++          type: DioExceptionType.connectionError,
++        ),
++      );
++      await request;
++      expect(auth.state.pending!.challengeId, 'challenge-a');
++      adapter.enqueue(
++        202,
++        registrationFixture(
++          clock: clock,
++          challengeId: 'server-current',
++          lifetime: 1740,
++          wait: 0,
++        ),
++      );
++      await auth.resendCode(onSuccess: () {});
++      expect(adapter.requests[1].data, adapter.requests[2].data);
++      expect(auth.state.pending!.challengeId, 'server-current');
++    },
++  );
++  for (final code in ['invalid_code', 'code_expired', 'challenge_superseded']) {
++    test('$code is safe and keeps current registration', () async {
++      await start();
++      final original = auth.state.pending!;
++      adapter.enqueue(code == 'challenge_superseded' ? 409 : 400, {
++        'code': code,
++        'error': 'private raw data',
++      });
+       await auth.verifyEmail('123456');
+-      expect(adapter.requests, hasLength(3));
+-      clock = clock.add(const Duration(seconds: 61));
+-      adapter.enqueue(200, {'status': 'verified'});
+-      await auth.verifyEmail('000001');
+-      expect(
+-        (adapter.requests.last.data as Map)['challenge_id'],
+-        'replacement',
+-      );
+-    },
+-  );
+-  test(
+-    'login email_unverified has no invented challenge; recovery needs explicit resend',
+-    () async {
+-      adapter.enqueue(403, {'error': 'pending', 'code': 'email_unverified'});
+-      await auth.login(
+-        email: 'owner@example.invalid',
+-        password: 'password',
+-        onSuccess: () => fail('no session'),
+-      );
+-      expect(auth.state.offerRecovery, isTrue);
++      expect(auth.state.pending!.registrationToken, original.registrationToken);
++      expect(auth.state.errorMessage, isNot(contains('private raw data')));
++      expect(await storage.getToken(), isNull);
++    });
++  }
++  for (final code in [
++    'registration_expired',
++    'registration_cancelled',
++    'registration_superseded',
++    'registration_inactive',
++    'confirmation_replay_expired',
++    'registration_invalid',
++    'registration_completed',
++    'challenge_conflict',
++  ]) {
++    test('$code clears capability and chooses safe re-entry', () async {
++      await start();
++      final status = code == 'registration_invalid'
++          ? 400
++          : code == 'registration_completed' || code == 'challenge_conflict'
++          ? 409
++          : 410;
++      adapter.enqueue(status, {'code': code});
++      await auth.verifyEmail('123456');
+       expect(auth.state.pending, isNull);
+-      expect(adapter.requests, hasLength(1));
+-      adapter.enqueue(202, challenge('recovered'));
+-      await auth.resendCode(email: 'owner@example.invalid', onSuccess: () {});
+-      expect(auth.state.pending!.challengeId, 'recovered');
+       expect(await storage.getToken(), isNull);
+-    },
+-  );
+-  test(
+-    '409 offers recovery without declaring account unverified; 401 does not',
+-    () async {
+-      adapter.enqueue(409, {'code': 'email_already_exists'});
+-      await auth.register(
+-        email: 'owner@example.invalid',
+-        password: 'password',
+-        onSuccess: () => fail('conflict'),
+-      );
+-      expect(auth.state.offerRecovery, isTrue);
++      expect(
++        auth.state.editEmail,
++        code != 'confirmation_replay_expired' &&
++            code != 'registration_completed',
++      );
++    });
++  }
++  test(
++    '429 verify and resend limits are separate; malformed Retry-After falls back safely',
++    () async {
++      await start();
++      final pending = auth.state.pending!;
++      limit('attempts_exhausted', 'invalid');
++      await auth.verifyEmail('123456');
++      expect(
++        auth.state.pending!.verifyAt,
++        clock.add(const Duration(seconds: 60)),
++      );
++      expect(auth.state.pending!.resendAt, pending.resendAt);
++      clock = clock.add(const Duration(seconds: 60));
++      limit('resend_cooldown', '19');
++      await auth.resendCode(onSuccess: () {});
++      expect(
++        auth.state.pending!.resendAt,
++        clock.add(const Duration(seconds: 19)),
++      );
++      expect(auth.state.pending!.expiresAt, pending.expiresAt);
++    },
++  );
++  test('ordinary 503/network error never cancels registration', () async {
++    await start();
++    final original = auth.state.pending!;
++    adapter.enqueue(503, '');
++    await auth.verifyEmail('123456');
++    expect(auth.state.pending!.registrationId, original.registrationId);
++    expect(auth.state.errorMessage, contains('temporarily unavailable'));
++    adapter.enqueue(200, verifiedFixture(clock));
++    await auth.verifyEmail('123456');
++    expect(auth.state.status, AuthStatus.success);
++  });
++  test(
++    'explicit cancellation clears local state before network completes, and does not erase new attempt',
++    () async {
++      await start();
++      final response = adapter.defer();
++      final cancel = auth.cancelRegistration();
+       expect(auth.state.pending, isNull);
+-      expect(auth.state.errorMessage, isNot(contains('unverified')));
+-      adapter.enqueue(401, {'code': 'invalid_credentials'});
+-      await auth.login(
+-        email: 'owner@example.invalid',
+-        password: 'wrong',
+-        onSuccess: () => fail('invalid'),
+-      );
+-      expect(auth.state.offerRecovery, isFalse);
+-      expect(
+-        auth.state.errorMessage,
+-        contains('Check your email and password'),
+-      );
+-    },
+-  );
+-  test(
+-    'invalid_code and empty 503 retain challenge and do not echo raw errors',
+-    () async {
+-      await register();
+-      final original = auth.state.pending;
+-      for (final status in [400, 503]) {
+-        adapter.enqueue(
+-          status,
+-          status == 400
+-              ? {'code': 'invalid_code', 'error': 'private details'}
+-              : '',
+-        );
+-        await auth.verifyEmail('123456');
+-        expect(auth.state.pending!.challengeId, original!.challengeId);
+-        expect(auth.state.pending!.expiresAt, original.expiresAt);
+-        expect(auth.state.errorMessage, isNot(contains('private details')));
+-      }
+-    },
+-  );
+-  test(
+-    '429 numeric, date and malformed Retry-After use operation-specific deadlines',
+-    () async {
+-      await register();
+-      final original = auth.state.pending!;
+-      for (final retry in [
+-        '13',
+-        'Sat, 05 Dec 2026 00:00:25 GMT',
+-        '-10',
+-        '999999999999999999999999',
+-      ]) {
+-        limit('rate_limited', retry);
+-        await auth.verifyEmail('123456');
+-        final expected = retry == '13'
+-            ? 13
+-            : retry.startsWith('Sat')
+-            ? DateTime.utc(2026, 12, 5, 0, 0, 25).difference(clock).inSeconds
+-            : 60;
+-        expect(
+-          auth.state.pending!.verifyAt,
+-          clock.add(Duration(seconds: expected)),
+-        );
+-        expect(auth.state.pending!.resendAt, original.resendAt);
+-        clock = clock.add(Duration(seconds: expected));
+-      }
+-      limit('resend_cooldown', '20');
+-      await auth.resendCode(
+-        email: original.email,
+-        onSuccess: () => fail('429'),
+-      );
+-      expect(
+-        auth.state.pending!.resendAt,
+-        clock.add(const Duration(seconds: 20)),
+-      );
+-      expect(auth.state.pending!.expiresAt, original.expiresAt);
+-    },
+-  );
+-  test(
+-    'failed resend retains reference/TTL; uncertain response explains recovery',
+-    () async {
+-      await register();
+-      clock = clock.add(const Duration(minutes: 1));
+-      final original = auth.state.pending!;
++      expect(auth.state.editEmail, isTrue);
++      await waitRequests(2);
++      expect(adapter.requests.last.data, {
++        'registration_token': 'fixture-capability-attempt-a',
++      });
++      adapter.enqueue(202, registrationFixture(clock: clock, id: 'new'));
++      await auth.register(
++        email: 'a@b.c',
++        password: 'password',
++        onSuccess: () {},
++      );
++      response.complete(ScriptedAdapter.reply(503, ''));
++      await cancel;
++      expect(auth.state.pending!.registrationId, 'new');
++    },
++  );
++  test(
++    'failed cancellation still clears RAM attempt with a safe message',
++    () async {
++      await start();
+       adapter.enqueue(503, '');
+-      await auth.resendCode(
+-        email: original.email,
+-        onSuccess: () => fail('503'),
+-      );
+-      expect(auth.state.pending, same(original));
+-      dio.interceptors.add(
+-        InterceptorsWrapper(
+-          onRequest: (r, h) => h.reject(
+-            DioException(
+-              requestOptions: r,
+-              type: DioExceptionType.receiveTimeout,
+-            ),
++      await auth.cancelRegistration();
++      expect(auth.state.pending, isNull);
++      expect(auth.state.errorMessage, contains('could not be confirmed'));
++    },
++  );
++  test('total expiry fences late verify and blocks JWT publication', () async {
++    await start(lifetime: 2);
++    final response = adapter.defer();
++    final verify = auth.verifyEmail('123456');
++    await waitRequests(2);
++    clock = clock.add(const Duration(seconds: 3));
++    auth.checkRegistrationExpiry();
++    response.complete(ScriptedAdapter.reply(200, verifiedFixture(clock)));
++    await verify;
++    expect(auth.state.pending, isNull);
++    expect(auth.state.editEmail, isTrue);
++    expect(await storage.getToken(), isNull);
++  });
++  test(
++    'late register after cancel is discarded and its own capability is cancelled',
++    () async {
++      final response = adapter.defer();
++      final old = auth.register(
++        email: 'old@b.c',
++        password: 'password',
++        onSuccess: () => fail('stale callback'),
++      );
++      await waitRequests(1);
++      auth.cancelActivation(editEmail: true);
++      adapter.enqueue(202, registrationFixture(clock: clock, id: 'new'));
++      await auth.register(
++        email: 'new@b.c',
++        password: 'password',
++        onSuccess: () {},
++      );
++      adapter.enqueue(200, {'status': 'cancelled'});
++      response.complete(
++        ScriptedAdapter.reply(
++          202,
++          registrationFixture(clock: clock, id: 'old'),
++        ),
++      );
++      await old;
++      await waitRequests(3);
++      expect(auth.state.pending!.registrationId, 'new');
++      expect(adapter.requests.last.data, {
++        'registration_token': 'fixture-capability-old',
++      });
++    },
++  );
++  for (final resend in [false, true]) {
++    test(
++      'late ${resend ? 'resend' : 'verify'} after cancellation cannot affect replacement',
++      () async {
++        await start();
++        clock = clock.add(const Duration(minutes: 1));
++        final response = adapter.defer();
++        final old = resend
++            ? auth.resendCode(onSuccess: () => fail('stale resend'))
++            : auth.verifyEmail('123456');
++        await waitRequests(2);
++        adapter.enqueue(200, {'status': 'cancelled'});
++        await auth.cancelRegistration();
++        adapter.enqueue(202, registrationFixture(clock: clock, id: 'new'));
++        await auth.register(
++          email: 'new@b.c',
++          password: 'password',
++          onSuccess: () {},
++        );
++        response.complete(
++          ScriptedAdapter.reply(
++            resend ? 202 : 200,
++            resend
++                ? registrationFixture(clock: clock, challengeId: 'old-rotated')
++                : verifiedFixture(clock),
+           ),
+-        ),
+-      );
+-      await auth.resendCode(
+-        email: original.email,
+-        onSuccess: () => fail('timeout'),
+-      );
+-      expect(auth.state.pending, same(original));
+-      expect(auth.state.errorMessage, contains('may have been processed'));
+-    },
+-  );
+-  test(
+-    'registration timeout is never retried and offers sign in / resend',
+-    () async {
+-      dio.interceptors.add(
+-        InterceptorsWrapper(
+-          onRequest: (r, h) => h.reject(
+-            DioException(
+-              requestOptions: r,
+-              type: DioExceptionType.connectionError,
+-            ),
+-          ),
+-        ),
+-      );
+-      await auth.register(
+-        email: 'owner@example.invalid',
+-        password: 'password',
+-        onSuccess: () => fail('network'),
+-      );
+-      expect(auth.state.offerRecovery, isTrue);
+-      expect(auth.state.errorMessage, contains('may have completed'));
+-      expect(auth.state.pending, isNull);
+-    },
+-  );
+-  test(
+-    'double submit and conflicting verify/resend send only one request',
+-    () async {
+-      await register();
++        );
++        await old;
++        expect(auth.state.pending!.registrationId, 'new');
++        expect(await storage.getToken(), isNull);
++      },
++    );
++  }
++  test(
++    'double presses and conflicting verify/resend issue only one request',
++    () async {
++      await start();
+       clock = clock.add(const Duration(minutes: 1));
+       final response = adapter.defer();
+       final first = auth.verifyEmail('123456');
+       await auth.verifyEmail('123456');
+-      await auth.resendCode(
+-        email: 'owner@example.invalid',
+-        onSuccess: () => fail('busy'),
+-      );
+-      await waitForRequest(2);
+-      response.complete(ScriptedAdapter.reply(200, {'status': 'verified'}));
++      await auth.resendCode(onSuccess: () => fail('busy'));
++      await waitRequests(2);
++      response.complete(ScriptedAdapter.reply(400, {'code': 'invalid_code'}));
+       await first;
+       expect(adapter.requests, hasLength(2));
+     },
+   );
+-  test(
+-    'cancel/re-edit fences late registration, resend and verification replies',
+-    () async {
+-      final response = adapter.defer();
+-      var callbacks = 0;
+-      final first = auth.register(
+-        email: 'old@example.invalid',
+-        password: 'password',
+-        onSuccess: () => callbacks++,
+-      );
+-      await waitForRequest(1);
+-      auth.cancelActivation(editEmail: true, email: 'new@example.invalid');
+-      response.complete(ScriptedAdapter.reply(202, challenge('old')));
+-      await first;
+-      expect(callbacks, 0);
+-      expect(auth.state.pending, isNull);
+-      expect(auth.state.emailHint, 'new@example.invalid');
+-      await register();
+-      clock = clock.add(const Duration(minutes: 1));
+-      final resend = adapter.defer();
+-      final sending = auth.resendCode(
+-        email: 'owner@example.invalid',
+-        onSuccess: () => callbacks++,
+-      );
+-      await waitForRequest(3);
+-      auth.cancelActivation();
+-      resend.complete(ScriptedAdapter.reply(202, challenge('stale')));
+-      await sending;
+-      expect(callbacks, 0);
+-      expect(auth.state.pending, isNull);
+-      await register();
+-      final verify = adapter.defer();
+-      final verifying = auth.verifyEmail('123456');
+-      await waitForRequest(5);
+-      auth.cancelActivation();
+-      verify.complete(ScriptedAdapter.reply(200, {'status': 'verified'}));
+-      await verifying;
+-      expect(auth.state.phase, ActivationPhase.input);
+-    },
+-  );
+-  test('dispose suppresses late response and callback', () async {
+-    final response = adapter.defer();
+-    final request = auth.register(
+-      email: 'owner@example.invalid',
++  test('cold restart has no registration state or persisted secret', () async {
++    await start();
++    auth.dispose();
++    auth = AuthNotifier(api, storage, now: () => clock);
++    expect(auth.state.pending, isNull);
++    expect(await storage.getEmail(), isNull);
++    expect(await storage.getToken(), isNull);
++    expect(await auth.hasValidSession(), isFalse);
++  });
++  test('login email_unverified never invokes email-only resend', () async {
++    adapter.enqueue(403, {'code': 'email_unverified'});
++    await auth.login(
++      email: 'pending@b.c',
+       password: 'password',
+-      onSuccess: () => fail('disposed'),
++      onSuccess: () => fail('pending'),
+     );
+-    await waitForRequest(1);
+-    auth.dispose();
+-    response.complete(ScriptedAdapter.reply(202, challenge('late')));
+-    await request;
+-    expect(await storage.getToken(), isNull);
++    expect(auth.state.offerRecovery, isTrue);
++    expect(auth.state.pending, isNull);
++    await auth.resendCode(onSuccess: () => fail('no capability'));
++    expect(adapter.requests, hasLength(1));
+   });
+   test(
+-    'all public auth errors strip stale Bearer without logout, refresh or replay',
++    'all activation operations strip stale Bearer without logout, refresh or replay',
+     () async {
+       await storage.saveToken('old-session');
+       for (final path in [
+@@ -357,63 +586,152 @@
+         '/auth/login',
+         '/auth/verify-email',
+         '/auth/resend-code',
++        '/auth/cancel-registration',
+       ]) {
+-        for (final status in [400, 401, 403, 429, 503]) {
++        for (final status in [400, 401, 403, 410, 429, 503]) {
+           adapter.enqueue(status, '');
+           await expectLater(
+-            dio.post(
+-              path,
+-              data: {},
+-              options: Options(headers: {'Authorization': 'Bearer injected'}),
+-            ),
++            dio.post(path, data: {}),
+             throwsA(isA<DioException>()),
+           );
+           expect(adapter.requests.last.headers['Authorization'], isNull);
+           expect(await storage.getToken(), 'old-session');
+         }
+       }
+-      expect(adapter.requests, hasLength(20));
++      expect(adapter.requests, hasLength(30));
+       expect(adapter.requests.any((r) => r.path == '/auth/refresh'), isFalse);
+     },
+   );
+-  test('malformed challenges and verification payloads fail closed', () async {
+-    for (final body in [
+-      {},
+-      {'challenge_id': 'x', 'expires_in': -1, 'resend_after': 60},
+-      {'challenge_id': 4, 'expires_in': 600, 'resend_after': 60},
+-    ]) {
+-      adapter.enqueue(202, body);
++  test(
++    'DTO rejects old email-only response, missing JWT type, or malformed deadline',
++    () async {
++      for (final body in [
++        {},
++        {'challenge_id': 'old', 'expires_in': 600, 'resend_after': 60},
++        {
++          ...registrationFixture(clock: clock),
++          'registration_expires_at': '2026-12-05',
++        },
++      ]) {
++        adapter.enqueue(202, body);
++        await expectLater(
++          api.register(
++            const RegisterRequest(email: 'a@b.c', password: 'password'),
++            idempotencyKey: 'fixture-registration-key',
++          ),
++          throwsA(isA<ApiFailure>()),
++        );
++      }
++      adapter.enqueue(200, {
++        'status': 'verified',
++        'token': registrationJwt(clock),
++      });
+       await expectLater(
+-        api.register(
+-          const RegisterRequest(email: 'a@b.c', password: 'password'),
++        api.verifyEmail(
++          registrationToken: 'cap',
++          challengeId: 'ref',
++          code: '000001',
+         ),
+         throwsA(isA<ApiFailure>()),
+       );
+-    }
+-    adapter.enqueue(200, {'token': 'unexpected'});
+-    await expectLater(
+-      api.verifyEmail(email: 'a@b.c', challengeId: 'ref', code: '000001'),
+-      throwsA(isA<ApiFailure>()),
++    },
++  );
++  for (final newer in [false, true]) {
++    test(
++      'cancel verification during OS JWT write rolls back and preserves newer session=$newer',
++      () async {
++        final secrets = _BlockingTokenWrite();
++        final guarded = SecureStorage(
++          secrets: secrets,
++          preferences: _EmptyPreferences(),
++          namespace: 'verify-write-$newer',
++        );
++        final notifier = AuthNotifier(api, guarded, now: () => clock);
++        addTearDown(notifier.dispose);
++        adapter.enqueue(202, registrationFixture(clock: clock));
++        await notifier.register(
++          email: 'a@b.c',
++          password: 'password',
++          onSuccess: () {},
++        );
++        adapter.enqueue(200, verifiedFixture(clock));
++        final verify = notifier.verifyEmail('000001');
++        await secrets.started.future;
++        adapter.enqueue(200, {'status': 'cancelled'});
++        await notifier.cancelRegistration();
++        final next = newer
++            ? guarded.saveToken('newer-session')
++            : Future<void>.value();
++        secrets.release.complete();
++        await verify;
++        await next;
++        expect(await guarded.getToken(), newer ? 'newer-session' : null);
++        expect(notifier.state.pending, isNull);
++        expect(notifier.state.status, isNot(AuthStatus.success));
++      },
+     );
+-  });
+-  test(
+-    'change email rejection is safe and never changes local email',
+-    () async {
+-      await storage.saveEmail('old@example.invalid');
+-      adapter.enqueue(409, {'code': 'email_change_requires_verification'});
+-      await expectLater(
+-        api.changeEmail('new@example.invalid'),
+-        throwsA(
+-          isA<AuthFailure>().having(
+-            (e) => e.message,
+-            'message',
+-            'Changing your email is temporarily unavailable.',
+-          ),
++  }
++
++  test(
++    'lost verify response retries exact capability/challenge/code and receives JWT without login',
++    () async {
++      await start();
++      final response = adapter.defer();
++      final first = auth.verifyEmail('001234');
++      await waitRequests(2);
++      response.completeError(
++        DioException(
++          requestOptions: adapter.requests.last,
++          type: DioExceptionType.receiveTimeout,
+         ),
+       );
+-      expect(await storage.getEmail(), 'old@example.invalid');
+-    },
+-  );
++      await first;
++      expect(auth.state.pending, isNotNull);
++      expect(await storage.getToken(), isNull);
++      expect(adapter.requests, hasLength(2));
++      adapter.enqueue(200, verifiedFixture(clock));
++      await auth.verifyEmail('001234');
++      expect(adapter.requests[1].data, adapter.requests[2].data);
++      expect(await storage.getToken(), registrationJwt(clock));
++      expect(adapter.requests.any((r) => r.path == '/auth/login'), isFalse);
++    },
++  );
++  for (final dispose in [false, true]) {
++    test(
++      'verification OS write after ${dispose ? 'dispose' : 'total expiry'} cannot publish JWT',
++      () async {
++        final secrets = _BlockingTokenWrite();
++        final guarded = SecureStorage(
++          secrets: secrets,
++          preferences: _EmptyPreferences(),
++          namespace: 'expiry-write-$dispose',
++        );
++        final notifier = AuthNotifier(api, guarded, now: () => clock);
++        addTearDown(() {
++          if (notifier.mounted) notifier.dispose();
++        });
++        adapter.enqueue(202, registrationFixture(clock: clock, lifetime: 2));
++        await notifier.register(
++          email: 'a@b.c',
++          password: 'password',
++          onSuccess: () {},
++        );
++        adapter.enqueue(200, verifiedFixture(clock));
++        final verification = notifier.verifyEmail('001234');
++        await secrets.started.future;
++        if (dispose) {
++          notifier.dispose();
++        } else {
++          clock = clock.add(const Duration(seconds: 3));
++          notifier.checkRegistrationExpiry();
++        }
++        secrets.release.complete();
++        await verification;
++        expect(await guarded.getToken(), isNull);
++        expect(await guarded.getEmail(), isNull);
++      },
++    );
++  }
+   for (final newerLogin in [false, true]) {
+     test(
+       'cancel during OS token write rolls back without deleting newer login=$newerLogin',
+diff --git a/test/features/auth/email_activation_screen_test.dart b/test/features/auth/email_activation_screen_test.dart
+--- a/test/features/auth/email_activation_screen_test.dart
++++ b/test/features/auth/email_activation_screen_test.dart
+@@ -9,15 +9,22 @@
+ import 'package:flutter_riverpod/flutter_riverpod.dart';
+ import 'package:flutter_test/flutter_test.dart';
+ import 'package:go_router/go_router.dart';
++import 'package:dict_ai/features/record/presentation/record_notifier.dart';
+ import '../../support/fakes.dart';
+-
+-const _challenge = {
+-  'challenge_id': 'opaque-first',
+-  'expires_in': 71,
+-  'resend_after': 9,
+-};
++import '../../support/registration_fixtures.dart';
++
+ Finder field(String name) => find.byKey(ValueKey('auth-field-$name'));
+ Finder get codeField => find.byKey(const ValueKey('verification-code'));
++
++class _NoNativeRecord extends RecordNotifier {
++  _NoNativeRecord()
++    : super(
++        captureFactory: (_) => throw StateError('No capture in auth tests'),
++        session: () async => throw StateError('No uploads in auth tests'),
++      );
++  @override
++  Future<void> refreshDevices() async {}
++}
+ 
+ void main() {
+   late DateTime clock;
+@@ -40,6 +47,7 @@
+     await tester.binding.setSurfaceSize(Size(width, 812));
+     container = ProviderContainer(
+       overrides: [
++        recordNotifierProvider.overrideWith((ref) => _NoNativeRecord()),
+         appConfigProvider.overrideWithValue(
+           AppConfig.parse(apiBaseUrl: 'https://fixture.invalid'),
+         ),
+@@ -58,10 +66,12 @@
+     adapter = ScriptedAdapter();
+     final dio = container.read(dioProvider)..httpClientAdapter = adapter;
+     router = container.read(routerProvider)..go(route);
++    final thisRouter = router;
++    final thisContainer = container;
+     addTearDown(() async {
+       await tester.pumpWidget(const SizedBox.shrink());
+-      router.dispose();
+-      container.dispose();
++      thisRouter.dispose();
++      thisContainer.dispose();
+       dio.close(force: true);
+       await tester.binding.setSurfaceSize(null);
+     });
+@@ -92,130 +102,207 @@
+     await tester.pumpAndSettle();
+   }
+ 
+-  Future<void> signup(WidgetTester tester) async {
++  Future<void> signup(WidgetTester tester, {int lifetime = 1800}) async {
+     await tap(tester, find.text('Sign Up'));
+     await tester.enterText(field('Email'), 'new@example.invalid');
+     await tester.enterText(field('Password'), 'password123');
+     await tester.enterText(field('Confirm Password'), 'password123');
+-    adapter.enqueue(202, _challenge);
++    adapter.enqueue(
++      202,
++      registrationFixture(
++        clock: clock,
++        codeTtl: 71,
++        wait: 9,
++        lifetime: lifetime,
++      ),
++    );
+     await tap(tester, find.text('Create Account'));
+     expect(router.routeInformationProvider.value.uri.path, '/verify-email');
+   }
+ 
+-  testWidgets(
+-    'register 202 opens verification; pasted leading zeros verify then sign in without session',
++  Future<void> confirmCancel(WidgetTester tester) async {
++    await tap(tester, find.text('Cancel registration').first);
++    expect(find.text('Cancel registration?'), findsOneWidget);
++    adapter.enqueue(200, {'status': 'cancelled'});
++    await tap(tester, find.text('Cancel registration').last);
++    expect(router.routeInformationProvider.value.uri.path, '/login');
++  }
++
++  testWidgets(
++    'register 202 opens verification automatically with first cooldown and no session',
+     (tester) async {
+       await mount(tester);
+       await signup(tester);
+       expect(find.text('Verify your email'), findsOneWidget);
++      expect(find.byIcon(Icons.mark_email_unread_rounded), findsOneWidget);
+       expect(find.text('new@example.invalid'), findsOneWidget);
++      expect(find.text('Resend code in 00:09'), findsOneWidget);
++      expect(adapter.requests, hasLength(1));
++      expect(await const SecureStorage().getToken(), isNull);
++      expect(await const SecureStorage().getEmail(), isNull);
++      expect(
++        tester.widget<ElevatedButton>(find.byType(ElevatedButton)).onPressed,
++        isNull,
++      );
++    },
++  );
++  testWidgets(
++    'numeric paste preserves leading zeros; only full code enables verify; success goes straight to Record',
++    (tester) async {
++      await mount(tester);
++      await signup(tester);
+       final input = tester.widget<TextField>(codeField);
+       expect(input.keyboardType, TextInputType.number);
+       expect(input.autofillHints, contains(AutofillHints.oneTimeCode));
+-      await tester.enterText(codeField, '001234');
+-      adapter.enqueue(200, {'status': 'verified'});
++      await tester.enterText(codeField, '001');
++      await tester.pump();
++      expect(
++        tester.widget<ElevatedButton>(find.byType(ElevatedButton)).onPressed,
++        isNull,
++      );
++      await tester.enterText(codeField, '00a1234');
++      await tester.pump();
++      expect(tester.widget<TextField>(codeField).controller!.text, '001234');
++      expect(
++        tester.widget<ElevatedButton>(find.byType(ElevatedButton)).onPressed,
++        isNotNull,
++      );
++      adapter.enqueue(200, verifiedFixture(clock));
++      adapter.enqueue(200, {
++        'data': [],
++        'pagination': {'page': 1, 'limit': 20, 'total': 0, 'total_pages': 0},
++      });
+       await tap(tester, find.text('Verify email'));
+-      expect(adapter.requests.last.data, {
+-        'email': 'new@example.invalid',
+-        'challenge_id': 'opaque-first',
+-        'code': '001234',
+-      });
+-      expect(router.routeInformationProvider.value.uri.path, '/login');
+-      expect(find.text('Email verified. Please sign in.'), findsOneWidget);
+-      expect(
+-        tester.widget<TextField>(field('Email')).controller!.text,
+-        'new@example.invalid',
+-      );
+-      expect(
+-        tester.widget<TextField>(field('Password')).controller!.text,
+-        isEmpty,
+-      );
+-      expect(container.read(authNotifierProvider).pending, isNull);
+-      expect(await const SecureStorage().getToken(), isNull);
+-      expect(adapter.requests.map((r) => r.path), [
+-        '/auth/register',
+-        '/auth/verify-email',
+-      ]);
+-    },
+-  );
+-  testWidgets(
+-    'successful resend clears code and replaces challenge; failure preserves typed code',
+-    (tester) async {
+-      await mount(tester);
+-      await signup(tester);
++      expect(router.routeInformationProvider.value.uri.path, '/record');
++      expect(await const SecureStorage().getToken(), registrationJwt(clock));
++      expect(container.read(authNotifierProvider).pending, isNull);
++      expect(
++        adapter.requests
++            .where((r) => r.path.startsWith('/auth/'))
++            .map((r) => r.path),
++        ['/auth/register', '/auth/verify-email'],
++      );
++      expect((adapter.requests[1].data as Map)['code'], '001234');
++    },
++  );
++  testWidgets('wrong and expired code keep form and offer retry/resend', (
++    tester,
++  ) async {
++    await mount(tester);
++    await signup(tester);
++    await tester.enterText(codeField, '000001');
++    for (final code in ['invalid_code', 'code_expired']) {
++      adapter.enqueue(400, {'code': code});
++      await tap(tester, find.text('Verify email'));
++      expect(router.routeInformationProvider.value.uri.path, '/verify-email');
++      expect(tester.widget<TextField>(codeField).controller!.text, '000001');
++    }
++    expect(
++      find.text('This code has expired. Request a new code.'),
++      findsOneWidget,
++    );
++  });
++  testWidgets(
++    'resend uses capability/current challenge, clears old code, updates mm:ss, keeps total deadline',
++    (tester) async {
++      await mount(tester);
++      await signup(tester);
++      final end = container
++          .read(authNotifierProvider)
++          .pending!
++          .registrationEndsAt;
+       await tester.enterText(codeField, '000001');
+       clock = clock.add(const Duration(seconds: 9));
+       await tester.pump(const Duration(seconds: 1));
++      adapter.enqueue(
++        202,
++        registrationFixture(
++          clock: clock,
++          challengeId: 'rotated',
++          lifetime: 1791,
++          wait: 59,
++        ),
++      );
++      await tap(tester, find.text('Resend code'));
++      expect(adapter.requests.last.data, {
++        'registration_token': 'fixture-capability-attempt-a',
++        'challenge_id': 'challenge-a',
++      });
++      expect(tester.widget<TextField>(codeField).controller!.text, isEmpty);
++      expect(find.text('Resend code in 00:59'), findsOneWidget);
++      expect(
++        container.read(authNotifierProvider).pending!.registrationEndsAt,
++        end,
++      );
++      expect(
++        find.textContaining('A new code has been requested'),
++        findsOneWidget,
++      );
++    },
++  );
++  testWidgets(
++    'network resend failure retains code/current reference and permits safe retry',
++    (tester) async {
++      await mount(tester);
++      await signup(tester);
++      clock = clock.add(const Duration(seconds: 9));
++      await tester.pump(const Duration(seconds: 1));
++      await tester.enterText(codeField, '000001');
+       adapter.enqueue(503, '');
+       await tap(tester, find.text('Resend code'));
+       expect(tester.widget<TextField>(codeField).controller!.text, '000001');
+-      adapter.enqueue(202, {
+-        'challenge_id': 'opaque-second',
+-        'expires_in': 81,
+-        'resend_after': 14,
+-      });
+-      await tap(tester, find.text('Resend code'));
+-      expect(tester.widget<TextField>(codeField).controller!.text, isEmpty);
+-      expect(find.text('Resend code in 14s'), findsOneWidget);
+-      await tester.enterText(codeField, '000002');
+-      adapter.enqueue(400, {'code': 'invalid_code'});
+-      await tap(tester, find.text('Verify email'));
+-      expect(
+-        (adapter.requests.last.data as Map)['challenge_id'],
+-        'opaque-second',
+-      );
+-      expect(find.textContaining('This code is invalid'), findsOneWidget);
+-    },
+-  );
+-  testWidgets(
+-    'login unverified requests code only on explicit action; wrong credentials stay ordinary',
+-    (tester) async {
+-      await mount(tester);
+-      await tester.enterText(field('Email'), 'pending@example.invalid');
+-      await tester.enterText(field('Password'), 'password');
+-      adapter.enqueue(401, {'code': 'invalid_credentials'});
+-      await tap(tester, find.byType(ElevatedButton));
+-      expect(container.read(authNotifierProvider).offerRecovery, isFalse);
+-      adapter.enqueue(403, {'code': 'email_unverified'});
+-      await tap(tester, find.byType(ElevatedButton));
++      expect(
++        container.read(authNotifierProvider).pending!.challengeId,
++        'challenge-a',
++      );
++      expect(find.text('Resend code'), findsOneWidget);
++    },
++  );
++  testWidgets(
++    'cancel requires confirmation; keep registering sends no request; confirm returns empty Sign Up',
++    (tester) async {
++      await mount(tester);
++      await signup(tester);
++      await tap(tester, find.text('Cancel registration'));
++      await tap(tester, find.text('Keep registering'));
++      expect(adapter.requests, hasLength(1));
++      expect(find.text('Verify your email'), findsOneWidget);
++      await confirmCancel(tester);
++      expect(find.text('Create Account'), findsOneWidget);
++      expect(
++        tester.widget<TextField>(field('Password')).controller!.text,
++        isEmpty,
++      );
++      expect(container.read(authNotifierProvider).pending, isNull);
++      expect(adapter.requests.last.path, '/auth/cancel-registration');
++    },
++  );
++  testWidgets(
++    'system back offers cancellation and keeps attempt when declined',
++    (tester) async {
++      await mount(tester);
++      await signup(tester);
++      final back = tester.binding.handlePopRoute();
++      await tester.pumpAndSettle();
++      expect(find.text('Cancel registration?'), findsOneWidget);
++      await tap(tester, find.text('Keep registering'));
++      await back;
++      expect(container.read(authNotifierProvider).pending, isNotNull);
++      expect(adapter.requests, hasLength(1));
++      final cancelBack = tester.binding.handlePopRoute();
++      await tester.pumpAndSettle();
++      adapter.enqueue(200, {'status': 'cancelled'});
++      await tap(tester, find.text('Cancel registration').last);
++      await cancelBack;
+       expect(router.routeInformationProvider.value.uri.path, '/login');
+       expect(container.read(authNotifierProvider).pending, isNull);
+-      expect(adapter.requests, hasLength(2));
+-      adapter.enqueue(202, _challenge);
+-      await tap(tester, find.text('Request verification code'));
+-      expect(adapter.requests.last.path, '/auth/resend-code');
+-      expect(find.text('Verify your email'), findsOneWidget);
+-      expect(find.text('pending@example.invalid'), findsOneWidget);
+-      expect(await const SecureStorage().getToken(), isNull);
+-    },
+-  );
+-  testWidgets(
+-    '409 gives generic sign in and resend options without pending assumption',
+-    (tester) async {
+-      await mount(tester);
+-      await tap(tester, find.text('Sign Up'));
+-      await tester.enterText(field('Email'), 'existing@example.invalid');
+-      await tester.enterText(field('Password'), 'password');
+-      await tester.enterText(field('Confirm Password'), 'password');
+-      adapter.enqueue(409, {'code': 'email_already_exists'});
+-      await tap(tester, find.text('Create Account'));
+-      expect(container.read(authNotifierProvider).pending, isNull);
+-      expect(find.textContaining('unverified'), findsNothing);
+-      expect(find.text('Request verification code'), findsOneWidget);
+-      expect(find.text('Back to Sign In'), findsOneWidget);
+-      await tap(tester, find.text('Back to Sign In'));
+-      expect(
+-        tester.widget<TextField>(field('Email')).controller!.text,
+-        'existing@example.invalid',
+-      );
+-    },
+-  );
+-  testWidgets(
+-    'resume recomputes deadlines and expiration never sends or authorizes',
+-    (tester) async {
+-      await mount(tester);
+-      await signup(tester);
+-      expect(find.text('Resend code in 9s'), findsOneWidget);
++    },
++  );
++  testWidgets(
++    'background/resume keeps attempt and recomputes cooldown without sending/cancelling',
++    (tester) async {
++      await mount(tester);
++      await signup(tester);
+       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+@@ -224,56 +311,95 @@
+       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+       await tester.pumpAndSettle();
++      expect(find.text('Verify your email'), findsOneWidget);
+       expect(find.text('Resend code'), findsOneWidget);
+-      expect(find.textContaining('may have expired'), findsOneWidget);
+-      expect(adapter.requests, hasLength(1));
+-      expect(
+-        await container.read(authNotifierProvider.notifier).hasValidSession(),
+-        isFalse,
+-      );
+-      await tester.enterText(codeField, '000000');
+-      adapter.enqueue(400, {'code': 'invalid_code'});
+-      await tap(tester, find.text('Verify email'));
+-      expect(adapter.requests.last.path, '/auth/verify-email');
+-    },
+-  );
+-  testWidgets(
+-    'edit email clears challenge/password and pending cannot open protected routes',
++      expect(adapter.requests, hasLength(1));
++      expect(await const SecureStorage().getToken(), isNull);
++    },
++  );
++  testWidgets(
++    'total expiry returns new Sign Up with no capability or session',
++    (tester) async {
++      await mount(tester);
++      await signup(tester, lifetime: 2);
++      clock = clock.add(const Duration(seconds: 3));
++      await tester.pump(const Duration(seconds: 3));
++      await tester.pumpAndSettle();
++      expect(router.routeInformationProvider.value.uri.path, '/login');
++      expect(find.text('Create Account'), findsOneWidget);
++      expect(
++        find.text('Your registration has expired. Sign up again.'),
++        findsOneWidget,
++      );
++      expect(container.read(authNotifierProvider).pending, isNull);
++      expect(adapter.requests, hasLength(1));
++    },
++  );
++  testWidgets(
++    'cold launch never restores pending registration or sends email-only recovery',
+     (tester) async {
+       await mount(tester);
+       await signup(tester);
+       await tester.enterText(codeField, '123456');
+-      await tap(tester, find.text('Edit email'));
++      await tester.pumpWidget(const SizedBox.shrink());
++      await tester.pump();
++      await mount(tester);
++      expect(router.routeInformationProvider.value.uri.path, '/login');
++      expect(find.text('Verify your email'), findsNothing);
++      expect(find.text('Sign In'), findsNWidgets(2));
++      expect(adapter.requests, isEmpty);
++      expect(container.read(authNotifierProvider).pending, isNull);
++      expect(find.text('Request verification code'), findsNothing);
++    },
++  );
++  testWidgets(
++    'new registration with same email after cancel starts a fresh key',
++    (tester) async {
++      await mount(tester);
++      await signup(tester);
++      final old = adapter.requests.first.headers['Idempotency-Key'];
++      await confirmCancel(tester);
++      await signup(tester);
++      expect(adapter.requests.last.headers['Idempotency-Key'], isNot(old));
++      expect(find.text('Verify your email'), findsOneWidget);
++    },
++  );
++  testWidgets(
++    'unverified login offers new Sign Up without separate first-code request',
++    (tester) async {
++      await mount(tester);
++      await tester.enterText(field('Email'), 'pending@example.invalid');
++      await tester.enterText(field('Password'), 'password');
++      adapter.enqueue(403, {'code': 'email_unverified'});
++      await tap(tester, find.byType(ElevatedButton));
++      expect(find.text('Sign up again'), findsOneWidget);
++      expect(find.text('Request verification code'), findsNothing);
++      await tap(tester, find.text('Sign up again'));
+       expect(find.text('Create Account'), findsOneWidget);
+-      expect(
+-        tester.widget<TextField>(field('Email')).controller!.text,
+-        'new@example.invalid',
+-      );
+-      expect(
+-        tester.widget<TextField>(field('Password')).controller!.text,
+-        isEmpty,
+-      );
+-      expect(container.read(authNotifierProvider).pending, isNull);
+-      adapter.enqueue(202, _challenge);
+-      await tester.enterText(field('Password'), 'password');
+-      await tester.enterText(field('Confirm Password'), 'password');
+-      await tap(tester, find.text('Create Account'));
++      expect(adapter.requests, hasLength(1));
++    },
++  );
++  testWidgets(
++    'protected navigation while pending requires confirmed cancellation and never opens data',
++    (tester) async {
++      await mount(tester);
++      await signup(tester);
+       router.go('/workspaces');
+       await tester.pumpAndSettle();
+-      expect(router.routeInformationProvider.value.uri.path, '/login');
+-      expect(container.read(authNotifierProvider).pending, isNull);
+-      expect(adapter.requests, hasLength(2));
+-    },
+-  );
+-  testWidgets(
+-    'late verify after leaving cannot return success; double presses conflict guarded',
+-    (tester) async {
+-      await mount(tester);
+-      await signup(tester);
+-      clock = clock.add(const Duration(seconds: 10));
+-      await tester.pump(const Duration(seconds: 1));
++      expect(find.text('Cancel registration?'), findsOneWidget);
++      await tap(tester, find.text('Keep registering'));
++      expect(router.routeInformationProvider.value.uri.path, '/verify-email');
++      expect(adapter.requests, hasLength(1));
++    },
++  );
++  testWidgets(
++    'cancel during verification rejects late success and remains signed out',
++    (tester) async {
++      await mount(tester);
++      await signup(tester);
+       await tester.enterText(codeField, '123456');
+       final response = adapter.defer();
++      await tester.pumpAndSettle();
+       await tester.ensureVisible(find.text('Verify email'));
+       await tester.tap(find.text('Verify email'));
+       await tester.pump();
+@@ -281,49 +407,32 @@
+         tester.widget<ElevatedButton>(find.byType(ElevatedButton)).onPressed,
+         isNull,
+       );
+-      expect(
+-        tester
+-            .widget<TextButton>(
+-              find
+-                      .widgetWithText(TextButton, 'Requesting code…')
+-                      .evaluate()
+-                      .isEmpty
+-                  ? find.widgetWithText(TextButton, 'Resend code')
+-                  : find.widgetWithText(TextButton, 'Requesting code…'),
+-            )
+-            .onPressed,
+-        isNull,
+-      );
+-      router.go('/login');
+-      await tester.pumpAndSettle();
+-      response.complete(ScriptedAdapter.reply(200, {'status': 'verified'}));
+-      await tester.pumpAndSettle();
+-      expect(container.read(authNotifierProvider).phase, ActivationPhase.input);
+-      expect(find.text('Email verified. Please sign in.'), findsNothing);
+-      expect(adapter.requests, hasLength(2));
+-      await tester.pump(const Duration(minutes: 2));
+-      expect(tester.takeException(), isNull);
+-    },
+-  );
+-  testWidgets(
+-    'direct verification route after restart returns Sign In without request',
+-    (tester) async {
+-      await mount(tester, route: '/verify-email');
++      await confirmCancel(tester);
++      response.complete(ScriptedAdapter.reply(200, verifiedFixture(clock)));
++      await tester.pumpAndSettle();
+       expect(router.routeInformationProvider.value.uri.path, '/login');
+-      expect(adapter.requests, isEmpty);
+-      expect(find.text('Request verification code'), findsOneWidget);
+-    },
+-  );
+-  testWidgets('320px large text and keyboard can reach activation controls', (
++      expect(await const SecureStorage().getToken(), isNull);
++      expect(container.read(authNotifierProvider).pending, isNull);
++    },
++  );
++  testWidgets('direct verify link after cold start returns Sign In', (
+     tester,
+   ) async {
+-    await mount(tester, width: 320, scale: 2, keyboard: 280);
+-    await signup(tester);
+-    await tester.ensureVisible(codeField);
+-    await tester.enterText(codeField, '000001');
+-    await tester.ensureVisible(find.text('Edit email'));
+-    expect(tester.takeException(), isNull);
+-    await tap(tester, find.text('Back to Sign In'));
+-    expect(find.text('Sign In'), findsNWidgets(2));
++    await mount(tester, route: '/verify-email');
++    expect(router.routeInformationProvider.value.uri.path, '/login');
++    expect(adapter.requests, isEmpty);
+   });
++  testWidgets(
++    '320px large text and keyboard keep full code and cancellation controls reachable',
++    (tester) async {
++      await mount(tester, width: 320, scale: 2, keyboard: 280);
++      await signup(tester);
++      await tester.ensureVisible(codeField);
++      await tester.enterText(codeField, '001234');
++      await tester.ensureVisible(find.text('Cancel registration'));
++      expect(tester.takeException(), isNull);
++      await confirmCancel(tester);
++      expect(find.text('Create Account'), findsOneWidget);
++    },
++  );
+ }
+diff --git a/test/features/auth/ios_login_layout_test.dart b/test/features/auth/ios_login_layout_test.dart
+--- a/test/features/auth/ios_login_layout_test.dart
++++ b/test/features/auth/ios_login_layout_test.dart
+@@ -13,6 +13,7 @@
+ import 'package:go_router/go_router.dart';
+ 
+ import '../../support/fakes.dart';
++import '../../support/registration_fixtures.dart';
+ 
+ Finder _field(String label) => find.byKey(ValueKey('auth-field-$label'));
+ 
+@@ -198,11 +199,7 @@
+     expect(fixture.adapter.requests, isEmpty);
+     await tester.enterText(_field('Password'), 'яяяя');
+     await tester.enterText(_field('Confirm Password'), 'яяяя');
+-    fixture.adapter.enqueue(202, {
+-      'challenge_id': 'layout-fixture',
+-      'expires_in': 600,
+-      'resend_after': 60,
+-    });
++    fixture.adapter.enqueue(202, registrationFixture());
+     await tapVisible(tester, find.byType(ElevatedButton));
+     expect(fixture.adapter.requests.single.path, '/auth/register');
+     expect(fixture.adapter.requests.single.data, {
+@@ -270,7 +267,7 @@
+   );
+ 
+   testWidgets(
+-    'registration conflict and server downtime share the glass notice',
++    'registration idempotency conflict and server downtime share the glass notice',
+     (tester) async {
+       final fixture = await mount(tester);
+       await tapVisible(tester, find.text('Sign Up'));
+@@ -281,11 +278,12 @@
+       final submit = find.byType(ElevatedButton);
+       final card = find.byKey(const ValueKey('auth-card'));
+       const accountExists =
+-          'An account with this email already exists. Sign in or request a verification code.';
+-      const serverUnavailable = 'The service is temporarily unavailable.';
++          'This registration request has changed. Start a new registration.';
++      const serverUnavailable =
++          'Registration could not be confirmed. Retry with the same email and password to safely continue this request.';
+       fixture.adapter.enqueue(409, {
+         'error': 'email already exists',
+-        'code': 'email_already_exists',
++        'code': 'idempotency_conflict',
+       });
+       await tapVisible(tester, submit);
+       expect(
+@@ -384,7 +382,7 @@
+ 
+       final message = find.text(
+         signingUp
+-            ? 'Registration may have completed. Sign in or request a verification code. Do not register again automatically.'
++            ? 'Registration could not be confirmed. Retry with the same email and password to safely continue this request.'
+             : 'Could not reach the server. Check your connection.',
+       );
+       final notice = find.byKey(const ValueKey('auth-notice'));
+diff --git a/test/features/auth/session_navigation_test.dart b/test/features/auth/session_navigation_test.dart
+--- a/test/features/auth/session_navigation_test.dart
++++ b/test/features/auth/session_navigation_test.dart
+@@ -14,6 +14,7 @@
+ import 'package:flutter_test/flutter_test.dart';
+ 
+ import '../../support/fakes.dart';
++import '../../support/registration_fixtures.dart';
+ 
+ String jwt(
+   DateTime expiration, {
+@@ -273,11 +274,7 @@
+       expect(auth.state.errorMessage, isNull);
+       expect(auth.state.status, AuthStatus.loading);
+       reply.complete(
+-        ScriptedAdapter.reply(202, {
+-          'challenge_id': 'opaque',
+-          'expires_in': 600,
+-          'resend_after': 60,
+-        }),
++        ScriptedAdapter.reply(202, registrationFixture(clock: now)),
+       );
+       await pending;
+       expect(registered, isTrue);
+diff --git a/test/support/registration_fixtures.dart b/test/support/registration_fixtures.dart
+new file mode 100644
+--- /dev/null
++++ b/test/support/registration_fixtures.dart
+@@ -0,0 +1,37 @@
++import 'dart:convert';
++
++Map<String, dynamic> registrationFixture({
++  DateTime? clock,
++  String id = 'attempt-a',
++  String challengeId = 'challenge-a',
++  int lifetime = 1800,
++  int codeTtl = 600,
++  int wait = 60,
++  DateTime? deadline,
++}) {
++  final now = clock ?? DateTime.now().toUtc();
++  return {
++    'registration_id': id,
++    'registration_token': 'fixture-capability-$id',
++    'registration_expires_at':
++        (deadline ?? now.add(Duration(seconds: lifetime)))
++            .toUtc()
++            .toIso8601String(),
++    'registration_expires_in': lifetime,
++    'challenge_id': challengeId,
++    'expires_in': codeTtl,
++    'resend_after': wait,
++  };
++}
++
++String registrationJwt(DateTime clock, {String owner = 'fixture-owner'}) {
++  String encode(Object value) =>
++      base64Url.encode(utf8.encode(jsonEncode(value))).replaceAll('=', '');
++  return '${encode({'alg': 'HS256'})}.${encode({'iss': 'dictai-auth-v2', 'aud': 'dictai-user', 'user_id': owner, 'exp': clock.add(const Duration(hours: 2)).millisecondsSinceEpoch ~/ 1000})}.fixture';
++}
++
++Map<String, dynamic> verifiedFixture(DateTime clock) => {
++  'status': 'verified',
++  'token': registrationJwt(clock),
++  'token_type': 'Bearer',
++};

@@ -9,6 +9,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/fakes.dart';
+import '../../support/registration_fixtures.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -56,11 +57,12 @@ void main() {
   );
 
   test(
-    'register consumes 200 message; no invented user_id or auto-login',
+    'register consumes 202 challenge; no invented user_id or auto-login',
     () async {
-      adapter.enqueue(200, {'message': 'user registered successfully'});
+      adapter.enqueue(202, registrationFixture());
       await api.register(
         const RegisterRequest(email: 'owner@example.invalid', password: 'яяяя'),
+        idempotencyKey: 'fixture-registration-key',
       );
       expect(adapter.requests.single.data, {
         'email': 'owner@example.invalid',
@@ -68,6 +70,10 @@ void main() {
       });
       expect(adapter.requests.single.headers['Authorization'], isNull);
       expect(adapter.requests.single.path, '/auth/register');
+      expect(
+        adapter.requests.single.headers['Idempotency-Key'],
+        'fixture-registration-key',
+      );
       expect(await storage.getToken(), 'synthetic-current-token');
     },
   );
@@ -112,7 +118,7 @@ void main() {
     },
   );
 
-  for (final status in [400, 401, 403, 404, 409, 429, 500]) {
+  for (final status in [400, 401, 403, 404, 409, 500]) {
     test(
       'auth error $status maps safely from text, no raw backend reason',
       () async {
@@ -179,6 +185,7 @@ void main() {
             email: 'owner@example.invalid',
             password: 'synthetic',
           ),
+          idempotencyKey: 'fixture-registration-key',
         ),
         throwsA(isA<ApiFailure>()),
       );

@@ -3,7 +3,7 @@ id: "PLAN-FE-002"
 title: "DictAI для iOS/iPhone на существующем Flutter и batch API"
 status: "in_progress"
 owner: "primary-agent"
-selected_tasks: ["TASK-FE-002.01", "TASK-FE-002.02", "TASK-FE-002.03", "TASK-FE-002.04", "TASK-FE-002.05", "TASK-FE-002.06", "TASK-FE-002.07", "TASK-FE-002.08", "TASK-FE-002.09", "TASK-FE-002.10", "TASK-FE-002.11", "TASK-FE-002.12", "TASK-FE-002.13", "TASK-FE-002.14", "TASK-FE-002.15", "TASK-FE-002.16", "TASK-FE-002.17", "TASK-FE-002.18", "TASK-FE-002.19", "TASK-FE-002.20", "TASK-FE-002.21", "TASK-FE-002.22", "TASK-FE-002.23", "TASK-FE-002.24", "TASK-FE-002.25", "TASK-FE-002.26", "TASK-FE-002.27", "TASK-FE-002.28"]
+selected_tasks: ["TASK-FE-002.01", "TASK-FE-002.02", "TASK-FE-002.03", "TASK-FE-002.04", "TASK-FE-002.05", "TASK-FE-002.06", "TASK-FE-002.07", "TASK-FE-002.08", "TASK-FE-002.09", "TASK-FE-002.10", "TASK-FE-002.11", "TASK-FE-002.12", "TASK-FE-002.13", "TASK-FE-002.14", "TASK-FE-002.15", "TASK-FE-002.16", "TASK-FE-002.17", "TASK-FE-002.18", "TASK-FE-002.19", "TASK-FE-002.20", "TASK-FE-002.21", "TASK-FE-002.22", "TASK-FE-002.23", "TASK-FE-002.24", "TASK-FE-002.25", "TASK-FE-002.26", "TASK-FE-002.27", "TASK-FE-002.28", "TASK-FE-002.29", "TASK-FE-002.30", "TASK-FE-002.31", "TASK-FE-002.32", "TASK-FE-002.33", "TASK-FE-002.34", "TASK-FE-002.35", "TASK-FE-002.36"]
 planning_authorized: true
 implementation_authorized: true
 frontend_commit: "44ace4d"
@@ -11,6 +11,74 @@ requirements_revision: "ios-2026-11-16"
 ---
 
 # PLAN-FE-002: DictAI для iOS/iPhone
+
+## ITMS-90683 — 2026-12-08
+
+[TASK-FE-002.36](../tasks/TASK-FE-002.36.md) — review, owner /root,
+явно выбран полный scope: native dependencies, release binary audit и review.
+file_picker8.3.7 через SPM включает DK media chain. Project CocoaPods mode позволяет
+исключить PICKER_MEDIA/PICKER_AUDIO, сохранив document picker. Signing/Info.plist/Dart app source неизменны. Native Release build/archive/export
+и audit10 images PASS, новая IPA1.0.0(3). Analyze PASS48SDK infos, selected tests63/0;
+full949/1 FAIL existing unchanged320px auth case. Independent review .36-01 без
+findings; физический iPhone/Transporter NOT RUN. Не verified/accepted, upload не выполнялся.
+[Отчёт/артефакты](../../testing/IOS_ITMS_90683.ru.md).
+
+## Ожидание удаления .34–.35 — 2026-12-07
+
+Пользователь явно выбрал полный scope. Один writer /root, backend read-only.
+[.34](../tasks/TASK-FE-002.34.md) — review: строгий account DELETE,
+общий bounded wait и credential CAS. [.35](../tasks/TASK-FE-002.35.md) — review:
+Workspace DELETE, обновление providers/selection/navigation, UI и fixtures.
+Две минуты автоматического ожидания с Retry-After, затем ручная проверка.
+Регистрация/email/icon и посторонний dirty checkout сохранены. Format19/direct
+Dart analyze PASS, host54 suites с affected reruns 950PASS/0FAIL. Flutter CLI
+analyze FAIL (auto-review metadata endpoint), test NOT RUN; server/device E2E NOT RUN.
+Initial/delta F01–F04 исправлены, финальный независимый delta завершён, открытых findings нет. Задачи review, не verified/accepted.
+[Матрица](../../testing/DELETION_CLEANUP.ru.md),
+[diff](../reviews/DIFF-FE-002.34-35.patch). Commit/push не выполнялись.
+
+## Временная регистрация .32–.33 — 2026-12-05
+
+Полный scope явно выбран пользователем. .32 — текущий API/capability/состояния,
+.33 — Verify UI/router/отмена/автовход и интеграционные fixtures. Owner /root,
+последовательная запись. .29–.31 сохраняют историю старого email-only контракта.
+Текущий источник — backend .51–.53, docs/email-activation.md, openai.yml, HEAD8d8afd8.
+Регистрация только RAM; verify возвращает JWT; холодный запуск начинает форму заново.
+
+| Task | Status | Dependencies | Owner | Scope |
+|---|---|---|---|---|
+| [TASK-FE-002.32](../tasks/TASK-FE-002.32.md) | review | Backend .51–.53 read-only | /root | DTO/API/state/interceptor/unit fixtures |
+| [TASK-FE-002.33](../tasks/TASK-FE-002.33.md) | review | .32 | /root | UI/router/widget tests/smoke docs |
+
+Непроверенные server/mail/device критерии не закрываются fixtures. Приёмка и
+commit/push/deploy отдельно не разрешены. Итоговый review — .33-01.
+
+Итог .32–.33: API/state/UI временной регистрации реализованы, обе задачи в review,
+без accepted. [Финальный review](../reviews/REVIEW-FE-002.33-01.md) — новых findings
+нет, обаP2 из .32-01 исправлены, reviewer61/61PASS. Format13 PASS, direct analyzer
+0errors/warnings (46 SDK info). Host51 suites с isolated widget rerun:900PASS/1
+existing localhost environment FAIL. Стандартные flutter analyze/test и simulator
+build FAIL environment. Реальные backend/mail/DB/iPhone E2E NOT RUN.
+[Матрица и файлы](../../testing/EMAIL_ACTIVATION.ru.md),
+[isolated diff](../reviews/DIFF-FE-002.32-33.patch). Публикация не выполнялась.
+
+## Реализация активации — 2026-12-05
+
+Пользователь явно выбрал FE .29–.31, включая API/state/UI/router/profile, fixtures,
+все доступные проверки и независимый read-only review. Один writer /root. Задачи .29–.31: review, без accepted.
+Backend HEAD 570068f + uncommitted working tree реализован локально, ещё не deployed. Предыдущее требование ждать
+реального SMTP/E2E перед началом заменено текущим поручением: клиент реализуем по
+локальному контракту, E2E/mail/device остаются отдельными незакрытыми критериями.
+Исторические записи ниже сохраняются как история. Без commit/push/deployment.
+
+Результат выбранной реализации: API/state + Verify UI/router/profile готовы,
+все .29–.31 в review, без accepted. [Финальный review](../reviews/REVIEW-FE-002.31-01.md)
+без новых findings; оба P2 закрыты, reviewer 38/38 host tests PASS.
+Format17 PASS; direct analyzer 0errors/warnings, 46 SDK deprecation info.
+All-host 51 suites: 865 PASS / 1 environment FAIL (loopback bind).
+Стандартные Flutter analyze/test и iOS simulator build FAIL environment;
+реальная почта/backend E2E/iPhone NOT RUN. [Матрица/checklist](../../testing/EMAIL_ACTIVATION.ru.md).
+Diff: [DIFF-FE-002.29-31.patch](../reviews/DIFF-FE-002.29-31.patch).
 
 ## Активация аккаунта кодом из письма — 2026-12-01
 
@@ -41,9 +109,9 @@ pending/verify/resend отсутствуют. Read-only backend checkout sobrano
 
 | ID | Title | Status | Dependencies | Owner | Write scope |
 |---|---|---|---|---|---|
-| [TASK-FE-002.29](../tasks/TASK-FE-002.29.md) | Клиентский контракт готового API активации | draft | Backend TASK-002.47/.48/.49, внешние | /root | Новый документ контракта; точный path в карточке |
-| [TASK-FE-002.30](../tasks/TASK-FE-002.30.md) | API и состояния подтверждения email | draft | TASK-FE-002.29 | /root | AuthApi/DTO/state/interceptor и тесты; точные paths в карточке |
-| [TASK-FE-002.31](../tasks/TASK-FE-002.31.md) | Экран активации и полный сценарий | draft | TASK-FE-002.30 | /root | Login/screen/router и тесты/smoke; точные paths в карточке |
+| [TASK-FE-002.29](../tasks/TASK-FE-002.29.md) | Клиентский контракт готового API активации | review | Backend TASK-002.47/.48/.49, внешние | /root | Новый документ контракта; точный path в карточке |
+| [TASK-FE-002.30](../tasks/TASK-FE-002.30.md) | API и состояния подтверждения email | review | TASK-FE-002.29 | /root | AuthApi/DTO/state/interceptor и тесты; точные paths в карточке |
+| [TASK-FE-002.31](../tasks/TASK-FE-002.31.md) | Экран активации и полный сценарий | review | TASK-FE-002.30 | /root | Login/screen/router и тесты/smoke; точные paths в карточке |
 
 Порядок: .29, затем .30, затем .31. Все общие auth/router файлы имеют одного
 последовательного writer; новые файлы перечислены в planned_paths. Завершение
@@ -62,6 +130,15 @@ selected_tasks. `git diff --check` PASS; полный tracked diff и все т�
 это только документация. Независимый planning-review:
 [REVIEW-FE-002.29-01](../reviews/REVIEW-FE-002.29-01.md) завершён, actionable
 findings нет. Карточки остаются draft; функциональность не реализована.
+
+## Обновление иконки — 2026-12-05
+
+Пользователь повторно выбрал .28: новый локальный sobrano-new-icon.png,
+2048×2048 RGBA. Меняются только 15 iOS AppIcon PNG и записи .28, scope
+имени/signing/auth не расширяется. Owner /root, status review без accepted.
+15 PNG заменены; размеры/RGB/no-alpha PASS, actool compile PASS.
+Исходный PNG и весь auth diff сохранены. Независимый [review .28-03](../reviews/REVIEW-FE-002.28-03.md) завершён без findings;
+installed Simulator/iPhone smoke NOT RUN.
 
 ## Название и иконка iOS — 2026-12-01
 

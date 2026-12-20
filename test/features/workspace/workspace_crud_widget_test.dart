@@ -1,3 +1,4 @@
+import 'package:dict_ai/core/storage/secure_storage.dart';
 import 'dart:async';
 
 import 'package:dict_ai/core/theme/app_theme.dart';
@@ -101,6 +102,10 @@ Future<void> _menu(WidgetTester tester, String action) async {
 }
 
 void main() {
+  setUp(() async {
+    resetStorageFakes();
+    await const SecureStorage().saveToken('fixture-session');
+  });
   for (final (size, textScale) in [
     (const Size(320, 640), 2.0),
     (const Size(1280, 900), 1.0),
@@ -264,7 +269,7 @@ void main() {
   );
 
   testWidgets(
-    'delete requires confirmation and describes only workspace/contacts',
+    'delete requires confirmation and describes complete workspace cleanup',
     (tester) async {
       final adapter = ScriptedAdapter()
         ..enqueue(200, _page([_workspace('Meeting')]))
@@ -272,9 +277,7 @@ void main() {
       await _mount(tester, adapter);
       await _menu(tester, 'Delete');
       expect(
-        find.textContaining(
-          'does not promise deletion of recordings or results',
-        ),
+        find.textContaining('recordings, transcripts and summaries'),
         findsOneWidget,
       );
       await tester.tap(find.text('Cancel'));
@@ -305,7 +308,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(Dialog), findsOneWidget);
       expect(find.text('Meeting'), findsOneWidget);
-      await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+      await tester.tap(
+        find.widgetWithText(TextButton, 'Check deletion again').last,
+      );
       await tester.pumpAndSettle();
       expect(find.text('No workspaces yet'), findsOneWidget);
     },

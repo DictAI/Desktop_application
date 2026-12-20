@@ -2,12 +2,17 @@ import 'package:dio/dio.dart';
 
 import '../../../core/error/app_exception.dart';
 import '../../../core/network/api_error_mapper.dart';
+import '../../../core/network/auth_interceptor.dart';
+import '../../../core/network/deletion_wait.dart';
+import '../../../core/storage/secure_storage.dart';
 import 'dto/workspace_dto.dart';
 import 'dto/participant_dto.dart';
 
 final class WorkspaceApi {
   final Dio _dio;
-  WorkspaceApi(this._dio);
+  WorkspaceApi(this._dio, {DateTime Function()? now})
+    : _now = now ?? DateTime.now;
+  final DateTime Function() _now;
 
   Future<List<WorkspaceDto>> getWorkspaces({
     int page = 1,
@@ -43,8 +48,44 @@ final class WorkspaceApi {
         (data) => WorkspaceDto.fromJson(_object(data)),
       );
 
-  Future<void> deleteWorkspace(String workspaceId) =>
-      _perform(() => _dio.delete(_workspacePath(workspaceId)), (_) {});
+  Future<DeletionResponse> deleteWorkspace(
+    String workspaceId, {
+    CancelToken? cancelToken,
+    SessionCredential? credential,
+  }) async {
+    try {
+      final response = await _dio.delete<Object?>(
+        _workspacePath(workspaceId),
+        cancelToken: cancelToken,
+        options: Options(
+          extra: {
+            if (credential != null)
+              AuthInterceptor.expectedCredentialKey: credential,
+          },
+        ),
+      );
+      if (response.statusCode != 200 ||
+          response.data is! Map ||
+          (response.data! as Map)['message'] !=
+              'workspace deleted successfully') {
+        throw _invalidResponse();
+      }
+      return const DeletionResponse.confirmed();
+    } on DioException catch (error) {
+      final local = error.error;
+      if (local is AppException) throw local;
+      final body = error.response?.data;
+      if (error.response?.statusCode == 503 &&
+          body is Map &&
+          body['error'] == 'workspace_cleanup_pending') {
+        return DeletionResponse.pending(
+          ApiErrorMapper.fromDio(error, now: _now())?.retryAfter ??
+              const Duration(seconds: 5),
+        );
+      }
+      throw ApiErrorMapper.fromDio(error, now: _now()) ?? _invalidResponse();
+    }
+  }
 
   Future<List<ParticipantDto>> getParticipants(String workspaceId) => _perform(
     () => _dio.get('${_workspacePath(workspaceId)}/participants'),

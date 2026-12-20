@@ -119,7 +119,7 @@ void main() {
       await harness.storage.saveAnthropicKey('synthetic-key');
       var cleanup = 0;
       final notifier = await controller(clear: (_, __) async => cleanup++);
-      adapter.enqueue(503, {'code': 'account_deletion_pending'});
+      adapter.enqueue(503, {'code': 'service_unavailable'});
       await notifier.deleteAccount();
       expect(cleanup, 0);
       expect(notifier.state.deletionPending, isTrue);
@@ -270,6 +270,11 @@ void main() {
   ) async {
     await mount(tester);
     expect(find.text('owner@example.invalid'), findsOneWidget);
+    expect(
+      find.text('Changing your email is temporarily unavailable.'),
+      findsOneWidget,
+    );
+    expect(find.text('Change email'), findsNothing);
     await tester.ensureVisible(find.text('Delete account').last);
     await tester.tap(find.text('Delete account').last);
     await tester.pumpAndSettle();
@@ -386,7 +391,7 @@ void main() {
       await tester.ensureVisible(find.text('Delete account').last);
       await tester.tap(find.text('Delete account').last);
       await tester.pumpAndSettle();
-      adapter.enqueue(503, {'code': 'account_deletion_pending'});
+      adapter.enqueue(503, {'code': 'service_unavailable'});
       await tester.tap(find.text('Delete permanently'));
       for (
         var i = 0;
@@ -407,8 +412,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(router.routeInformationProvider.value.uri.path, '/profile');
       adapter.enqueue(200, {'status': 'deleted'});
-      await tester.ensureVisible(find.text('Retry deletion'));
-      await tester.tap(find.text('Retry deletion'));
+      await tester.ensureVisible(find.text('Check deletion again'));
+      await tester.tap(find.text('Check deletion again'));
       for (
         var i = 0;
         i < 100 && router.routeInformationProvider.value.uri.path != '/login';
@@ -496,7 +501,7 @@ void main() {
       }, fireImmediately: true);
       await ready.future;
       final notifier = container.read(profileNotifierProvider.notifier);
-      adapter.enqueue(503, {'code': 'account_deletion_pending'});
+      adapter.enqueue(503, {'code': 'service_unavailable'});
       secrets.block = true;
       final deletion = notifier.deleteAccount();
       await secrets.started.future;

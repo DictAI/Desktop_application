@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'app_colors.dart';
 
@@ -24,6 +25,8 @@ class GlassFieldMetrics {
 
 class GlassTextField extends StatefulWidget {
   final Key? inputKey;
+  final Iterable<String>? autofillHints;
+  final List<TextInputFormatter>? inputFormatters;
   final bool enabled;
   final GlobalKey<FormFieldState<String>>? formFieldKey;
   final VoidCallback? onChanged;
@@ -40,6 +43,8 @@ class GlassTextField extends StatefulWidget {
   const GlassTextField({
     super.key,
     this.inputKey,
+    this.autofillHints,
+    this.inputFormatters,
     this.enabled = true,
     required this.controller,
     required this.label,
@@ -123,6 +128,8 @@ class GlassTextFieldState extends State<GlassTextField> {
                     focusNode: _focus,
                     obscureText: widget.obscureText,
                     keyboardType: widget.keyboardType,
+                    autofillHints: widget.autofillHints,
+                    inputFormatters: widget.inputFormatters,
                     textInputAction: widget.textInputAction,
                     onChanged: (value) {
                       field.didChange(value);
