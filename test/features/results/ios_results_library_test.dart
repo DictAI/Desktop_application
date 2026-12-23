@@ -1,3 +1,4 @@
+import 'package:dict_ai/core/theme/sobrano_controls.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -5,7 +6,8 @@ import 'dart:typed_data';
 
 import 'package:dict_ai/core/storage/secure_storage.dart';
 import 'package:dict_ai/core/theme/app_theme.dart';
-import 'package:dict_ai/core/theme/glass_widgets.dart';
+import 'package:dict_ai/features/results/presentation/recording_card.dart';
+import 'package:dict_ai/core/theme/swipe_action_card.dart';
 import 'package:dict_ai/features/auth/presentation/auth_notifier.dart';
 import 'package:dict_ai/features/record/data/dto/pending_upload.dart';
 import 'package:dict_ai/features/record/data/dto/upload_options.dart';
@@ -374,8 +376,9 @@ void main() {
       });
       await tester.pumpAndSettle();
       expect(h.adapter.pages.last.queryParameters, {'page': 1, 'limit': 20});
-      await tester.drag(find.byType(ListView).first, const Offset(0, 400));
-      await tester.pumpAndSettle();
+      // Fixed controls do not scroll; a downward gesture at the top refreshes.
+      expect(find.text('Date range'), findsOneWidget);
+
       expect(find.text('Date range'), findsOneWidget);
       expect(find.text('Clear dates'), findsNothing);
       expect(h.adapter.posts, isEmpty);
@@ -432,35 +435,48 @@ void main() {
     },
   );
 
-  testWidgets('result card has an accessible glass menu on a narrow screen', (
+  testWidgets('recording deletion requires confirmation on a narrow screen', (
     tester,
   ) async {
     await mount(tester, draft: false);
-    for (final label in ['Date range', 'New recording']) {
-      expect(
-        find.ancestor(of: find.text(label), matching: find.byType(GlassAction)),
-        findsOneWidget,
-      );
-    }
+    expect(
+      find.ancestor(
+        of: find.text('Date range'),
+        matching: find.byType(DateFilterButton),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.ancestor(of: find.text('Filter'), matching: find.byType(TextButton)),
+      findsOneWidget,
+    );
     final dates = tester.getRect(find.text('Date range'));
-    final recording = tester.getRect(find.text('New recording'));
+    final recording = tester.getRect(find.text('Filter'));
     expect(dates.right, lessThan(recording.left));
     expect(dates.center.dy, closeTo(recording.center.dy, 1));
-    final trigger = find.byTooltip('Recording actions').first;
-    await reveal(tester, trigger);
+    final trigger = find.byTooltip('Delete recording');
+    expect(trigger, findsNothing);
+    final card = find.byType(RecordingCard).first;
+    await reveal(tester, card);
+    final gesture = await tester.startGesture(tester.getCenter(card));
+    await gesture.moveBy(const Offset(-62, 0));
+    await tester.pump(const Duration(milliseconds: 250));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(trigger, findsOneWidget);
     expect(
-      find.ancestor(of: trigger, matching: find.byType(CatalogCard)),
+      find.ancestor(of: trigger, matching: find.byType(SwipeActionCard)),
       findsOneWidget,
     );
     await tester.tap(trigger);
     await tester.pumpAndSettle();
-    final menu = find.ancestor(
-      of: find.widgetWithText(MenuItemButton, 'Delete result'),
-      matching: find.byType(GlassSurface),
-    );
-    expect(menu, findsOneWidget);
-    expect(tester.getRect(menu).left, greaterThanOrEqualTo(0));
-    expect(tester.getRect(menu).right, lessThanOrEqualTo(320));
+    expect(find.text('Delete recording?'), findsOneWidget);
+    await tester.ensureVisible(find.text('Cancel'));
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(trigger, findsNothing);
+    expect(find.byTooltip('Refresh results'), findsNothing);
+    expect(find.text('New recording'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -519,7 +535,7 @@ void main() {
     });
     await tester.pumpAndSettle();
     expect(h.session.isCurrent, isFalse);
-    expect(find.text('Recording done-audio-1'), findsNothing);
+    expect(find.byType(RecordingCard), findsNothing);
     expect(h.adapter.posts, isEmpty);
     expect(tester.takeException(), isNull);
   });

@@ -1,21 +1,25 @@
+import '../../../core/theme/sobrano.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../results/presentation/result_detail_screen.dart';
 import 'package:record/record.dart' show InputDevice;
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/glass_widgets.dart';
 import '../../../core/shell/system_notice.dart';
 import '../../workspace/presentation/workspace_notifier.dart';
+import '../../workspace/presentation/workspace_picker.dart';
 import '../../workspace/presentation/workspaces_screen.dart';
 import '../../workspace/data/dto/workspace_dto.dart';
 import 'record_button.dart';
 import 'record_exit_guard.dart';
 import 'record_notifier.dart';
+import 'recording_notices.dart';
 import 'upload_modal.dart';
+import '../data/dto/upload_options.dart';
 
 class RecordScreen extends ConsumerStatefulWidget {
   const RecordScreen({super.key, this.workspaceId, this.workspace});
@@ -125,233 +129,341 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
   Widget build(BuildContext context) {
     final state = ref.watch(recordNotifierProvider);
     final notifier = ref.read(recordNotifierProvider.notifier);
-    final notices = SystemNoticeHost.of(context);
-    final locked = state.controlsLocked;
+    if (RecordingNotices.of(context) == null) {
+      final content = RecordingNotices(
+        child: Builder(
+          builder: (context) => _buildScreen(context, state, notifier),
+        ),
+      );
+      return SystemNoticeHost.of(context) == null
+          ? SystemNoticeHost(child: content)
+          : content;
+    }
+    return _buildScreen(context, state, notifier);
+  }
+
+  Widget _buildScreen(
+    BuildContext context,
+    RecordState state,
+    RecordNotifier notifier,
+  ) {
+    final heldForFinish =
+        state.discardPending ||
+        notifier.hasUnpreparedRecording ||
+        state.recordingUpload && (state.controlsLocked || state.canRetryUpload);
+    final buttonStatus = heldForFinish ? RecordStatus.paused : state.status;
+    final canPause = notifier.supportsPause;
+    final guard = ref.read(recordExitGuardProvider);
+    final VoidCallback? onTap = switch (state.status) {
+      RecordStatus.recording when !state.discardPending && canPause =>
+        notifier.togglePause,
+      RecordStatus.paused || RecordStatus.recording
+          when !state.discardPending =>
+        () => guard.confirmFinish(context),
+      RecordStatus.error
+          when notifier.canDiscard ||
+              state.recordingUpload && state.canRetryUpload =>
+        () => guard.confirmFinish(context),
+      _ => null,
+    };
+    final locked = notifier.hasActiveOperation;
     final canRecord =
-        !locked && (state.anonymous || state.selectedWorkspaceId != null);
+        !locked &&
+        !heldForFinish &&
+        (state.anonymous || state.selectedWorkspaceId != null);
 
     final ios = Theme.of(context).platform == TargetPlatform.iOS;
     final narrow = MediaQuery.sizeOf(context).width < 600;
-    return SingleChildScrollView(
-      padding: EdgeInsets.symmetric(
-        horizontal: narrow || ios ? 16 : 0,
-        vertical: narrow || ios ? 20 : 40,
-      ),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 360),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _AnonymousToggle(
-                value: state.anonymous,
-                onChanged: locked ? null : notifier.setAnonymous,
+    final active = state.isActive || heldForFinish;
+    final sending =
+        state.status == RecordStatus.preparing ||
+        state.status == RecordStatus.uploading;
+    final title = state.discardPending
+        ? (state.status == RecordStatus.error
+              ? 'Retry deleting recording'
+              : 'Deleting recording…')
+        : sending
+        ? (state.recordingUpload ? 'Sending…' : 'Uploading audio…')
+        : state.status == RecordStatus.recording
+        ? 'Recording...'
+        : state.status == RecordStatus.error && heldForFinish
+        ? 'Upload failed'
+        : state.status == RecordStatus.paused || heldForFinish
+        ? 'Paused'
+        : state.status == RecordStatus.starting
+        ? 'Preparing recording…'
+        : 'New recording';
+    final duration = Pulse.time(context, const Duration(milliseconds: 340));
+    final canResume =
+        state.status == RecordStatus.paused &&
+        !state.discardPending &&
+        canPause;
+    final canUpload = state.anonymous || state.selectedWorkspaceId != null;
+    final supplementary = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (sending && !active && !state.discardPending) ...[
+          const SizedBox(height: 12),
+          _UploadProgressBar(progress: state.uploadProgress),
+        ],
+        if (state.canRetryUpload && !state.discardPending)
+          TextButton(
+            onPressed: state.controlsLocked
+                ? null
+                : state.recordingUpload
+                ? () => guard.confirmFinish(context)
+                : notifier.retryUpload,
+            child: const Text('Retry saved upload'),
+          ),
+        if (state.status == RecordStatus.accepted)
+          if (state.accepted case final accepted?)
+            OutlinedButton.icon(
+              onPressed: () => context.go(
+                resultDetailLocation(accepted.audioId, jobId: accepted.jobId),
               ),
-              const SizedBox(height: 28),
-
-              RecordButton(
-                status: state.status,
-                onTap: state.isActive
-                    ? ios
-                          ? notifier.supportsPause && !state.discardPending
-                                ? notifier.togglePause
-                                : null
-                          : () => ref
-                                .read(recordExitGuardProvider)
-                                .confirmFinish(context)
-                    : canRecord
-                    ? notifier.startRecording
-                    : null,
+              icon: const Icon(Icons.description_outlined),
+              label: const Text('Open result'),
+            ),
+      ],
+    );
+    return ColoredBox(
+      color: Colors.black,
+      child: LayoutBuilder(
+        builder: (context, viewport) {
+          // The shell already subtracts navigation and safe areas. Collapse the
+          // extra gap on compact/landscape viewports, and at large text scales.
+          final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+          final settingsGap = (ios || narrow)
+              ? ((viewport.maxHeight - 440 * textScale) * .2).clamp(0.0, 40.0)
+              : 0.0;
+          // Only refine the spacing when the viewport has room for it. The
+          // extra desktop controls need more room than the iOS settings.
+          final refinement = (ios || narrow)
+              ? ((viewport.maxHeight - (ios ? 580 : 730) * textScale) / 40)
+                    .clamp(0.0, 1.0)
+              : 0.0;
+          final uploadGap = canUpload ? settingsGap * .3 * refinement : 0.0;
+          final additionalSettingsGap = settingsGap * .6 * refinement;
+          final settingsGroupGap = 20 - 10 * refinement;
+          // These existing internal gaps are excluded from the upper anchor
+          // so changing the settings composition does not move the microphone.
+          final anchorCorrection =
+              settingsGap + uploadGap + additionalSettingsGap - 10 * refinement;
+          return TweenAnimationBuilder<double>(
+            tween: Tween(end: active ? 1 : 0),
+            duration: duration,
+            curve: Curves.easeInOutCubic,
+            builder: (context, progress, _) => SingleChildScrollView(
+              padding: EdgeInsets.symmetric(
+                horizontal: narrow || ios ? 20 : 16,
+                vertical: 16,
               ),
-              const SizedBox(height: 4),
-              Visibility(
-                visible: state.isActive,
-                maintainState: true,
-                maintainAnimation: true,
-                maintainSize: true,
-                child: Semantics(
-                  label: 'Active recording time',
-                  value: _elapsedLabel,
-                  child: ExcludeSemantics(
-                    child: Text(
-                      _elapsedLabel,
-                      key: state.isActive ? const Key('record-elapsed') : null,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: AppColors.textPrimary,
-                        fontSize: 28,
-                        fontFeatures: [FontFeature.tabularFigures()],
-                      ),
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 360),
+                  child: _RecordVerticalLayout(
+                    viewportHeight: (viewport.maxHeight - 32).clamp(
+                      0.0,
+                      double.infinity,
                     ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 8),
-              if (state.discardPending)
-                Text(
-                  state.status == RecordStatus.error
-                      ? 'Retry deleting recording'
-                      : 'Deleting recording…',
-                  textAlign: TextAlign.center,
-                )
-              else
-                _RecordStatusWidget(status: state.status),
-              if (state.status == RecordStatus.paused ||
-                  state.discardPending) ...[
-                const SizedBox(height: 12),
-                Wrap(
-                  alignment: WrapAlignment.center,
-                  spacing: 12,
-                  runSpacing: 8,
-                  children: [
-                    if (!state.discardPending)
-                      GlassAction(
-                        key: const Key('send-paused-recording'),
-                        onPressed: notifier.sendPausedRecording,
-                        highlight: AppColors.accent,
-                        child: const Row(
-                          mainAxisSize: MainAxisSize.min,
+                    progress: progress,
+                    anchorCorrection: anchorCorrection,
+                    anchorSettings: ios || narrow,
+                    children: [
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SizedBox(
+                            height:
+                                MediaQuery.textScalerOf(context).scale(34) *
+                                1.24,
+                            child: AnimatedSwitcher(
+                              duration: duration,
+                              child: FittedBox(
+                                key: ValueKey(title),
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  title,
+                                  textAlign: TextAlign.center,
+                                  maxLines: 1,
+                                  style: SobranoType.recordingHeading,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          RecordButton(
+                            status: buttonStatus,
+                            canPause: canPause,
+                            onTap: canRecord ? notifier.startRecording : onTap,
+                          ),
+                          _RecordReveal(
+                            fraction: progress,
+                            interactive: active,
+                            child: Column(
+                              children: [
+                                const SizedBox(height: 4),
+                                Semantics(
+                                  label: 'Active recording time',
+                                  value: _elapsedLabel,
+                                  child: ExcludeSemantics(
+                                    child: Text(
+                                      _elapsedLabel,
+                                      key: active
+                                          ? const Key('record-elapsed')
+                                          : null,
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(
+                                        fontFamily: 'Manrope',
+                                        color: Colors.white,
+                                        fontSize: 28,
+                                        fontFeatures: [
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                // The resume slot stays fixed across active states.
+                                Stack(
+                                  alignment: Alignment.center,
+                                  children: [
+                                    IgnorePointer(
+                                      ignoring: !canResume,
+                                      child: ExcludeSemantics(
+                                        excluding: !canResume,
+                                        child: AnimatedOpacity(
+                                          duration: duration,
+                                          opacity: canResume ? 1 : 0,
+                                          child: Semantics(
+                                            label: 'Resume recording',
+                                            excludeSemantics: true,
+                                            button: true,
+                                            onTap: canResume
+                                                ? notifier.togglePause
+                                                : null,
+                                            child: TextButton(
+                                              onPressed: canResume
+                                                  ? notifier.togglePause
+                                                  : null,
+                                              style: TextButton.styleFrom(
+                                                backgroundColor: Colors.white,
+                                                disabledBackgroundColor:
+                                                    Colors.white,
+                                                foregroundColor: Colors.black,
+                                                disabledForegroundColor:
+                                                    Colors.black,
+                                                minimumSize: const Size(
+                                                  130,
+                                                  48,
+                                                ),
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 24,
+                                                      vertical: 10,
+                                                    ),
+                                                shape: const StadiumBorder(),
+                                                splashFactory:
+                                                    NoSplash.splashFactory,
+                                                overlayColor:
+                                                    Colors.transparent,
+                                              ),
+                                              child: const Text(
+                                                'Resume',
+                                                style: TextStyle(
+                                                  fontFamily: 'Manrope',
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    if (sending && !state.discardPending)
+                                      _UploadProgressBar(
+                                        progress: state.uploadProgress,
+                                      ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      _RecordReveal(
+                        fraction: 1 - progress,
+                        interactive: !active && !locked,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Icon(Icons.send_rounded, size: 18),
-                            SizedBox(width: 8),
-                            Text('Send'),
+                            if (canUpload) ...[
+                              SizedBox(height: uploadGap),
+                              _UploadAudioButton(
+                                onTap: locked
+                                    ? null
+                                    : () => _showUploadModal(context),
+                              ),
+                            ],
+                            const SizedBox(height: 8),
+                            if (!ios) ...[
+                              _DeviceSelector(
+                                devices: state.inputDevices,
+                                selected: state.selectedDevice,
+                                onSelect: notifier.selectDevice,
+                                onRefresh: notifier.refreshDevices,
+                              ),
+                              const SizedBox(height: 16),
+                              _SystemAudioCheckbox(
+                                value: state.captureSystemAudio,
+                                onChanged: notifier.setCaptureSystemAudio,
+                              ),
+                              const SizedBox(height: 20),
+                            ],
+                            SizedBox(
+                              height: settingsGap + additionalSettingsGap,
+                            ),
+                            _RecordSpeechSelector(
+                              language: state.language,
+                              mixed: state.mixed,
+                              onSelect: locked
+                                  ? null
+                                  : notifier.selectSpeechMode,
+                            ),
+                            SizedBox(height: settingsGroupGap),
+                            _WorkspaceSelector(
+                              enabled: !locked,
+                              selectedId: state.anonymous
+                                  ? null
+                                  : state.selectedWorkspaceId,
+                              selectedName: state.anonymous
+                                  ? null
+                                  : state.selectedWorkspaceName,
+                              onSelect: notifier.selectWorkspace,
+                              onClear: notifier.clearWorkspace,
+                            ),
                           ],
                         ),
                       ),
-                    GlassAction(
-                      key: const Key('discard-paused-recording'),
-                      compact: true,
-                      semanticLabel: 'Delete recording',
-                      onPressed: notifier.canDiscard
-                          ? () => ref
-                                .read(recordExitGuardProvider)
-                                .confirmDiscard(context)
-                          : null,
-                      child: const Icon(Icons.close_rounded),
-                    ),
-                  ],
-                ),
-              ],
-              if (!ios && state.isActive && notifier.supportsPause) ...[
-                const SizedBox(height: 12),
-                Center(
-                  child: GlassAction(
-                    onPressed: notifier.togglePause,
-                    child: Text(
-                      state.status == RecordStatus.paused ? 'Resume' : 'Pause',
-                    ),
-                  ),
-                ),
-              ],
-              if (notices == null &&
-                  state.isActive &&
-                  state.errorMessage != null) ...[
-                const SizedBox(height: 12),
-                Semantics(
-                  liveRegion: true,
-                  child: _ErrorBanner(
-                    message: state.errorMessage!,
-                    onDismiss: notifier.reset,
-                  ),
-                ),
-              ],
-              const SizedBox(height: 24),
-
-              if (!ios) ...[
-                IgnorePointer(
-                  ignoring: locked,
-                  child: _DeviceSelector(
-                    devices: state.inputDevices,
-                    selected: state.selectedDevice,
-                    onSelect: notifier.selectDevice,
-                    onRefresh: notifier.refreshDevices,
-                  ),
-                ),
-                const SizedBox(height: 16),
-
-                IgnorePointer(
-                  ignoring: locked,
-                  child: _SystemAudioCheckbox(
-                    value: state.captureSystemAudio,
-                    onChanged: notifier.setCaptureSystemAudio,
-                  ),
-                ),
-                const SizedBox(height: 24),
-              ],
-
-              AnimatedOpacity(
-                opacity: state.anonymous ? 0.3 : 1.0,
-                duration: const Duration(milliseconds: 200),
-                child: IgnorePointer(
-                  ignoring: state.anonymous || locked,
-                  child: _WorkspaceSelector(
-                    enabled: !state.anonymous && !locked,
-                    selectedId: state.selectedWorkspaceId,
-                    selectedName: state.selectedWorkspaceName,
-                    onSelect: notifier.selectWorkspace,
-                    onClear: notifier.clearWorkspace,
+                      if (duration == Duration.zero)
+                        supplementary
+                      else
+                        AnimatedSize(
+                          duration: duration,
+                          curve: Curves.easeInOutCubic,
+                          alignment: Alignment.topCenter,
+                          child: supplementary,
+                        ),
+                    ],
                   ),
                 ),
               ),
-
-              const SizedBox(height: 12),
-              SizedBox(
-                width: 360,
-                child: UploadLanguageControls(
-                  language: state.language,
-                  mixed: state.mixed,
-                  onLanguage: locked ? null : notifier.setLanguage,
-                  onMixed: locked ? null : notifier.setMixed,
-                ),
-              ),
-
-              const SizedBox(height: 32),
-
-              if (state.anonymous || state.selectedWorkspaceId != null)
-                _UploadAudioButton(
-                  onTap: locked ? null : () => _showUploadModal(context),
-                  isUploading: state.status == RecordStatus.uploading,
-                ),
-
-              if (state.status == RecordStatus.uploading) ...[
-                const SizedBox(height: 20),
-                _UploadProgressBar(progress: state.uploadProgress),
-              ],
-
-              if (state.status == RecordStatus.accepted) ...[
-                const SizedBox(height: 20),
-                if (notices == null) _UploadSuccess(onReset: notifier.reset),
-                if (state.accepted case final accepted?)
-                  OutlinedButton.icon(
-                    onPressed: () => context.go(
-                      resultDetailLocation(
-                        accepted.audioId,
-                        jobId: accepted.jobId,
-                      ),
-                    ),
-                    icon: const Icon(Icons.description_outlined),
-                    label: const Text('Open result'),
-                  ),
-              ],
-              if (state.canRetryUpload)
-                TextButton(
-                  onPressed: locked ? null : notifier.retryUpload,
-                  child: const Text('Retry saved upload'),
-                ),
-
-              if (notices == null &&
-                  !state.isActive &&
-                  state.errorMessage != null) ...[
-                const SizedBox(height: 20),
-                _ErrorBanner(
-                  message: state.errorMessage!,
-                  onDismiss: notifier.reset,
-                ),
-              ],
-            ],
-          ),
-        ),
+            ),
+          );
+        },
       ),
     );
   }
@@ -365,119 +477,279 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
   }
 }
 
-// Тумблер анонимного режима
+const _settingLabel = TextStyle(
+  fontFamily: 'Manrope',
+  fontSize: 14,
+  fontWeight: FontWeight.w500,
+  color: Color(0xFFB0B1B8),
+);
 
-class _AnonymousToggle extends StatelessWidget {
-  const _AnonymousToggle({required this.value, required this.onChanged});
+/// Positions the upper composition and lower group from their measured
+/// heights rather than guessing how much room a particular phone provides.
+/// The viewport itself excludes navigation and system safe areas.
+class _RecordVerticalLayout extends MultiChildRenderObjectWidget {
+  const _RecordVerticalLayout({
+    required this.viewportHeight,
+    required this.progress,
+    required this.anchorCorrection,
+    required this.anchorSettings,
+    required super.children,
+  });
 
-  final bool value;
-  final ValueChanged<bool>? onChanged;
+  final double viewportHeight;
+  final double progress;
+  final double anchorCorrection;
+  final bool anchorSettings;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    key: const Key('anonymous-recording-toggle'),
-    toggled: value,
-    child: GlassAction(
-      onPressed: onChanged == null ? null : () => onChanged!(!value),
-      child: Row(
-        children: [
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'No workspace',
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
-                ),
-                SizedBox(height: 3),
-                Text(
-                  'Only you can see this recording and its results',
-                  style: TextStyle(fontSize: 12, color: Color(0xFFC6C1D8)),
-                ),
-              ],
-            ),
+  _RenderRecordVerticalLayout createRenderObject(BuildContext context) =>
+      _RenderRecordVerticalLayout(
+        viewportHeight,
+        progress,
+        anchorCorrection,
+        anchorSettings,
+      );
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderRecordVerticalLayout renderObject,
+  ) {
+    renderObject.update(
+      viewportHeight,
+      progress,
+      anchorCorrection,
+      anchorSettings,
+    );
+  }
+}
+
+class _RecordLayoutParentData extends ContainerBoxParentData<RenderBox> {}
+
+class _RenderRecordVerticalLayout extends RenderBox
+    with
+        ContainerRenderObjectMixin<RenderBox, _RecordLayoutParentData>,
+        RenderBoxContainerDefaultsMixin<RenderBox, _RecordLayoutParentData> {
+  _RenderRecordVerticalLayout(
+    this._viewportHeight,
+    this._progress,
+    this._anchorCorrection,
+    this._anchorSettings,
+  );
+
+  double _viewportHeight;
+  double _progress;
+  double _anchorCorrection;
+  bool _anchorSettings;
+
+  void update(
+    double viewportHeight,
+    double progress,
+    double anchorCorrection,
+    bool anchorSettings,
+  ) {
+    if (_viewportHeight == viewportHeight &&
+        _progress == progress &&
+        _anchorCorrection == anchorCorrection &&
+        _anchorSettings == anchorSettings) {
+      return;
+    }
+    _viewportHeight = viewportHeight;
+    _progress = progress;
+    _anchorCorrection = anchorCorrection;
+    _anchorSettings = anchorSettings;
+    markNeedsLayout();
+  }
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _RecordLayoutParentData) {
+      child.parentData = _RecordLayoutParentData();
+    }
+  }
+
+  @override
+  void performLayout() {
+    final upper = firstChild!;
+    final lower = childAfter(upper)!;
+    final supplementary = childAfter(lower)!;
+    final childConstraints = BoxConstraints.tightFor(
+      width: constraints.maxWidth,
+    );
+    for (final child in [upper, lower, supplementary]) {
+      child.layout(childConstraints, parentUsesSize: true);
+    }
+    final contentHeight =
+        upper.size.height + lower.size.height + supplementary.size.height;
+    final slack = (_viewportHeight - contentHeight).clamp(0.0, double.infinity);
+    final reveal = 1 - _progress;
+    // Preserve the established top anchor and active-state centering.
+    final upperOffset =
+        ((.225 + .275 * _progress) * (slack + _anchorCorrection * reveal))
+            .clamp(0.0, slack);
+    // 16 px outer padding + 18 px here + 6 px Tab Bar inset = 40 px.
+    // On short screens we use whatever room remains and allow scrolling.
+    final between = _anchorSettings
+        ? (slack - upperOffset - 18).clamp(0.0, double.infinity) * reveal
+        : 0.0;
+    (upper.parentData! as _RecordLayoutParentData).offset = Offset(
+      0,
+      upperOffset,
+    );
+    (lower.parentData! as _RecordLayoutParentData).offset = Offset(
+      0,
+      upperOffset + upper.size.height + between,
+    );
+    (supplementary.parentData! as _RecordLayoutParentData).offset = Offset(
+      0,
+      upperOffset + upper.size.height + between + lower.size.height,
+    );
+    size = constraints.constrain(
+      Size(constraints.maxWidth, contentHeight + slack),
+    );
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) =>
+      defaultPaint(context, offset);
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      defaultHitTestChildren(result, position: position);
+}
+
+/// Collapse the occupied space and the ink together, while removing
+/// interaction immediately when the recorder owns the settings.
+class _RecordReveal extends StatelessWidget {
+  const _RecordReveal({
+    required this.fraction,
+    required this.interactive,
+    required this.child,
+  });
+
+  final double fraction;
+  final bool interactive;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Offstage(
+    offstage: fraction == 0,
+    child: ClipRect(
+      child: Align(
+        alignment: Alignment.topCenter,
+        heightFactor: fraction,
+        child: IgnorePointer(
+          ignoring: !interactive || fraction < .95,
+          child: ExcludeSemantics(
+            excluding: !interactive || fraction < .95,
+            child: Opacity(opacity: fraction, child: child),
           ),
-          const SizedBox(width: 10),
-          SizedBox(
-            width: 48,
-            child: GlassSurface(
-              height: 28,
-              highlight: value ? AppColors.success : null,
-              child: AnimatedAlign(
-                duration: const Duration(milliseconds: 240),
-                curve: Curves.easeInOutCubic,
-                alignment: value ? Alignment.centerRight : Alignment.centerLeft,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 2),
-                  child: SizedBox(
-                    width: 21,
-                    child: GlassSurface(
-                      height: 21,
-                      highlight: value
-                          ? Color.alphaBlend(Colors.white24, AppColors.success)
-                          : null,
-                      child: const SizedBox.shrink(),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     ),
   );
 }
 
-// Статус под кнопкой
+class _RecordSpeechSelector extends StatelessWidget {
+  const _RecordSpeechSelector({
+    required this.language,
+    required this.mixed,
+    required this.onSelect,
+  });
 
-class _RecordStatusWidget extends StatelessWidget {
-  final RecordStatus status;
-  const _RecordStatusWidget({required this.status});
+  final UploadLanguage language;
+  final bool mixed;
+  final void Function(UploadLanguage, bool)? onSelect;
+
+  static const _choices = ['Auto', 'Ru', 'En', 'Mixed'];
 
   @override
   Widget build(BuildContext context) {
-    final ios = Theme.of(context).platform == TargetPlatform.iOS;
-    final (label, sub) = switch (status) {
-      RecordStatus.recording => (
-        'Recording...',
-        ios ? 'Tap to pause' : 'Tap stop to finish',
-      ),
-      RecordStatus.paused => (
-        'Paused',
-        'Resume recording or send it for processing',
-      ),
-      RecordStatus.uploading => ('Uploading...', ''),
-      RecordStatus.starting => ('Preparing recording…', ''),
-      RecordStatus.preparing => ('Preparing WAV…', ''),
-      RecordStatus.accepted => ('Upload accepted', 'Waiting for processing'),
-      _ => ('Ready to Record', 'Tap the button to start'),
-    };
-
-    if (label.isEmpty) return const SizedBox.shrink();
-
+    final selected = mixed ? 3 : language.index;
+    final duration = Pulse.time(context, Pulse.select);
     return Column(
       children: [
-        Text(
-          label,
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-            color: AppColors.textPrimary,
-            fontSize: 22,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-        if (sub.isNotEmpty) ...[
-          const SizedBox(height: 4),
-          Text(
-            sub,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: AppColors.textSecondary,
-              fontSize: 14,
+        const Text('Speech language', style: _settingLabel),
+        const SizedBox(height: 4),
+        Stack(
+          alignment: Alignment.bottomCenter,
+          children: [
+            Row(
+              children: [
+                for (var i = 0; i < _choices.length; i++)
+                  Expanded(
+                    child: Semantics(
+                      selected: i == selected,
+                      button: true,
+                      child: TextButton(
+                        onPressed: onSelect == null
+                            ? null
+                            : () => onSelect!(
+                                i == 3
+                                    ? UploadLanguage.auto
+                                    : UploadLanguage.values[i],
+                                i == 3,
+                              ),
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size(0, 48),
+                          padding: const EdgeInsets.fromLTRB(2, 4, 2, 13),
+                          splashFactory: NoSplash.splashFactory,
+                          overlayColor: Colors.transparent,
+                        ),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: AnimatedDefaultTextStyle(
+                            duration: duration,
+                            curve: Pulse.curve,
+                            style: TextStyle(
+                              fontFamily: 'Manrope',
+                              fontSize: 17,
+                              color: i == selected
+                                  ? Colors.white
+                                  : const Color(0xFF95959B),
+                              fontWeight: i == selected
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                            ),
+                            child: Text(_choices[i]),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
-          ),
-        ],
+            Positioned.fill(
+              child: IgnorePointer(
+                child: AnimatedAlign(
+                  duration: duration,
+                  curve: Pulse.curve,
+                  alignment: Alignment(-1 + selected * 2 / 3, 1),
+                  child: const FractionallySizedBox(
+                    widthFactor: .25,
+                    child: Align(
+                      alignment: Alignment.center,
+                      heightFactor: 1,
+                      child: Padding(
+                        padding: EdgeInsets.only(bottom: 3),
+                        child: SizedBox.square(
+                          dimension: 5,
+                          child: DecoratedBox(
+                            key: ValueKey('speech-mode-dot'),
+                            decoration: BoxDecoration(
+                              color: Color(0xFFA7F2E4),
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ],
     );
   }
@@ -732,97 +1004,82 @@ class _WorkspaceSelector extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(workspacesNotifierProvider);
-    final notices = SystemNoticeHost.of(context);
-    ref.listen(
-      workspacesNotifierProvider.select(
-        (state) =>
-            state.status == WorkspacesStatus.error ? state.errorMessage : null,
-      ),
-      (_, error) {
-        if (error != null) notices?.show(error);
-      },
-    );
-
+    final rowHeight = (MediaQuery.textScalerOf(context).scale(16) * 1.5 + 20)
+        .clamp(52.0, double.infinity);
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'CHOOSE YOUR WORKSPACE',
-          style: TextStyle(
-            color: AppColors.textSecondary,
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-            letterSpacing: 1.2,
-          ),
-        ),
-        const SizedBox(height: 10),
+        const Text('Save to', style: _settingLabel),
+        const SizedBox(height: 8),
         Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
-              child: GlassDisclosure(
-                label: selectedName ?? 'Not selected',
-                semanticLabel: 'Choose workspace',
-                enabled: enabled,
-                options: (close) => [
-                  if (state.status == WorkspacesStatus.loading)
-                    const Center(child: CircularProgressIndicator())
-                  else if (state.status == WorkspacesStatus.error)
-                    GlassAction(
-                      onPressed: ref
-                          .read(workspacesNotifierProvider.notifier)
-                          .load,
-                      child: const Text('Retry'),
-                    )
-                  else if (state.workspaces.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.all(12),
-                      child: Text('No workspaces yet'),
-                    )
-                  else
-                    for (final workspace in state.workspaces)
-                      GlassAction(
-                        selected: selectedId == workspace.workspaceId,
-                        highlight: selectedId == workspace.workspaceId
-                            ? AppColors.accent
-                            : null,
-                        onPressed: () {
-                          onSelect(workspace.workspaceId, workspace.name);
-                          close();
-                        },
-                        child: Row(
-                          children: [
-                            Expanded(child: Text(workspace.name)),
-                            if (selectedId == workspace.workspaceId)
-                              const Icon(Icons.check_rounded, size: 18),
-                          ],
+              child: OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: Colors.black,
+                  foregroundColor: Colors.white,
+                  side: const BorderSide(color: Colors.white, width: 1),
+                  shape: const StadiumBorder(),
+                  minimumSize: Size(0, rowHeight),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 17,
+                    vertical: 10,
+                  ),
+                  overlayColor: Colors.transparent,
+                  splashFactory: NoSplash.splashFactory,
+                ),
+                onPressed: !enabled
+                    ? null
+                    : () async {
+                        final result = await showWorkspacePicker(
+                          context,
+                          ref,
+                          selectedId: selectedId,
+                        );
+                        if (!context.mounted || result == null) return;
+                        final space = result.space;
+                        if (space == null) {
+                          onClear();
+                        } else {
+                          onSelect(space.workspaceId, space.name);
+                        }
+                      },
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        selectedName ?? 'Personal',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontFamily: 'Manrope',
+                          fontSize: 16,
+                          height: 1.3,
                         ),
                       ),
-                ],
+                    ),
+                    const SizedBox(width: 8),
+                    const Icon(Icons.keyboard_arrow_down_rounded, size: 23),
+                  ],
+                ),
               ),
             ),
-            if (selectedId != null)
-              IconButton(
-                tooltip: 'Clear workspace selection',
-                onPressed: enabled ? onClear : null,
+            const SizedBox(width: 10),
+            SizedBox.square(
+              dimension: rowHeight,
+              child: IconButton(
+                tooltip: 'Create workspace',
                 style: IconButton.styleFrom(
-                  highlightColor: AppColors.accentSubtle,
+                  backgroundColor: Colors.white,
+                  foregroundColor: Colors.black,
+                  disabledBackgroundColor: const Color(0xFF29292C),
+                  shape: const CircleBorder(),
                 ),
-                icon: const Icon(Icons.close_rounded),
+                onPressed: enabled
+                    ? () => _showCreateWorkspaceDialog(context, ref)
+                    : null,
+                icon: const Icon(Icons.add_rounded, size: 27),
               ),
-            const SizedBox(width: 8),
-            IconButton(
-              onPressed: enabled
-                  ? () => _showCreateWorkspaceDialog(context, ref)
-                  : null,
-              tooltip: 'Create workspace',
-              style: IconButton.styleFrom(
-                foregroundColor: AppColors.accent,
-                highlightColor: AppColors.accentSubtle,
-                minimumSize: const Size(48, 48),
-              ),
-              icon: const Icon(Icons.add_rounded, size: 32),
             ),
           ],
         ),
@@ -831,25 +1088,43 @@ class _WorkspaceSelector extends ConsumerWidget {
   }
 }
 
-// Кнопка загрузки файла
-
 class _UploadAudioButton extends StatelessWidget {
   final VoidCallback? onTap;
-  final bool isUploading;
 
-  const _UploadAudioButton({required this.onTap, required this.isUploading});
+  const _UploadAudioButton({required this.onTap});
 
   @override
-  Widget build(BuildContext context) => GlassAction(
-    onPressed: isUploading ? null : onTap,
-    child: Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        const Icon(Icons.upload_rounded, size: 30),
-        const SizedBox(width: 10),
-        Flexible(child: Text(isUploading ? 'Uploading...' : 'Upload Audio')),
-      ],
-    ),
+  Widget build(BuildContext context) => Row(
+    mainAxisAlignment: MainAxisAlignment.center,
+    children: [
+      const Text('or', style: _settingLabel),
+      const SizedBox(width: 8),
+      Flexible(
+        child: TextButton(
+          onPressed: onTap,
+          style: TextButton.styleFrom(
+            foregroundColor: Colors.black,
+            backgroundColor: Colors.white,
+            disabledBackgroundColor: const Color(0xFFB0B1B8),
+            disabledForegroundColor: Colors.black,
+            minimumSize: const Size(48, 48),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+            shape: const StadiumBorder(),
+            elevation: 0,
+            splashFactory: NoSplash.splashFactory,
+            overlayColor: Colors.transparent,
+          ),
+          child: const Text(
+            'Upload Audio',
+            style: TextStyle(
+              fontFamily: 'Manrope',
+              fontWeight: FontWeight.w600,
+              fontSize: 15,
+            ),
+          ),
+        ),
+      ),
+    ],
   );
 }
 
@@ -884,99 +1159,6 @@ class _UploadProgressBar extends StatelessWidget {
                 fontSize: 12,
               ),
             ),
-        ],
-      ),
-    );
-  }
-}
-
-// Успешная загрузка
-
-class _UploadSuccess extends StatelessWidget {
-  final VoidCallback onReset;
-
-  const _UploadSuccess({required this.onReset});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 360,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.successSubtle,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.success.withValues(alpha: 0.4)),
-      ),
-      child: Row(
-        children: [
-          const Icon(
-            Icons.check_circle_rounded,
-            color: AppColors.success,
-            size: 20,
-          ),
-          const SizedBox(width: 10),
-          const Expanded(
-            child: Text(
-              'The server accepted the WAV file. The result will appear after processing.',
-              style: TextStyle(color: AppColors.success, fontSize: 13),
-            ),
-          ),
-          IconButton(
-            onPressed: onReset,
-            tooltip: 'Dismiss upload message',
-            icon: const Icon(
-              Icons.close_rounded,
-              color: AppColors.success,
-              size: 18,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// Баннер ошибки
-
-class _ErrorBanner extends StatelessWidget {
-  final String message;
-  final VoidCallback onDismiss;
-
-  const _ErrorBanner({required this.message, required this.onDismiss});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 360,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.errorSubtle,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.error.withValues(alpha: 0.4)),
-      ),
-      child: Row(
-        children: [
-          const Icon(
-            Icons.error_outline_rounded,
-            color: AppColors.error,
-            size: 20,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              message,
-              style: const TextStyle(color: AppColors.error, fontSize: 13),
-            ),
-          ),
-          IconButton(
-            onPressed: onDismiss,
-            tooltip: 'Dismiss error',
-            icon: const Icon(
-              Icons.close_rounded,
-              color: AppColors.error,
-              size: 18,
-            ),
-          ),
         ],
       ),
     );

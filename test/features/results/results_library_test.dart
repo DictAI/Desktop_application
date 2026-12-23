@@ -689,11 +689,11 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Recording a'), findsOneWidget);
-      expect(find.textContaining('No workspace'), findsOneWidget);
+      expect(find.textContaining('Recording ·'), findsOneWidget);
+      expect(find.textContaining('Personal'), findsOneWidget);
       expect(find.textContaining('Result unavailable'), findsOneWidget);
       expect(find.text('Summary PDF'), findsNothing);
-      await tester.tap(find.text('Recording a'));
+      await tester.tap(find.textContaining('Recording ·'));
       await tester.pumpAndSettle();
       expect(find.text('a / job v2'), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());

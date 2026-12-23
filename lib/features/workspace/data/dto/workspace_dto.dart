@@ -7,18 +7,34 @@ class WorkspaceDto {
   final String ownerUserId;
   final String name;
   final DateTime createdAt;
+  final int? contactCount;
+  final List<String> initials;
+  String get contactLabel => contactCount == null
+      ? 'Workspace'
+      : contactCount == 1
+      ? '1 contact'
+      : '$contactCount contacts';
 
   const WorkspaceDto({
     required this.workspaceId,
     required this.ownerUserId,
     required this.name,
     required this.createdAt,
+    this.contactCount,
+    this.initials = const [],
   });
 
   factory WorkspaceDto.fromJson(Map<String, dynamic> json) => WorkspaceDto(
     workspaceId: json['workspace_id'] as String,
     ownerUserId: (json['owner_user_id'] ?? json['owner_id']) as String,
     name: json['name'] as String,
+    contactCount: json['contact_count'] as int?,
+    initials:
+        (json['contact_initials'] as List?)
+            ?.whereType<String>()
+            .take(3)
+            .toList() ??
+        const [],
     createdAt: DateTime.parse(json['created_at'] as String),
   );
 
@@ -26,6 +42,8 @@ class WorkspaceDto {
     'workspace_id': workspaceId,
     'owner_user_id': ownerUserId,
     'name': name,
+    if (contactCount != null) 'contact_count': contactCount,
+    if (initials.isNotEmpty) 'contact_initials': initials,
     'created_at': createdAt.toIso8601String(),
   };
 }

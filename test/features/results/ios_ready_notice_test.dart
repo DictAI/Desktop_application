@@ -85,6 +85,12 @@ class _Adapter extends ScriptedAdapter {
     Future<void>? cancelled,
   ) async {
     requests.add(options);
+    if (options.path == '/auth/me') {
+      return ScriptedAdapter.reply(200, {
+        'user_id': owner,
+        'email': 'fixture@example.com',
+      });
+    }
     if (options.path == '/auth/login') {
       return ScriptedAdapter.reply(200, {'token': _token(owner)});
     }
@@ -576,7 +582,14 @@ void main() {
         '/workspaces',
       );
       expect(h.notices.map((job) => job.key), [_key]);
-      expect(h.adapter.requests, hasLength(2));
+      expect(
+        h.adapter.requests.map((request) => request.path),
+        unorderedEquals([
+          '/auth/me',
+          '/meetings/results/$_audio/speech-status',
+          '/meetings/results/$_audio/structured',
+        ]),
+      );
       expect(
         h.adapter.requests.every((request) => request.method == 'GET'),
         isTrue,
@@ -741,7 +754,7 @@ void main() {
     await _pump(tester);
     await tester.pump(const Duration(milliseconds: 50));
     final notice = find.byKey(_notice);
-    final navigation = find.byType(NavigationBar);
+    final navigation = find.byKey(const ValueKey('bottom-navigation-capsule'));
     expect(
       tester.getBottomLeft(notice).dy,
       lessThan(tester.getTopLeft(navigation).dy),
@@ -772,7 +785,10 @@ void main() {
       await tester.runAsync(() => h.track());
       await _pump(tester);
       expect(find.byKey(_notice), findsOneWidget);
-      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('bottom-navigation-capsule')),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
       await tester.tap(find.text(_openLabel));
       await _pump(tester);

@@ -12,7 +12,7 @@ import 'wav_validator.dart';
 
 /// Combined system and microphone capture. The app must explicitly choose
 /// MicrophoneCapture for mic-only; failure of either input cannot downgrade.
-final class MacosAudioCapture implements AudioCapture {
+final class MacosAudioCapture implements AudioCapture, MultiTrackAudioCapture {
   MacosAudioCapture({SystemAudioService? system, AudioCapture? microphone})
     : _system = system ?? SystemAudioService(),
       _microphone = microphone ?? MicrophoneCapture();
@@ -35,6 +35,13 @@ final class MacosAudioCapture implements AudioCapture {
   // successful recording of either individual track to an upload caller.
   @override
   String? get sourcePath => _finished?.path;
+
+  @override
+  Iterable<String> get ownedTrackPaths => <String?>[
+    _systemPath,
+    _microphone.sourcePath,
+    _finished?.path,
+  ].whereType<String>();
 
   @override
   Future<List<InputDevice>> listInputDevices() =>

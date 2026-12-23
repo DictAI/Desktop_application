@@ -402,7 +402,7 @@ void main() {
       delayed.complete(ScriptedAdapter.reply(202, _receipt()));
       await sending;
       expect(batch.isCurrent, isFalse);
-      expect(state().anonymous, isFalse);
+      expect(state().anonymous, isTrue);
       expect(state().status, RecordStatus.idle);
       expect(state().accepted, isNull);
       expect(transport.requests.map((request) => request.path), [_uploadPath]);
@@ -419,10 +419,6 @@ void main() {
   testWidgets('owner-only uses shared WAV picker and Stop dialog', (
     tester,
   ) async {
-    transport.enqueue(200, {
-      'data': [],
-      'pagination': {'page': 1, 'limit': 20, 'total': 0, 'total_pages': 0},
-    });
     reduceDecorativeMotion(tester);
     await tester.binding.setSurfaceSize(const Size(1280, 1000));
     addTearDown(() async {
@@ -439,7 +435,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('No workspace'));
+    expect(find.text('Personal'), findsOneWidget);
     await tester.pumpAndSettle();
     expect(state().anonymous, isTrue);
     await tester.ensureVisible(find.text('Upload Audio'));
@@ -447,16 +443,16 @@ void main() {
     await tester.tap(find.text('Upload Audio'));
     await tester.pumpAndSettle();
     expect(find.text('Drop a WAV file here'), findsOneWidget);
-    expect(find.text('Mixed speech'), findsNWidgets(2));
+    expect(find.text('Mixed speech'), findsOneWidget);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     await tester.runAsync(recorder.startRecording);
     await tester.pump();
-    await tester.tap(find.byIcon(Icons.stop_rounded));
+    await tester.tap(find.bySemanticsLabel('Stop recording'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
-    expect(find.text('Finish recording?'), findsOneWidget);
-    await tester.tap(find.text('Resume recording'));
+    expect(find.text('Done recording?'), findsOneWidget);
+    await tester.tapAt(const Offset(24, 24));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
     expect(capture.finishes, 0);
@@ -464,10 +460,10 @@ void main() {
     expect(uploads(), isEmpty);
 
     enqueueAccepted('expired');
-    await tester.tap(find.byIcon(Icons.stop_rounded));
+    await tester.tap(find.bySemanticsLabel('Stop recording'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
-    await tester.tap(find.text('Finish and upload'));
+    await tester.tap(find.text('Send'));
     // Flush the widget future while the journal's real filesystem work runs.
     for (
       var attempt = 0;
@@ -483,7 +479,7 @@ void main() {
     }
     expect(state().status, RecordStatus.accepted, reason: state().errorMessage);
     await tester.pumpAndSettle();
-    expect(find.text('Upload accepted'), findsOneWidget);
+    expect(find.text('Recording uploaded'), findsOneWidget);
     expect(find.byType(AlertDialog), findsNothing);
     expect(capture.finishes, 1);
     expect(uploads().single.path, _uploadPath);

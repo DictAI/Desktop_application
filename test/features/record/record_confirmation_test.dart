@@ -28,9 +28,8 @@ const _workspace = '22222222-2222-4222-8222-222222222222';
 const _audio = '33333333-3333-4333-8333-333333333333';
 const _job = '44444444-4444-4444-8444-444444444444';
 const _statusPath = '/meetings/results/$_audio/speech-status';
-const _dialogTitle = 'Finish recording?';
-const _continue = 'Resume recording';
-const _send = 'Finish and upload';
+const _dialogTitle = 'Done recording?';
+const _send = 'Send';
 const _motion = Duration(milliseconds: 250);
 
 class _Capture implements AudioCapture {
@@ -191,11 +190,7 @@ void main() {
       name: 'Recording workspace',
       createdAt: DateTime.utc(2026, 11, 9),
     );
-    transport = ScriptedAdapter()
-      ..enqueue(200, {
-        'data': [workspace.toJson()],
-        'pagination': {'page': 1, 'limit': 20, 'total': 1, 'total_pages': 1},
-      });
+    transport = ScriptedAdapter();
     container = ProviderContainer(
       overrides: [
         appConfigProvider.overrideWithValue(
@@ -251,14 +246,14 @@ void main() {
       tester,
     ) async {
       await mount(tester, anonymous: anonymous);
-      await start(tester, paused: anonymous);
+      await start(tester, paused: true);
       final previous = state().status;
-      final stop = find.byIcon(Icons.stop_rounded);
+      final stop = find.bySemanticsLabel('Stop recording');
       await tester.tap(stop);
       await _animate(tester);
       expect(find.text(_dialogTitle), findsOneWidget);
       expect(find.text(_send), findsOneWidget);
-      await tester.tap(find.text(_continue));
+      await tester.tapAt(const Offset(24, 24));
       await _animate(tester);
       expect(find.text(_dialogTitle), findsNothing);
       await tester.tap(stop);
@@ -291,7 +286,7 @@ void main() {
       await _animate(tester);
       expect(find.text(_dialogTitle), findsOneWidget);
       expect(path(), '/record');
-      await tester.tap(find.text(_continue));
+      await tester.tapAt(const Offset(24, 24));
       await _animate(tester);
       expect(path(), '/record');
       expect(state().status, RecordStatus.paused);
@@ -301,78 +296,91 @@ void main() {
     expect(uploads(), isEmpty);
   });
 
-  guardTest(
-    'confirming a guarded exit sends one WAV and allows upload navigation',
-    (tester) async {
-      await mount(tester);
-      await start(tester);
-      final accepted = transport.defer();
-      router.go('/workspaces');
-      await _animate(tester);
-      router.go('/results');
-      await _animate(tester);
-      expect(find.text(_dialogTitle), findsOneWidget);
-      await tester.tap(find.text(_send));
-      await tester.tap(find.text(_send), warnIfMissed: false);
-      await _waitFor(
-        tester,
-        () => uploads().isNotEmpty || state().status == RecordStatus.error,
-      );
-      expect(find.byType(RecordScreen), findsOneWidget);
-      expect(
-        state().status,
-        RecordStatus.uploading,
-        reason: state().errorMessage,
-      );
-      expect(capture.finishes, 1);
-      expect(uploads().single.path, '/ingest/v2/audio/upload');
-      expect(
-        Map.fromEntries(
-          (uploads().single.data as FormData).fields,
-        )['workspace_id'],
-        _workspace,
-      );
+  guardTest('guarded exit disables Send until one WAV is accepted', (
+    tester,
+  ) async {
+    await mount(tester);
+    await start(tester);
+    final accepted = transport.defer();
+    router.go('/workspaces');
+    await _animate(tester);
+    router.go('/results');
+    await _animate(tester);
+    expect(find.text(_dialogTitle), findsOneWidget);
+    await tester.tap(find.text(_send));
+    final sendContext = tester.element(
+      find.widgetWithText(FilledButton, _send),
+    );
+    await Navigator.of(sendContext).maybePop();
+    expect(find.text(_dialogTitle), findsOneWidget);
+    await tester.tap(find.text(_send), warnIfMissed: false);
+    await _waitFor(
+      tester,
+      () => uploads().isNotEmpty || state().status == RecordStatus.error,
+    );
+    expect(find.byType(RecordScreen), findsOneWidget);
+    expect(
+      state().status,
+      RecordStatus.uploading,
+      reason: state().errorMessage,
+    );
+    expect(capture.finishes, 1);
+    expect(uploads().single.path, '/ingest/v2/audio/upload');
+    expect(
+      Map.fromEntries(
+        (uploads().single.data as FormData).fields,
+      )['workspace_id'],
+      _workspace,
+    );
 
-      await _animate(tester);
-      await tester.tap(find.text('Workspaces'));
-      await tester.pumpAndSettle();
-      expect(path(), '/workspaces');
-      expect(find.text(_dialogTitle), findsNothing);
-      expect(state().status, RecordStatus.uploading);
-      transport.enqueue(200, {
+    await _animate(tester);
+    final send = find.widgetWithText(FilledButton, _send);
+    expect(tester.widget<FilledButton>(send).onPressed, isNull);
+    expect(find.text(_dialogTitle), findsOneWidget);
+    await tester.tapAt(const Offset(24, 24));
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await _animate(tester);
+    expect(find.text(_dialogTitle), findsOneWidget);
+    expect(find.text('Uploading...'), findsNothing);
+    expect(path(), '/record');
+    transport.enqueue(200, {
+      'job_id': _job,
+      'processing_version': 'fixture-v1',
+      'workspace_id': _workspace,
+      'job_status': 'queued',
+      'transcript_status': 'pending',
+      'summary_status': 'pending',
+      'summary_error': null,
+    });
+    accepted.complete(
+      ScriptedAdapter.reply(202, {
+        'audio_id': _audio,
+        'session_id': null,
         'job_id': _job,
         'processing_version': 'fixture-v1',
-        'workspace_id': _workspace,
-        'job_status': 'queued',
-        'transcript_status': 'pending',
-        'summary_status': 'pending',
-        'summary_error': null,
-      });
-      accepted.complete(
-        ScriptedAdapter.reply(202, {
-          'audio_id': _audio,
-          'session_id': null,
-          'job_id': _job,
-          'processing_version': 'fixture-v1',
-          'status_url': _statusPath,
-        }),
-      );
-      await _waitFor(
-        tester,
-        () =>
-            state().status == RecordStatus.accepted ||
-            state().status == RecordStatus.error,
-      );
-      expect(
-        state().status,
-        RecordStatus.accepted,
-        reason: state().errorMessage,
-      );
-      expect(path(), '/workspaces');
-      expect(capture.finishes, 1);
-      expect(uploads(), hasLength(1));
-    },
-  );
+        'status_url': _statusPath,
+      }),
+    );
+    await _waitFor(
+      tester,
+      () =>
+          state().status == RecordStatus.accepted ||
+          state().status == RecordStatus.error,
+    );
+    expect(state().status, RecordStatus.accepted, reason: state().errorMessage);
+    await _animate(tester);
+    expect(find.text(_dialogTitle), findsNothing);
+    expect(path(), '/record');
+    transport.enqueue(200, {
+      'data': [],
+      'pagination': {'page': 1, 'limit': 20, 'total': 0, 'total_pages': 0},
+    });
+    await tester.tap(find.text('Workspaces'));
+    await _animate(tester);
+    expect(path(), '/workspaces');
+    expect(capture.finishes, 1);
+    expect(uploads(), hasLength(1));
+  });
 
   guardTest('invalid WAV after confirmation stays on Record without upload', (
     tester,
@@ -417,8 +425,8 @@ void main() {
       'logout or 401 dismisses a stale confirmation, 401=$unauthorized',
       (tester) async {
         await mount(tester, anonymous: true);
-        await start(tester);
-        await tester.tap(find.byIcon(Icons.stop_rounded));
+        await start(tester, paused: true);
+        await tester.tap(find.bySemanticsLabel('Stop recording'));
         await _animate(tester);
         expect(find.text(_dialogTitle), findsOneWidget);
         if (unauthorized) {

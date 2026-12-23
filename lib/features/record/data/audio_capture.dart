@@ -30,6 +30,11 @@ abstract interface class AudioCapture {
   Future<void> dispose();
 }
 
+/// Exact app-owned paths for a capture that writes more than one file.
+abstract interface class MultiTrackAudioCapture {
+  Iterable<String> get ownedTrackPaths;
+}
+
 /// Optional native state changes (interruptions or hardware failures).
 /// Desktop adapters and their fakes need not implement this capability.
 abstract interface class AudioCaptureEvents {

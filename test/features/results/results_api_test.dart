@@ -90,6 +90,21 @@ void main() {
     },
   );
 
+  test('workspace and personal scopes compose with the calendar', () async {
+    for (final scope in ['personal', 'team-1']) {
+      adapter.enqueue(200, page(data: [], total: 0));
+      final day = DateTime.utc(2026, 11, 3);
+      await api.getResultsPage(workspace: scope, startDate: day, endDate: day);
+      expect(adapter.requests.last.queryParameters, {
+        'page': 1,
+        'limit': 20,
+        'workspace_id': scope,
+        'start_date': day.toIso8601String(),
+        'end_date': day.toIso8601String(),
+      });
+    }
+  });
+
   test(
     'old list consumer remains compatible; unknown status remains raw',
     () async {

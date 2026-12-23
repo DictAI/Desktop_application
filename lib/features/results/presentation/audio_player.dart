@@ -7,8 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/error/app_exception.dart';
 import '../../../core/shell/system_notice.dart';
-import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/glass_widgets.dart';
+import '../../../core/theme/sobrano.dart';
 import '../../../core/lifecycle/ios_lifecycle_observer.dart';
 import '../../../shared/providers/providers.dart';
 import '../data/original_audio_cache.dart';
@@ -230,11 +229,15 @@ final class ResultAudioController extends ChangeNotifier {
     });
   }
 
-  Future<void> seek(Duration value) {
+  Future<void> seek(Duration value) => _seek(() => value);
+
+  Future<void> seekBy(Duration delta) => _seek(() => position + delta);
+
+  Future<void> _seek(Duration Function() target) {
     final epoch = _epoch;
     return _queue(() async {
       if (!_active(epoch) || _player == null || duration == null) return;
-      final micros = value.inMicroseconds.clamp(0, duration!.inMicroseconds);
+      final micros = target().inMicroseconds.clamp(0, duration!.inMicroseconds);
       try {
         await _player!.seek(Duration(microseconds: micros));
         if (_active(epoch)) position = Duration(microseconds: micros);
@@ -312,69 +315,304 @@ final class ResultAudioController extends ChangeNotifier {
   }
 }
 
-class ResultAudioPlayer extends ConsumerWidget {
+/// The same monochrome share affordance is used for audio and the active text pane.
+class ResultShareButton extends StatelessWidget {
+  const ResultShareButton({
+    super.key,
+    required this.tooltip,
+    required this.onPressed,
+    this.size = 40,
+  });
+  final String tooltip;
+  final VoidCallback? onPressed;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: size,
+    child: IconButton(
+      tooltip: tooltip,
+      onPressed: onPressed,
+      style: IconButton.styleFrom(
+        backgroundColor: Colors.white,
+        foregroundColor: Colors.black,
+        disabledBackgroundColor: InkTone.elevated,
+        disabledForegroundColor: InkTone.disabled,
+        shape: const CircleBorder(),
+        overlayColor: Colors.transparent,
+        splashFactory: NoSplash.splashFactory,
+        padding: EdgeInsets.zero,
+      ),
+      icon: const Icon(Icons.ios_share_rounded, size: 21),
+    ),
+  );
+}
+
+class ResultAudioPlayer extends ConsumerStatefulWidget {
   const ResultAudioPlayer({
     super.key,
     required this.session,
     required this.audioId,
     required this.jobId,
+    this.available = true,
+    this.onShare,
+    this.durationHint,
+    this.compact = false,
   });
   final BatchSession session;
   final String audioId;
   final String jobId;
+  final bool available, compact;
+  final VoidCallback? onShare;
+  final Duration? durationHint;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ResultAudioPlayer> createState() => _ResultAudioPlayerState();
+}
+
+class _ResultAudioPlayerState extends ConsumerState<ResultAudioPlayer> {
+  double? _scrub;
+
+  @override
+  void didUpdateWidget(covariant ResultAudioPlayer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.audioId != oldWidget.audioId || widget.jobId != oldWidget.jobId)
+      _scrub = null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final provider = resultAudioControllerProvider((
-      session: session,
-      audioId: audioId,
-      jobId: jobId,
+      session: widget.session,
+      audioId: widget.audioId,
+      jobId: widget.jobId,
     ));
     final player = ref.watch(provider);
     final notices = SystemNoticeHost.of(context);
     ref.listen(provider.select((player) => player.errorMessage), (_, error) {
       if (error != null) notices?.show(error);
     });
-    final duration = player.duration;
+    final duration = player.duration ?? widget.durationHint;
     final maximum = duration?.inMilliseconds.toDouble() ?? 0;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text('Audio', style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 8),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: GlassAction.icon(
-            onPressed: player.loading ? null : player.toggle,
-            icon: player.playing
-                ? Icons.pause_rounded
-                : Icons.play_arrow_rounded,
-            label: player.loading
-                ? 'Loading audio…'
-                : player.playing
-                ? 'Pause'
-                : 'Play recording',
-          ),
+    final position = (_scrub ?? player.position.inMilliseconds.toDouble())
+        .clamp(0.0, maximum);
+    final canSeek =
+        widget.available &&
+        !player.loading &&
+        player.duration != null &&
+        maximum > 0;
+    final side = widget.compact ? 40.0 : 48.0;
+    final center = widget.compact ? 50.0 : 62.0;
+    final pad = widget.compact ? 12.0 : 16.0;
+    final secondary = SobranoType.caption.copyWith(
+      fontFamily: 'Manrope',
+      color: Colors.white,
+      fontSize: 12,
+      fontWeight: FontWeight.w500,
+    );
+    return Container(
+      key: const ValueKey('result-audio-card'),
+      padding: EdgeInsets.all(pad),
+      decoration: const BoxDecoration(
+        borderRadius: BorderRadius.all(Radius.circular(28)),
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Colors.black, Color(0xff102f2b), Color(0xff4b8c80)],
+          stops: [0, .45, 1],
         ),
-        if (maximum > 0) ...[
-          Slider(
-            activeColor: const Color(0xFFB7A4FF),
-            inactiveColor: AppColors.accentSubtle,
-            semanticFormatterCallback: (value) =>
-                '${(value / 1000).round()} seconds',
-            value: player.position.inMilliseconds.toDouble().clamp(0, maximum),
-            max: maximum,
-            onChanged: player.loading
-                ? null
-                : (value) => player.seek(Duration(milliseconds: value.round())),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              SizedBox.square(
+                dimension: widget.compact ? 40 : 48,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: .10),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: const Icon(
+                    Icons.graphic_eq_rounded,
+                    color: Colors.white,
+                    size: 30,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Text(
+                  'Audio',
+                  style: TextStyle(
+                    fontFamily: 'Manrope',
+                    fontSize: 19,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+              ResultShareButton(
+                tooltip: 'Share audio',
+                onPressed: widget.onShare,
+              ),
+            ],
           ),
-          Text('${_clock(player.position)} / ${_clock(duration!)}'),
+          SizedBox(height: widget.compact ? 4 : 8),
+          Row(
+            children: [
+              Text(
+                _clock(Duration(milliseconds: position.round())),
+                style: secondary,
+              ),
+              Expanded(
+                child: SliderTheme(
+                  data: SliderTheme.of(context).copyWith(
+                    trackHeight: 3,
+                    activeTrackColor: Colors.white,
+                    inactiveTrackColor: Colors.white38,
+                    disabledActiveTrackColor: Colors.white54,
+                    disabledInactiveTrackColor: Colors.white30,
+                    thumbColor: Colors.white,
+                    disabledThumbColor: Colors.white54,
+                    overlayColor: Colors.transparent,
+                    thumbShape: const RoundSliderThumbShape(
+                      enabledThumbRadius: 6,
+                      disabledThumbRadius: 5,
+                    ),
+                    overlayShape: const RoundSliderOverlayShape(
+                      overlayRadius: 13,
+                    ),
+                  ),
+                  child: SizedBox(
+                    height: 32,
+                    child: Slider(
+                      value: maximum > 0 ? position : 0,
+                      max: maximum > 0 ? maximum : 1,
+                      semanticFormatterCallback: (value) =>
+                          '${(value / 1000).round()} seconds',
+                      onChangeStart: canSeek
+                          ? (value) => setState(() => _scrub = value)
+                          : null,
+                      onChanged: canSeek
+                          ? (value) => setState(() => _scrub = value)
+                          : null,
+                      onChangeEnd: canSeek
+                          ? (value) async {
+                              await player.seek(
+                                Duration(milliseconds: value.round()),
+                              );
+                              if (mounted) setState(() => _scrub = null);
+                            }
+                          : null,
+                    ),
+                  ),
+                ),
+              ),
+              Text(
+                duration == null
+                    ? '–:––'
+                    : '-${_clock(Duration(milliseconds: (maximum - position).round()))}',
+                style: secondary,
+              ),
+            ],
+          ),
+          SizedBox(height: widget.compact ? 3 : 6),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              _AudioControl(
+                size: side,
+                tooltip: 'Back 15 seconds',
+                onPressed: canSeek
+                    ? () => player.seekBy(const Duration(seconds: -15))
+                    : null,
+                icon: const Icon(Icons.fast_rewind_rounded, size: 25),
+              ),
+              SizedBox(width: widget.compact ? 20 : 28),
+              _AudioControl(
+                size: center,
+                tooltip: player.playing ? 'Pause' : 'Play recording',
+                onPressed:
+                    (widget.available || player.playing) && !player.loading
+                    ? player.toggle
+                    : null,
+                icon: AnimatedSwitcher(
+                  duration: Pulse.time(context, Pulse.select),
+                  transitionBuilder: (child, animation) => FadeTransition(
+                    opacity: animation,
+                    child: ScaleTransition(scale: animation, child: child),
+                  ),
+                  child: player.loading
+                      ? const SizedBox(
+                          key: ValueKey('audio-loading'),
+                          width: 23,
+                          height: 23,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : Icon(
+                          player.playing
+                              ? Icons.pause_rounded
+                              : Icons.play_arrow_rounded,
+                          key: ValueKey(player.playing),
+                          size: widget.compact ? 28 : 33,
+                        ),
+                ),
+              ),
+              SizedBox(width: widget.compact ? 20 : 28),
+              _AudioControl(
+                size: side,
+                tooltip: 'Forward 15 seconds',
+                onPressed: canSeek
+                    ? () => player.seekBy(const Duration(seconds: 15))
+                    : null,
+                icon: const Icon(Icons.fast_forward_rounded, size: 25),
+              ),
+            ],
+          ),
+          if (player.errorMessage case final error? when notices == null)
+            Semantics(liveRegion: true, child: Text(error, style: secondary)),
         ],
-        if (player.errorMessage case final error? when notices == null)
-          Semantics(liveRegion: true, child: Text(error)),
-      ],
+      ),
     );
   }
+}
+
+class _AudioControl extends StatelessWidget {
+  const _AudioControl({
+    required this.size,
+    required this.tooltip,
+    required this.onPressed,
+    required this.icon,
+  });
+  final double size;
+  final String tooltip;
+  final VoidCallback? onPressed;
+  final Widget icon;
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: size,
+    child: IconButton(
+      tooltip: tooltip,
+      onPressed: onPressed,
+      style: IconButton.styleFrom(
+        backgroundColor: Colors.black.withValues(alpha: .26),
+        disabledBackgroundColor: Colors.black12,
+        foregroundColor: Colors.white,
+        disabledForegroundColor: Colors.white38,
+        shape: const CircleBorder(),
+        overlayColor: Colors.transparent,
+        splashFactory: NoSplash.splashFactory,
+        padding: EdgeInsets.zero,
+      ),
+      icon: icon,
+    ),
+  );
 }
 
 String _clock(Duration value) {

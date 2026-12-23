@@ -1,3 +1,4 @@
+import 'workspace_focus_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -16,10 +17,16 @@ import '../../record/presentation/record_notifier.dart';
 class WorkspaceDetailScreen extends ConsumerWidget {
   final String workspaceId;
 
-  const WorkspaceDetailScreen({super.key, required this.workspaceId});
+  final bool modal;
+  const WorkspaceDetailScreen({
+    super.key,
+    required this.workspaceId,
+    this.modal = false,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (modal) return WorkspaceFocusScreen(workspaceId: workspaceId);
     final state = ref.watch(workspaceDetailProvider(workspaceId));
     final notifier = ref.read(workspaceDetailProvider(workspaceId).notifier);
     final notices = SystemNoticeHost.of(context);

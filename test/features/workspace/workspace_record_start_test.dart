@@ -182,7 +182,6 @@ void main() {
       expect(adapter.requests.map((r) => r.path), [
         '/workspaces/$_id',
         '/workspaces/$_id/participants',
-        '/workspaces/',
       ]);
       expect(find.byType(RecordScreen), findsOneWidget);
     },
@@ -273,7 +272,7 @@ void main() {
           find.textContaining('Could not verify the workspace'),
           findsOneWidget,
         );
-        expect(adapter.requests.map((r) => r.path), ['/workspaces/']);
+        expect(adapter.requests, isEmpty);
       },
     );
   }
@@ -344,8 +343,9 @@ void main() {
     const storage = SecureStorage();
     await storage.saveToken(token);
     final adapter = ScriptedAdapter()
-      ..enqueue(200, _page())
       ..enqueue(200, _detail())
+      ..enqueue(200, _page())
+      ..enqueue(200, [])
       ..enqueue(200, []);
     final dio = Dio(BaseOptions(baseUrl: 'https://fixture.invalid'))
       ..httpClientAdapter = adapter;

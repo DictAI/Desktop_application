@@ -1,8 +1,16 @@
 class RegisterRequest {
   final String email;
-  final String password;
+  final String password, displayName;
 
-  const RegisterRequest({required this.email, required this.password});
+  const RegisterRequest({
+    this.displayName = "",
+    required this.email,
+    required this.password,
+  });
 
-  Map<String, dynamic> toJson() => {'email': email, 'password': password};
+  Map<String, dynamic> toJson() => {
+    if (displayName.isNotEmpty) 'display_name': displayName,
+    'email': email,
+    'password': password,
+  };
 }

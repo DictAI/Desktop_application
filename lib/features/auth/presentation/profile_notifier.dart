@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/error/app_exception.dart';
@@ -57,6 +58,63 @@ class ProfileNotifier extends StateNotifier<ProfileState> {
       if (_current(generation)) state = ProfileState(profile: profile);
     } on AppException catch (error) {
       if (_current(generation)) state = ProfileState(error: error.message);
+    }
+  }
+
+  Future<void> saveAvatar(String owner, Uint8List? image) async {
+    final profile = state.profile;
+    if (profile == null ||
+        profile.userId != owner ||
+        state.busy ||
+        state.deletionPending ||
+        _closed)
+      return;
+    final generation = ++_generation;
+    state = ProfileState(profile: profile, busy: true);
+    try {
+      await _api.saveAvatar(image, _cancel);
+      if (_current(generation))
+        state = ProfileState(
+          profile: AccountProfile(
+            hasPassword: profile.hasPassword,
+            userId: owner,
+            email: profile.email,
+            displayName: profile.displayName,
+            avatar: image,
+          ),
+          notice: image == null ? 'Photo removed' : 'Photo updated',
+        );
+    } on AppException catch (e) {
+      if (_current(generation))
+        state = ProfileState(profile: profile, error: e.message);
+    }
+  }
+
+  Future<void> saveName(String value) async {
+    final profile = state.profile;
+    if (profile == null || state.busy || state.deletionPending || _closed) {
+      return;
+    }
+    final generation = ++_generation;
+    state = ProfileState(profile: profile, busy: true);
+    try {
+      final name = await _api.saveName(value.trim(), _cancel);
+      if (_current(generation)) {
+        state = ProfileState(
+          profile: AccountProfile(
+            hasPassword: profile.hasPassword,
+            userId: profile.userId,
+            email: profile.email,
+            avatar: profile.avatar,
+            displayName: name,
+          ),
+          notice: 'Name updated',
+        );
+      }
+    } on AppException catch (e) {
+      if (_current(generation)) {
+        state = ProfileState(profile: profile, error: e.message);
+      }
     }
   }
 

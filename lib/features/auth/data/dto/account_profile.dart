@@ -1,8 +1,21 @@
-final class AccountProfile {
-  const AccountProfile({required this.userId, required this.email});
+import 'dart:convert';
+import 'dart:typed_data';
 
+final class AccountProfile {
+  const AccountProfile({
+    required this.userId,
+    required this.email,
+    this.avatar,
+    this.hasPassword = true,
+    this.displayName = "",
+  });
+
+  final bool hasPassword;
+  final Uint8List? avatar;
   final String userId;
-  final String email;
+  final String email, displayName;
+  String get label =>
+      displayName.isEmpty ? email.split('@').first : displayName;
 
   factory AccountProfile.fromJson(Map<String, dynamic> json) {
     final id = json['user_id'];
@@ -15,6 +28,14 @@ final class AccountProfile {
         email.trim().isEmpty) {
       throw const FormatException('Invalid account profile');
     }
-    return AccountProfile(userId: id, email: email);
+    return AccountProfile(
+      userId: id,
+      hasPassword: json['has_password'] != false,
+      avatar: json['avatar_png'] == null
+          ? null
+          : base64Decode(json['avatar_png'] as String),
+      email: email,
+      displayName: (json["display_name"] as String?)?.trim() ?? "",
+    );
   }
 }

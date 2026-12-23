@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 
 import '../../../core/error/app_exception.dart';
@@ -8,7 +11,63 @@ import '../../../core/storage/secure_storage.dart';
 import 'dto/workspace_dto.dart';
 import 'dto/participant_dto.dart';
 
+final class Membership {
+  const Membership(
+    this.id,
+    this.workspace,
+    this.name,
+    this.label,
+    this.role, {
+    this.avatar,
+    this.email,
+    this.expiresAt,
+    this.serverTime,
+    this.memberCount,
+  });
+  final Uint8List? avatar;
+  final String? email;
+  final DateTime? expiresAt, serverTime;
+  final int? memberCount;
+  final String id, workspace, name, label, role;
+  factory Membership.fromJson(Map<String, dynamic> item) => Membership(
+    item['id'] as String,
+    item['workspace_id'] as String,
+    item['workspace_name'] as String,
+    item['display_name'] as String,
+    item['role'] as String,
+    email: item['email'] as String?,
+    expiresAt: DateTime.tryParse(item['expires_at'] as String? ?? ''),
+    serverTime: DateTime.tryParse(item['server_time'] as String? ?? ''),
+    memberCount: item['member_count'] as int?,
+    avatar: item['avatar_png'] == null
+        ? null
+        : base64Decode(item['avatar_png'] as String),
+  );
+}
+
 final class WorkspaceApi {
+  Future<List<Membership>> memberships() => _perform(
+    () => _dio.get('/workspaces/membership/inbox'),
+    (data) => (data as List)
+        .map((item) => Membership.fromJson(_object(item)))
+        .toList(),
+  );
+  Future<void> changeMembership(
+    String workspace,
+    String action, {
+    String? email,
+    String? invitation,
+  }) => _perform<void>(
+    () => _dio.post(
+      '${_workspacePath(workspace)}/membership/${Uri.encodeComponent(action)}',
+      data: {
+        if (email != null) 'email': email,
+        if (invitation != null) 'id': invitation,
+      },
+    ),
+    (_) {},
+  );
+
   final Dio _dio;
   WorkspaceApi(this._dio, {DateTime Function()? now})
     : _now = now ?? DateTime.now;

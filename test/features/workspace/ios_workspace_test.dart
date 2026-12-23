@@ -1,3 +1,6 @@
+import 'package:dict_ai/features/auth/presentation/profile_notifier.dart';
+import 'package:dict_ai/features/auth/data/dto/account_profile.dart';
+import 'package:dict_ai/features/workspace/presentation/membership.dart';
 import 'dart:convert';
 
 import 'package:dict_ai/core/storage/secure_storage.dart';
@@ -16,6 +19,24 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../support/fakes.dart';
+
+class _FixtureProfile extends ProfileNotifier {
+  _FixtureProfile(Dio dio)
+    : super(
+        AuthApi(dio),
+        const SecureStorage(),
+        AuthNotifier(AuthApi(dio), const SecureStorage()),
+        clearLocalData: (_, __) async {},
+      ) {
+    state = const ProfileState(
+      profile: AccountProfile(
+        userId: '22222222-2222-4222-8222-222222222222',
+        email: 'owner@example.invalid',
+        displayName: 'Owner',
+      ),
+    );
+  }
+}
 
 const _id = '11111111-1111-4111-8111-111111111111';
 const _contactId = '33333333-3333-4333-8333-333333333333';
@@ -64,6 +85,8 @@ void main() {
     final auth = AuthNotifier(AuthApi(dio), const SecureStorage());
     final container = ProviderContainer(
       overrides: [
+        membershipsProvider.overrideWith((ref) async => []),
+        profileNotifierProvider.overrideWith((_) => _FixtureProfile(dio)),
         dioProvider.overrideWithValue(dio),
         authNotifierProvider.overrideWith((_) => auth),
       ],
@@ -156,7 +179,7 @@ void main() {
           scale: 2,
           keyboard: 220,
         );
-        await tapVisible(tester, find.text('New Workspace'));
+        await tapVisible(tester, find.byTooltip('Create workspace'));
         final input = find.byKey(const Key('workspace-name-input'));
         await tester.ensureVisible(input);
         await tester.enterText(input, 'Created on phone');
