@@ -54,15 +54,16 @@ final class DocumentsApi {
     required Directory temporaryDirectory,
     String? jobId,
     CancelToken? cancelToken,
+    bool currentSpeakerNames = false,
   }) {
     _requireId(audioId, pathSegment: true);
     if (jobId != null) _requireId(jobId);
     return _download(
-      '/meetings/results/${Uri.encodeComponent(audioId)}/documents/${kind.fileName}',
+      '/meetings/results/${Uri.encodeComponent(audioId)}/documents/${currentSpeakerNames && kind == DocumentKind.transcriptTxt ? 'transcript-current.txt' : kind.fileName}',
       fileName: kind.fileName,
       contentType: kind.contentType,
       temporaryDirectory: temporaryDirectory,
-      query: jobId == null ? null : {'job_id': jobId},
+      query: {if (jobId != null) 'job_id': jobId},
       cancelToken: cancelToken,
       maxBytes: maxDocumentBytes,
     );

@@ -1,4 +1,4 @@
-import 'dart:ui' as ui;
+import '../../features/auth/presentation/profile_notifier.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,10 +6,12 @@ import 'package:go_router/go_router.dart';
 import '../theme/app_colors.dart';
 import '../error/app_exception.dart';
 import 'system_notice.dart';
+import 'tab_transition.dart';
 import '../../shared/providers/providers.dart';
 import '../../features/auth/presentation/auth_notifier.dart';
 import '../../features/record/presentation/record_exit_guard.dart';
 import '../../features/record/presentation/record_notifier.dart';
+import '../../features/record/presentation/recording_notices.dart';
 import '../../features/results/presentation/result_ready_notice.dart';
 
 /// На iOS и узких окнах разделы доступны через нижнюю панель.
@@ -22,25 +24,25 @@ class MainShell extends ConsumerWidget {
       icon: Icons.mic_rounded,
       label: 'Record',
       path: '/record',
-      accent: Color(0xFFBEAAFF),
+      accent: Color(0xFFA6F2E3),
     ),
     _NavItem(
       icon: Icons.folder_open_rounded,
       label: 'Workspaces',
       path: '/workspaces',
-      accent: Color(0xFF9D9AFF),
+      accent: Color(0xFFA6F2E3),
     ),
     _NavItem(
       icon: Icons.description_rounded,
       label: 'Results',
       path: '/results',
-      accent: Color(0xFFB7A4FF),
+      accent: Color(0xFFA6F2E3),
     ),
     _NavItem(
       icon: Icons.person_outline_rounded,
       label: 'Profile',
       path: '/profile',
-      accent: Color(0xFFBEAAFF),
+      accent: Color(0xFFA6F2E3),
     ),
   ];
 
@@ -63,28 +65,189 @@ class MainShell extends ConsumerWidget {
             if (mobile) {
               final index = _items.indexWhere((item) => item.matches(location));
               final selectedIndex = index < 0 ? 0 : index;
-              shell = Scaffold(
-                backgroundColor: Colors.transparent,
-                appBar: AppBar(
-                  automaticallyImplyLeading: false,
-                  leading: index >= 0 && location != _items[index].path
-                      ? BackButton(onPressed: () => context.pop())
-                      : null,
-                  title: const Text('Sobrano'),
-                  centerTitle: false,
+              void navigate(int target) {
+                if (deleting || target == selectedIndex) return;
+                final navigation = child;
+                if (navigation is StatefulNavigationShell) {
+                  navigation.goBranch(target);
+                } else {
+                  context.go(_items[target].path);
+                }
+              }
+
+              shell = TabMotionHost(
+                index: selectedIndex,
+                count: _items.length,
+                canSwipe:
+                    !deleting &&
+                    child is StatefulNavigationShell &&
+                    MediaQuery.viewInsetsOf(context).bottom == 0,
+                onNavigate: navigate,
+                builder: (context, motion) => Scaffold(
                   backgroundColor: Colors.transparent,
-                  surfaceTintColor: Colors.transparent,
-                  actions: [_LogoutButton(ref: ref, compact: true)],
-                ),
-                body: SafeArea(top: false, bottom: false, child: child),
-                bottomNavigationBar: _BottomNavigation(
-                  items: _items,
-                  selectedIndex: selectedIndex,
-                  onSelected: (index) {
-                    if (deleting) return;
-                    // Повторное нажатие сохраняет detail route и workspace query.
-                    if (index != selectedIndex) context.go(_items[index].path);
-                  },
+                  appBar: AppBar(
+                    titleSpacing: 16,
+                    automaticallyImplyLeading: false,
+                    leading: index >= 0 && location != _items[index].path
+                        ? BackButton(onPressed: () => context.pop())
+                        : null,
+                    title: Consumer(
+                      builder: (context, ref, _) {
+                        final user = ref.watch(
+                          profileNotifierProvider.select((s) => s.profile),
+                        );
+                        return LayoutBuilder(
+                          builder: (context, constraints) => Row(
+                            children: [
+                              ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  maxWidth: constraints.maxWidth * 0.52,
+                                ),
+                                child: const Text(
+                                  'Sobrano',
+                                  maxLines: 1,
+                                  style: TextStyle(
+                                    fontFamily: 'Manrope',
+                                    fontSize: 19,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Align(
+                                  alignment: Alignment.centerRight,
+                                  child: AnimatedBuilder(
+                                    animation: motion,
+                                    builder: (context, child) {
+                                      final opacity = (3 - motion.position)
+                                          .clamp(0.0, 1.0);
+                                      final hidden = opacity == 0;
+                                      return IgnorePointer(
+                                        ignoring: hidden,
+                                        child: ExcludeSemantics(
+                                          excluding: hidden,
+                                          child: ExcludeFocus(
+                                            excluding: hidden,
+                                            child: Opacity(
+                                              key: const ValueKey(
+                                                'shell-profile-opacity',
+                                              ),
+                                              opacity: opacity,
+                                              child: child,
+                                            ),
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                    child: Tooltip(
+                                      message: 'Open profile',
+                                      child: TextButton(
+                                        onPressed:
+                                            deleting || selectedIndex == 3
+                                            ? null
+                                            : () {
+                                                final navigation = child;
+                                                if (navigation
+                                                    is StatefulNavigationShell) {
+                                                  navigation.goBranch(3);
+                                                } else {
+                                                  context.go('/profile');
+                                                }
+                                              },
+                                        style: TextButton.styleFrom(
+                                          foregroundColor:
+                                              AppColors.textPrimary,
+                                          disabledForegroundColor:
+                                              AppColors.textPrimary,
+                                          padding: EdgeInsets.zero,
+                                          alignment: Alignment.centerRight,
+                                          minimumSize: const Size(44, 48),
+                                          tapTargetSize:
+                                              MaterialTapTargetSize.shrinkWrap,
+                                          splashFactory: NoSplash.splashFactory,
+                                          overlayColor: Colors.transparent,
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Flexible(
+                                              child: Text(
+                                                user?.label ?? '',
+                                                key: const ValueKey(
+                                                  'shell-profile-name',
+                                                ),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(
+                                                  fontFamily: 'Manrope',
+                                                  fontSize: 15,
+                                                  fontWeight: FontWeight.w500,
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            CircleAvatar(
+                                              key: const ValueKey(
+                                                'shell-profile-avatar',
+                                              ),
+                                              foregroundImage:
+                                                  user?.avatar == null
+                                                  ? null
+                                                  : MemoryImage(user!.avatar!),
+                                              radius: 17,
+                                              backgroundColor:
+                                                  AppColors.surfaceElevated,
+                                              child: const Icon(
+                                                Icons.person_rounded,
+                                                color: AppColors.accent,
+                                                size: 21,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                    centerTitle: false,
+                    backgroundColor: Colors.black,
+                    surfaceTintColor: Colors.transparent,
+                    scrolledUnderElevation: 0,
+                  ),
+                  body: SafeArea(
+                    top: false,
+                    bottom: false,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        child,
+                        const _NavigationEdge(top: true),
+                        const _NavigationEdge(top: false),
+                      ],
+                    ),
+                  ),
+                  bottomNavigationBar: ColoredBox(
+                    color: Colors.black,
+                    child: _SobranoTabBar(
+                      items: _items,
+                      selectedIndex: selectedIndex,
+                      motion: motion,
+                      onSelected: (index) {
+                        motion.cancelDrag(
+                          animate: !MediaQuery.disableAnimationsOf(context),
+                        );
+                        navigate(index);
+                      },
+                    ),
+                  ),
                 ),
               );
             } else {
@@ -104,9 +267,9 @@ class MainShell extends ConsumerWidget {
             }
             return DecoratedBox(
               key: const ValueKey('app-shell-background'),
-              decoration: const BoxDecoration(
-                gradient: AppColors.atmosphereGradient,
-              ),
+              decoration: location == '/record'
+                  ? const BoxDecoration(color: Colors.black)
+                  : const BoxDecoration(gradient: AppColors.atmosphereGradient),
               child: shell,
             );
           },
@@ -116,6 +279,34 @@ class MainShell extends ConsumerWidget {
     final content = _ShellNotices(child: layout);
     return noticeHost == null ? SystemNoticeHost(child: content) : content;
   }
+}
+
+/// Blend the reserved navigation surfaces into the body without moving
+/// the header, tab bar, scrolling viewport or their hit targets.
+class _NavigationEdge extends StatelessWidget {
+  const _NavigationEdge({required this.top});
+  final bool top;
+
+  @override
+  Widget build(BuildContext context) => Positioned(
+    top: top ? 0 : null,
+    bottom: top ? null : 0,
+    left: 0,
+    right: 0,
+    height: 18,
+    child: IgnorePointer(
+      key: top ? null : const ValueKey('shell-bottom-navigation-edge'),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: top ? Alignment.topCenter : Alignment.bottomCenter,
+            end: top ? Alignment.bottomCenter : Alignment.topCenter,
+            colors: const [Colors.black, Color(0x00000000)],
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 class _ShellNotices extends ConsumerWidget {
@@ -153,25 +344,13 @@ class _ShellNotices extends ConsumerWidget {
         notices?.clear();
       }
     });
-    ref.listen(recordNotifierProvider, (previous, next) {
-      if (next.errorMessage case final error?
-          when error != previous?.errorMessage) {
-        notices?.show(error);
-      } else if (next.status == RecordStatus.accepted &&
-          previous?.status != RecordStatus.accepted) {
-        notices?.show(
-          'The server accepted the WAV file. The result will appear after processing.',
-          positive: true,
-        );
-      }
-    });
-    return ResultReadyNoticeHost(child: child);
+    return RecordingNotices(child: ResultReadyNoticeHost(child: child));
   }
 }
 
-const _navLavender = Color(0xFFC9C3FF);
-const _navLabelMuted = Color(0xFFADA6D3);
-const _navMotion = Duration(milliseconds: 360);
+const _navLavender = Color(0xFFA6F2E3);
+const _navLabelMuted = Color(0xFFB0B1B8);
+
 final _navInteractionOverlay = WidgetStateProperty.resolveWith<Color>((states) {
   if (states.contains(WidgetState.focused) &&
       !states.contains(WidgetState.pressed)) {
@@ -180,169 +359,178 @@ final _navInteractionOverlay = WidgetStateProperty.resolveWith<Color>((states) {
   return Colors.transparent;
 });
 
-class _BottomNavigation extends StatelessWidget {
-  const _BottomNavigation({
+/// A single capsule moves behind the four fixed hit targets.
+class _SobranoTabBar extends StatelessWidget {
+  const _SobranoTabBar({
     required this.items,
     required this.selectedIndex,
+    required this.motion,
     required this.onSelected,
   });
 
   final List<_NavItem> items;
   final int selectedIndex;
+  final TabMotionController motion;
   final ValueChanged<int> onSelected;
+
+  static const _track = Color(0xFF1C1C1E);
+  static const _selectedPill = Color(0xFF000000);
+  static const _selectedInk = Color(0xFFA7F2E4);
+  static const _inactiveIcon = Color(0xFFFFFFFF);
+  static const _inactiveLabel = Color(0xFFE5E5E5);
+  static const _tabHeight = 60.0;
 
   @override
   Widget build(BuildContext context) {
     return SafeArea(
-      top: false,
+      minimum: const EdgeInsets.only(bottom: 8),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
-        child: Center(
+        padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
+        child: Align(
           heightFactor: 1,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 360),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(36),
-              child: BackdropFilter(
-                filter: ui.ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-                child: DecoratedBox(
-                  key: const ValueKey('bottom-navigation-surface'),
-                  decoration: const ShapeDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [Color(0x419D90C9), Color(0x30585A83)],
-                    ),
-                    shape: StadiumBorder(
-                      side: BorderSide(color: Color(0x56CEC1F7), width: 0.8),
-                    ),
-                  ),
-                  child: Stack(
-                    children: [
-                      NavigationBar(
-                        elevation: 0,
-                        height: SystemNoticeHost.mobileNavigationHeight - 14,
-                        backgroundColor: Colors.transparent,
-                        indicatorColor: Colors.transparent,
-                        overlayColor: _navInteractionOverlay,
-                        selectedIndex: selectedIndex,
-                        labelBehavior:
-                            NavigationDestinationLabelBehavior.alwaysHide,
-                        onDestinationSelected: onSelected,
-                        destinations: [
-                          for (final (index, item) in items.indexed)
-                            NavigationDestination(
-                              icon: _NavGlyph(
-                                item: item,
-                                isActive: index == selectedIndex,
-                              ),
-                              label: item.label,
-                              tooltip: item.label,
-                            ),
-                        ],
-                      ),
-                      PositionedDirectional(
-                        start: 0,
-                        end: 0,
-                        bottom: 9,
-                        child: IgnorePointer(
-                          child: AnimatedAlign(
-                            duration: MediaQuery.disableAnimationsOf(context)
-                                ? Duration.zero
-                                : _navMotion,
-                            curve: Curves.easeInOutCubic,
-                            alignment: AlignmentDirectional(
-                              2 * selectedIndex / (items.length - 1) - 1,
-                              0,
-                            ),
-                            child: FractionallySizedBox(
-                              widthFactor: 1 / items.length,
-                              child: const Center(
-                                child: DecoratedBox(
-                                  key: ValueKey('bottom-navigation-indicator'),
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: DecoratedBox(
+              key: const ValueKey('bottom-navigation-capsule'),
+              decoration: BoxDecoration(
+                color: _track,
+                borderRadius: BorderRadius.circular(33),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(3),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    const labelStyle = TextStyle(
+                      fontFamily: 'Manrope',
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    );
+                    final width = constraints.maxWidth / items.length;
+                    return AnimatedBuilder(
+                      animation: motion,
+                      builder: (context, _) {
+                        final pill = Rect.fromLTWH(
+                          motion.position * width,
+                          0,
+                          width,
+                          _tabHeight,
+                        );
+                        return SizedBox(
+                          height: _tabHeight,
+                          child: Stack(
+                            children: [
+                              Positioned.fromRect(
+                                key: const ValueKey(
+                                  'bottom-navigation-indicator',
+                                ),
+                                rect: pill,
+                                child: const DecoratedBox(
                                   decoration: BoxDecoration(
-                                    color: Color(0xFF918AB8),
-                                    shape: BoxShape.circle,
+                                    color: _selectedPill,
+                                    borderRadius: BorderRadius.all(
+                                      Radius.circular(_tabHeight / 2),
+                                    ),
                                   ),
-                                  child: SizedBox.square(dimension: 5),
                                 ),
                               ),
-                            ),
+                              Row(
+                                children: [
+                                  for (var i = 0; i < items.length; i++)
+                                    SizedBox(
+                                      width: width,
+                                      height: _tabHeight,
+                                      child: Semantics(
+                                        selected: i == selectedIndex,
+                                        button: true,
+                                        child: TextButton(
+                                          key: ValueKey('shell-tab-$i'),
+                                          onPressed: () => onSelected(i),
+                                          style: TextButton.styleFrom(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 3,
+                                            ),
+                                            minimumSize: Size.zero,
+                                            tapTargetSize: MaterialTapTargetSize
+                                                .shrinkWrap,
+                                            splashFactory:
+                                                NoSplash.splashFactory,
+                                            overlayColor: Colors.transparent,
+                                          ),
+                                          child: Builder(
+                                            builder: (context) {
+                                              // The same traveling rectangle drives the ink.
+                                              // During a fast retarget, the colors follow its
+                                              // actual overlap, not a second animation.
+                                              final overlap =
+                                                  (pill
+                                                              .intersect(
+                                                                Rect.fromLTWH(
+                                                                  i * width,
+                                                                  0,
+                                                                  width,
+                                                                  _tabHeight,
+                                                                ),
+                                                              )
+                                                              .width /
+                                                          width)
+                                                      .clamp(0.0, 1.0);
+                                              return Column(
+                                                mainAxisSize: MainAxisSize.min,
+                                                mainAxisAlignment:
+                                                    MainAxisAlignment.center,
+                                                children: [
+                                                  Icon(
+                                                    switch (items[i].path) {
+                                                      '/workspaces' =>
+                                                        Icons.folder_rounded,
+                                                      '/profile' =>
+                                                        Icons.person_rounded,
+                                                      _ => items[i].icon,
+                                                    },
+                                                    size: 26,
+                                                    color: Color.lerp(
+                                                      _inactiveIcon,
+                                                      _selectedInk,
+                                                      overlap,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(height: 3),
+                                                  SizedBox(
+                                                    height: 18,
+                                                    width: double.infinity,
+                                                    child: FittedBox(
+                                                      fit: BoxFit.scaleDown,
+                                                      child: Text(
+                                                        items[i].label,
+                                                        maxLines: 1,
+                                                        style: labelStyle
+                                                            .copyWith(
+                                                              color: Color.lerp(
+                                                                _inactiveLabel,
+                                                                _selectedInk,
+                                                                overlap,
+                                                              ),
+                                                            ),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              );
+                                            },
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ],
                           ),
-                        ),
-                      ),
-                    ],
-                  ),
+                        );
+                      },
+                    );
+                  },
                 ),
               ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _NavGlyph extends StatelessWidget {
-  const _NavGlyph({required this.item, required this.isActive});
-
-  final _NavItem item;
-  final bool isActive;
-
-  @override
-  Widget build(BuildContext context) {
-    return TweenAnimationBuilder<double>(
-      tween: Tween(end: isActive ? 1.0 : 0.0),
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : _navMotion,
-      curve: const Interval(0.18, 0.92, curve: Curves.easeInOutCubic),
-      builder: (context, progress, _) => SizedBox(
-        width: 46,
-        height: 48,
-        child: Center(
-          child: Transform.translate(
-            offset: Offset(0, -6 * progress),
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                const SizedBox.square(dimension: 46),
-                if (progress > 0)
-                  DecoratedBox(
-                    key: ValueKey((item.icon, 'glow')),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: RadialGradient(
-                        colors: [
-                          item.accent.withValues(alpha: progress * 0.40),
-                          AppColors.accent.withValues(alpha: progress * 0.21),
-                          AppColors.accent.withValues(alpha: 0),
-                        ],
-                        stops: const [0, 0.46, 1],
-                      ),
-                    ),
-                    child: const SizedBox.square(dimension: 46),
-                  ),
-                Icon(
-                  item.icon,
-                  size: 32 + 4 * progress,
-                  color: Color.lerp(_navLabelMuted, item.accent, progress),
-                  shadows: progress == 0
-                      ? null
-                      : [
-                          Shadow(
-                            color: AppColors.accent.withValues(alpha: progress),
-                            blurRadius: 19,
-                          ),
-                          Shadow(
-                            color: item.accent.withValues(
-                              alpha: progress * 0.85,
-                            ),
-                            blurRadius: 8,
-                          ),
-                        ],
-                ),
-              ],
             ),
           ),
         ),
@@ -367,9 +555,9 @@ class _Sidebar extends StatelessWidget {
     return Container(
       width: 220,
       decoration: BoxDecoration(
-        color: const Color(0xFF211E34),
+        color: const Color(0xFF19191B),
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: const Color(0x33C9C3FF)),
+        border: Border.all(color: const Color(0x0029292C)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -481,9 +669,7 @@ class _NavButton extends StatelessWidget {
 
 class _LogoutButton extends StatelessWidget {
   final WidgetRef ref;
-  final bool compact;
-
-  const _LogoutButton({required this.ref, this.compact = false});
+  const _LogoutButton({required this.ref});
 
   @override
   Widget build(BuildContext context) {
@@ -505,13 +691,6 @@ class _LogoutButton extends StatelessWidget {
       if (context.mounted) context.go('/login');
     }
 
-    if (compact) {
-      return IconButton(
-        tooltip: 'Log out',
-        onPressed: logout,
-        icon: const Icon(Icons.logout_rounded),
-      );
-    }
     return Material(
       color: Colors.transparent,
       borderRadius: BorderRadius.circular(14),

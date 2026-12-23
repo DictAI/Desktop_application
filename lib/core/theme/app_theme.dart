@@ -4,7 +4,7 @@ import 'app_colors.dart';
 final class AppTheme {
   AppTheme._();
 
-  static const fontFamily = 'Manrope';
+  static const fontFamily = 'CupertinoSystemText';
 
   static ThemeData get dark => ThemeData(
     brightness: Brightness.dark,
@@ -13,7 +13,7 @@ final class AppTheme {
     colorScheme: const ColorScheme.dark(
       surface: AppColors.surface,
       primary: AppColors.accent,
-      onPrimary: AppColors.textPrimary,
+      onPrimary: AppColors.background,
       error: AppColors.error,
     ),
     cardColor: AppColors.surface,
@@ -66,7 +66,7 @@ final class AppTheme {
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
         backgroundColor: AppColors.accent,
-        foregroundColor: AppColors.textPrimary,
+        foregroundColor: AppColors.background,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
       ),

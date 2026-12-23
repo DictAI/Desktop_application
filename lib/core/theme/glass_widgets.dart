@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'app_colors.dart';
+import 'sobrano.dart';
+import 'sobrano_controls.dart';
 
 const glassError = Color(0xFFFF8D9A);
-const _fieldTextMuted = Color(0xFFC6C1D8);
+const _fieldTextMuted = Color(0xffb0b1b8);
 const _fieldFocus = AppColors.accent;
-const _fieldFocusLabel = Color(0xFFA69AFF);
+const _fieldFocusLabel = Color(0xffa6f2e3);
 const _glassTransition = Duration(milliseconds: 320);
 const _glassCurve = Curves.easeInOutCubic;
 
@@ -216,59 +218,19 @@ class GlassSurface extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final borderRadius = BorderRadius.circular(radius);
-    final light = highlight ?? const Color(0xFFABA5C7);
     return AnimatedContainer(
+      duration: Pulse.time(context, Pulse.select),
       height: height,
-      padding: const EdgeInsets.all(1.4),
-      duration: _glassTransition,
-      curve: _glassCurve,
       decoration: BoxDecoration(
-        borderRadius: borderRadius,
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          stops: const [0, 0.22, 0.56, 1],
-          colors: [
-            light.withValues(alpha: highlight == null ? 0.66 : 0.95),
-            light.withValues(alpha: 0.31),
-            light.withValues(alpha: 0.18),
-            light.withValues(alpha: highlight == null ? 0.53 : 0.9),
-          ],
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: light.withValues(alpha: highlight == null ? 0 : 0.34),
-            blurRadius: 18,
-            spreadRadius: 1,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: AnimatedContainer(
-        duration: _glassTransition,
-        curve: _glassCurve,
-        decoration: BoxDecoration(
-          borderRadius: borderRadius.subtract(
-            const BorderRadius.all(Radius.circular(1.4)),
-          ),
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              Color.alphaBlend(
-                light.withValues(alpha: highlight == null ? 0.10 : 0.25),
-                const Color(0xFF302C45),
+        color: highlight == null
+            ? InkTone.surface
+            : Color.alphaBlend(
+                highlight!.withValues(alpha: .21),
+                InkTone.surface,
               ),
-              Color.alphaBlend(
-                light.withValues(alpha: highlight == null ? 0.02 : 0.13),
-                const Color(0xFF262338),
-              ),
-            ],
-          ),
-        ),
-        child: child,
+        borderRadius: BorderRadius.circular(radius.clamp(0, 22)),
       ),
+      child: Material(type: MaterialType.transparency, child: child),
     );
   }
 }
@@ -534,7 +496,10 @@ class SectionTitle extends StatelessWidget {
 class CatalogCard extends StatelessWidget {
   const CatalogCard({
     super.key,
+    this.pilot = sobranoPilot,
+    this.selected,
     required this.icon,
+    this.iconColor,
     required this.title,
     required this.metadata,
     this.metadataMaxLines,
@@ -542,7 +507,10 @@ class CatalogCard extends StatelessWidget {
     this.trailing,
   });
 
+  final bool pilot;
+  final bool? selected;
   final IconData icon;
+  final Color? iconColor;
   final String title;
   final String metadata;
   final int? metadataMaxLines;
@@ -550,7 +518,22 @@ class CatalogCard extends StatelessWidget {
   final Widget? trailing;
 
   @override
-  Widget build(BuildContext context) => Card(
+  Widget build(BuildContext context) {
+    if (pilot) {
+      return SobranoCard(
+        leading: Icon(icon, color: iconColor),
+        title: title,
+        metadata: metadata,
+        metadataMaxLines: metadataMaxLines,
+        onOpen: onOpen,
+        trailing: trailing,
+        selected: selected,
+      );
+    }
+    return _classic(context);
+  }
+
+  Widget _classic(BuildContext context) => Card(
     color: AppColors.surface,
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
     child: InkWell(

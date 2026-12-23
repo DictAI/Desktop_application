@@ -16,6 +16,28 @@ final class AuthApi {
   AuthApi(this._dio, {DateTime Function()? now}) : _now = now ?? DateTime.now;
   final DateTime Function() _now;
 
+  Future<Map<String, String>> appleChallenge() => _perform(() async {
+    final data = await _post('/auth/apple/challenge', {}, status: 200);
+    final nonce = data['nonce'], challenge = data['challenge'];
+    if (nonce is! String ||
+        !RegExp(r'^[a-f0-9]{64}$').hasMatch(nonce) ||
+        challenge is! String ||
+        challenge.isEmpty) {
+      throw const FormatException('Invalid Apple challenge');
+    }
+    return {'nonce': nonce, 'challenge': challenge};
+  });
+
+  Future<({String token, String email})> apple(
+    Map<String, String> credential,
+  ) => _perform(() async {
+    final data = await _post('/auth/apple', credential, status: 200);
+    final email = data['email'];
+    if (email is! String || email.isEmpty)
+      throw const FormatException('Missing Apple email');
+    return (token: LoginResponse.fromJson(data).token, email: email);
+  });
+
   Future<LoginResponse> login(LoginRequest request) => _perform(() async {
     final data = await _post('/auth/login', request.toJson(), status: 200);
     return LoginResponse.fromJson(data);
@@ -94,6 +116,35 @@ final class AuthApi {
     'new_password': newPassword,
   }, status: 201);
 
+  Future<void> saveAvatar(List<int>? image, CancelToken token) =>
+      _perform(() async {
+        final response = await _dio.request<Object?>(
+          '/auth/me/avatar',
+          data: image,
+          cancelToken: token,
+          options: Options(
+            method: image == null ? 'DELETE' : 'PUT',
+            contentType: 'image/png',
+          ),
+        );
+        if (response.statusCode != 204)
+          throw const FormatException('Avatar update failed');
+      });
+
+  Future<String> saveName(String name, CancelToken token) => _perform(() async {
+    final response = await _dio.patch<Object?>(
+      '/auth/me',
+      data: {'display_name': name},
+      cancelToken: token,
+    );
+    final data = response.data;
+    if (response.statusCode != 200 ||
+        data is! Map ||
+        data['display_name'] is! String) {
+      throw const FormatException('Invalid name response');
+    }
+    return data['display_name'] as String;
+  });
   Future<AccountProfile> profile({CancelToken? cancelToken}) =>
       _perform(() async {
         final response = await _dio.get<Object?>(
@@ -189,6 +240,12 @@ final class AuthApi {
           ? body['code'] as String
           : null;
       final message = switch ((error.response?.statusCode, code)) {
+        (409, 'apple_account_conflict') =>
+          'This email is already in use. Sign in with your original method.',
+        (401, 'apple_denied') =>
+          'Apple could not verify this request. Try again.',
+        (503, 'apple_unavailable') =>
+          'Apple sign-in is temporarily unavailable.',
         (400, 'invalid_email') => 'Enter a valid email address.',
         (400, 'invalid_password') => 'Use a password of 8–72 UTF-8 bytes.',
         (400, 'invalid_request') => 'Check the request and try again.',

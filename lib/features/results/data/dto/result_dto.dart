@@ -1,4 +1,5 @@
 class ResultDto {
+  final String? title;
   final String resultId;
   final String audioId;
   final String workspaceId;
@@ -10,6 +11,7 @@ class ResultDto {
   final DateTime? createdAt;
 
   const ResultDto({
+    this.title,
     required this.resultId,
     required this.audioId,
     required this.workspaceId,
@@ -50,6 +52,7 @@ class ResultDto {
       }
     }
     return ResultDto(
+      title: (json['title'] as String?)?.trim(),
       resultId: json['result_id'] as String,
       audioId: json['audio_id'] as String,
       workspaceId: json['workspace_id'] as String,

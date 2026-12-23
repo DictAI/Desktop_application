@@ -49,6 +49,15 @@ class _WorkspaceAdapter extends ScriptedAdapter {
     Stream<Uint8List>? requestStream,
     Future<void>? cancelFuture,
   ) {
+    if (options.path == '/meetings/results') {
+      expect(options.queryParameters['workspace_id'], _workspaceId);
+      return Future.value(
+        ScriptedAdapter.reply(200, {
+          'data': [],
+          'pagination': {'page': 1, 'limit': 20, 'total': 0, 'total_pages': 0},
+        }),
+      );
+    }
     if (options.uri.pathSegments.contains('voice-profiles')) {
       retiredRequests.add(options.uri.path);
       throw StateError('Retired voice endpoint called');
@@ -262,9 +271,12 @@ void main() {
       );
       expect(find.text('No participants yet'), findsOneWidget);
       await _mount(tester, container, const RecordScreen());
-      await tester.tap(find.text('Not selected'));
+      await tester.ensureVisible(find.text('Personal'));
+      await tester.tap(find.text('Personal'));
       await tester.pumpAndSettle();
       await tester.tap(find.text(_name));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Use workspace'));
       await tester.pumpAndSettle();
       expect(
         container.read(recordNotifierProvider).selectedWorkspaceId,
@@ -272,7 +284,7 @@ void main() {
       );
 
       final beforeStart = permissionChecks;
-      await tester.tap(find.byIcon(Icons.mic_rounded));
+      await tester.tap(find.byKey(const ValueKey('record-button-surface')));
       await tester.pumpAndSettle();
       expect(permissionChecks, beforeStart + 1);
       expect(find.textContaining('Allow microphone access'), findsOneWidget);

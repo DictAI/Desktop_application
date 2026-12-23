@@ -1,8 +1,14 @@
+import 'package:dict_ai/features/auth/data/auth_api.dart';
+import 'package:dict_ai/features/auth/presentation/auth_notifier.dart';
+import 'package:dict_ai/core/theme/sobrano_controls.dart';
+import 'package:dict_ai/features/auth/presentation/profile_notifier.dart';
+import 'package:dict_ai/features/auth/data/dto/account_profile.dart';
+import 'package:dict_ai/features/workspace/presentation/membership.dart';
+import 'package:flutter/services.dart';
 import 'package:dict_ai/core/storage/secure_storage.dart';
 import 'dart:async';
 
 import 'package:dict_ai/core/theme/app_theme.dart';
-import 'package:dict_ai/core/theme/glass_widgets.dart';
 import 'package:dict_ai/features/record/presentation/record_notifier.dart';
 import 'package:dict_ai/features/workspace/presentation/workspace_detail_screen.dart';
 import 'package:dict_ai/features/workspace/presentation/workspace_notifier.dart';
@@ -10,12 +16,29 @@ import 'package:dict_ai/features/workspace/presentation/workspaces_screen.dart';
 import 'package:dict_ai/shared/providers/providers.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../support/fakes.dart';
+
+class _FixtureProfile extends ProfileNotifier {
+  _FixtureProfile(Dio dio)
+    : super(
+        AuthApi(dio),
+        const SecureStorage(),
+        AuthNotifier(AuthApi(dio), const SecureStorage()),
+        clearLocalData: (_, __) async {},
+      ) {
+    state = const ProfileState(
+      profile: AccountProfile(
+        userId: '22222222-2222-4222-8222-222222222222',
+        email: 'owner@example.invalid',
+        displayName: 'Owner',
+      ),
+    );
+  }
+}
 
 const _id = '11111111-1111-4111-8111-111111111111';
 Map<String, Object> _workspace(String name, {String id = _id}) => {
@@ -44,7 +67,11 @@ Future<ProviderContainer> _mount(
   final dio = Dio(BaseOptions(baseUrl: 'https://fixture.invalid'))
     ..httpClientAdapter = adapter;
   final container = ProviderContainer(
-    overrides: [dioProvider.overrideWithValue(dio)],
+    overrides: [
+      membershipsProvider.overrideWith((ref) async => []),
+      profileNotifierProvider.overrideWith((_) => _FixtureProfile(dio)),
+      dioProvider.overrideWithValue(dio),
+    ],
   );
   final router = GoRouter(
     initialLocation: detail ? '/workspaces/$_id' : '/workspaces',
@@ -95,9 +122,10 @@ Future<ProviderContainer> _mount(
 }
 
 Future<void> _menu(WidgetTester tester, String action) async {
-  await tester.tap(find.byTooltip('Workspace actions'));
-  await tester.pumpAndSettle();
-  await tester.tap(find.text(action));
+  await tester.drag(
+    find.byType(SobranoCard).first,
+    Offset(action == 'Delete' ? -600 : 600, 0),
+  );
   await tester.pumpAndSettle();
 }
 
@@ -110,45 +138,24 @@ void main() {
     (const Size(320, 640), 2.0),
     (const Size(1280, 900), 1.0),
   ]) {
-    testWidgets('workspace title and glass menu fit a card at ${size.width}', (
-      tester,
-    ) async {
-      const name = 'A workspace with a long name for the team';
-      final adapter = ScriptedAdapter()
-        ..enqueue(200, _page([_workspace(name)]));
-      await _mount(tester, adapter, size: size, textScale: textScale);
+    testWidgets(
+      'workspace title and swipe actions fit a card at ${size.width}',
+      (tester) async {
+        const name = 'A workspace with a long name for the team';
+        final adapter = ScriptedAdapter()
+          ..enqueue(200, _page([_workspace(name)]));
+        await _mount(tester, adapter, size: size, textScale: textScale);
 
-      final folder = tester.getRect(find.byIcon(Icons.folder_rounded));
-      final title = tester.getRect(find.text(name));
-      final trigger = find.byTooltip('Workspace actions');
-      expect(title.left, folder.right + 10);
-      expect(title.center.dy, closeTo(folder.center.dy, 1));
-      final glass = find.descendant(
-        of: trigger,
-        matching: find.byType(GlassSurface),
-      );
-      expect(tester.getSize(glass), const Size.square(32));
-      expect(tester.getSize(trigger).height, greaterThanOrEqualTo(48));
-      expect(
-        tester.getCenter(glass).dy,
-        closeTo(tester.getCenter(find.byType(Card)).dy, 1),
-      );
-
-      await tester.tap(trigger);
-      await tester.pumpAndSettle();
-      final menu = find.ancestor(
-        of: find.widgetWithText(MenuItemButton, 'Rename'),
-        matching: find.byType(GlassSurface),
-      );
-      expect(menu, findsOneWidget);
-      final bounds = tester.getRect(menu);
-      expect(bounds.left, greaterThanOrEqualTo(0));
-      expect(bounds.right, lessThanOrEqualTo(size.width));
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pumpAndSettle();
-      expect(menu, findsNothing);
-      expect(tester.takeException(), isNull);
-    });
+        expect(find.byTooltip('Workspace actions'), findsNothing);
+        expect(find.byType(SobranoCard), findsOneWidget);
+        expect(find.byType(RefreshIndicator), findsOneWidget);
+        expect(
+          tester.getRect(find.text(name)).right,
+          lessThanOrEqualTo(size.width),
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
   }
 
   testWidgets(
@@ -159,7 +166,7 @@ void main() {
         ..enqueue(503, {'error': 'unavailable'})
         ..enqueue(200, _workspace('Q'));
       await _mount(tester, adapter);
-      await tester.tap(find.text('New Workspace'));
+      await tester.tap(find.byTooltip('Create workspace'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Create'));
       await tester.pumpAndSettle();
@@ -197,7 +204,7 @@ void main() {
       final adapter = ScriptedAdapter()..enqueue(200, _page([]));
       final deferred = adapter.defer();
       await _mount(tester, adapter);
-      await tester.tap(find.text('New Workspace'));
+      await tester.tap(find.byTooltip('Create workspace'));
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const Key('workspace-name-input')),
@@ -405,7 +412,10 @@ void main() {
         final dio = Dio(BaseOptions(baseUrl: 'https://fixture.invalid'))
           ..httpClientAdapter = adapter;
         final container = ProviderContainer(
-          overrides: [dioProvider.overrideWithValue(dio)],
+          overrides: [
+            membershipsProvider.overrideWith((ref) async => []),
+            dioProvider.overrideWithValue(dio),
+          ],
         );
         addTearDown(() {
           container.dispose();
@@ -461,7 +471,10 @@ void main() {
       final dio = Dio(BaseOptions(baseUrl: 'https://fixture.invalid'))
         ..httpClientAdapter = adapter;
       final container = ProviderContainer(
-        overrides: [dioProvider.overrideWithValue(dio)],
+        overrides: [
+          membershipsProvider.overrideWith((ref) async => []),
+          dioProvider.overrideWithValue(dio),
+        ],
       );
       addTearDown(() {
         container.dispose();
@@ -508,7 +521,10 @@ void main() {
       final dio = Dio(BaseOptions(baseUrl: 'https://fixture.invalid'))
         ..httpClientAdapter = adapter;
       final container = ProviderContainer(
-        overrides: [dioProvider.overrideWithValue(dio)],
+        overrides: [
+          membershipsProvider.overrideWith((ref) async => []),
+          dioProvider.overrideWithValue(dio),
+        ],
       );
       addTearDown(() {
         container.dispose();

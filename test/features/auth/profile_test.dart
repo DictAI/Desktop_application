@@ -16,6 +16,8 @@ import 'package:dict_ai/features/record/data/pending_upload_store.dart';
 import 'package:dict_ai/shared/providers/providers.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import '../../support/fakes.dart';
@@ -229,10 +231,11 @@ void main() {
     double width = 375,
     double scale = 1,
     double keyboard = 0,
+    Map<String, Object?> account = profile,
   }) async {
     reduceDecorativeMotion(tester);
     await tester.binding.setSurfaceSize(Size(width, 812));
-    adapter.enqueue(200, profile);
+    adapter.enqueue(200, account);
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -250,6 +253,7 @@ void main() {
               data: MediaQueryData(
                 size: Size(width, 812),
                 textScaler: TextScaler.linear(scale),
+                disableAnimations: true,
                 viewInsets: EdgeInsets.only(bottom: keyboard),
               ),
               child: const ProfileScreen(),
@@ -270,10 +274,7 @@ void main() {
   ) async {
     await mount(tester);
     expect(find.text('owner@example.invalid'), findsOneWidget);
-    expect(
-      find.text('Changing your email is temporarily unavailable.'),
-      findsOneWidget,
-    );
+    expect(find.text('Email'), findsOneWidget);
     expect(find.text('Change email'), findsNothing);
     await tester.ensureVisible(find.text('Delete account').last);
     await tester.tap(find.text('Delete account').last);
@@ -293,6 +294,8 @@ void main() {
         await tester.enterText(find.byKey(ValueKey(label)), value);
       }
 
+      await tester.tap(find.text('Change password'));
+      await tester.pumpAndSettle();
       await input('Current password', 'old-password');
       await input('New password', 'new-password');
       await input('Confirm password', 'mismatch');
@@ -320,14 +323,172 @@ void main() {
         'new_password': '  new password  ',
       });
       expect(find.text('Password changed successfully.'), findsOneWidget);
-      expect(
-        tester
-            .widget<EditableText>(find.byType(EditableText).at(1))
-            .controller
-            .text,
-        isEmpty,
-      );
+      expect(find.text('Save password'), findsNothing);
       expect(await harness.storage.getToken(), 'synthetic-token');
+    },
+  );
+
+  testWidgets(
+    'name editing uses PATCH, handles errors and reloads server name',
+    (tester) async {
+      await mount(tester);
+      await tester.tap(find.byTooltip('Edit name'));
+      await tester.pumpAndSettle();
+      final field = find.descendant(
+        of: find.byKey(const ValueKey('profile-name-input')),
+        matching: find.byType(TextField),
+      );
+      expect(find.text('Edit name'), findsOneWidget);
+      await tester.enterText(field, '  ');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.text('Enter a name.'), findsOneWidget);
+      expect(adapter.requests, hasLength(1));
+      await tester.enterText(field, ' New Name ');
+      adapter.enqueue(503, {});
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit name'), findsOneWidget);
+      adapter.enqueue(200, {'display_name': 'New Name'});
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit name'), findsNothing);
+      expect(find.text('New Name'), findsOneWidget);
+      expect(adapter.requests.last.method, 'PATCH');
+      expect(adapter.requests.last.path, '/auth/me');
+      expect(adapter.requests.last.data, {'display_name': 'New Name'});
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(ProfileScreen)),
+      );
+      adapter.enqueue(200, {...profile, 'display_name': 'New Name'});
+      unawaited(container.read(profileNotifierProvider.notifier).load());
+      await tester.pumpAndSettle();
+      expect(find.text('New Name'), findsOneWidget);
+      expect(adapter.requests.last.method, 'GET');
+    },
+  );
+
+  testWidgets(
+    'long email wraps on small screens and account actions remain reachable',
+    (tester) async {
+      final email =
+          '${'longlocal' * 8}@${'verylongdomain' * 9}.example.invalid';
+      await mount(tester, width: 320, account: {...profile, 'email': email});
+      expect(find.text(email), findsOneWidget);
+      final emailWidget = find.widgetWithText(SelectableText, email);
+      expect(tester.getSize(emailWidget).width, lessThan(320));
+      expect(tester.getSize(emailWidget).height, greaterThan(20));
+      await tester.ensureVisible(find.text('Delete account'));
+      await tester.pumpAndSettle();
+      expect(tester.getCenter(find.text('Delete account')).dy, lessThan(812));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Apple account without password keeps the existing access rules',
+    (tester) async {
+      await mount(tester, account: {...profile, 'has_password': false});
+      expect(find.text('Change password'), findsNothing);
+      expect(find.text('Email'), findsOneWidget);
+      expect(find.text('Log out'), findsOneWidget);
+      expect(find.text('Delete account'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'photo picker confirms a cropped PNG, updates portrait and removes it',
+    (tester) async {
+      await mount(tester);
+      final directory = Directory.systemTemp.createTempSync(
+        'profile-photo-test-',
+      );
+      final photo = File('${directory.path}/photo.png');
+      photo.writeAsBytesSync(
+        base64Decode(
+          'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAEklEQVR4nGOIqljwHx9mGBkKAFPYnEGPqigqAAAAAElFTkSuQmCC',
+        ),
+      );
+      addTearDown(() => directory.deleteSync(recursive: true));
+      FilePickerIO.registerWith();
+      final channel = MethodChannel(
+        'miguelruivo.flutter.plugins.filepicker',
+        Platform.isMacOS || Platform.isLinux || Platform.isWindows
+            ? const JSONMethodCodec()
+            : const StandardMethodCodec(),
+      );
+      final calls = <MethodCall>[];
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add(call);
+        return [
+          {'path': photo.path, 'name': 'photo.png', 'size': photo.lengthSync()},
+        ];
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      await tester.tap(find.byTooltip('Edit photo'));
+      for (
+        var i = 0;
+        i < 100 && find.text('Use photo').evaluate().isEmpty;
+        i++
+      ) {
+        await tester.pump(const Duration(milliseconds: 20));
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+      }
+      expect(find.text('Use photo'), findsOneWidget);
+      expect(calls.single.arguments['allowedExtensions'], [
+        'jpg',
+        'jpeg',
+        'png',
+      ]);
+      adapter.enqueue(204, '');
+      await tester.tap(find.text('Use photo'));
+      await tester.pumpAndSettle();
+      final avatar = find.byKey(const ValueKey('profile-avatar'));
+      expect(
+        tester.widget<CircleAvatar>(avatar).foregroundImage,
+        isA<MemoryImage>(),
+      );
+      expect(adapter.requests.last.method, 'PUT');
+      final bytes =
+          (tester.widget<CircleAvatar>(avatar).foregroundImage as MemoryImage)
+              .bytes;
+      final header = ByteData.sublistView(bytes);
+      expect(header.getUint32(16), 256);
+      expect(header.getUint32(20), 256);
+      await tester.tap(find.byTooltip('Edit photo'));
+      await tester.pumpAndSettle();
+      expect(find.text('Change photo'), findsOneWidget);
+      adapter.enqueue(204, '');
+      await tester.tap(find.text('Remove photo'));
+      await tester.pumpAndSettle();
+      expect(adapter.requests.last.method, 'DELETE');
+      expect(tester.widget<CircleAvatar>(avatar).foregroundImage, isNull);
+    },
+  );
+
+  test(
+    'avatar PUT and DELETE persist through the profile API and fresh GET',
+    () async {
+      final notifier = await controller();
+      final png = base64Decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR42mNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==',
+      );
+      adapter.enqueue(204, '');
+      await notifier.saveAvatar(owner, png);
+      expect(notifier.state.profile!.avatar, png);
+      expect(adapter.requests.last.method, 'PUT');
+      expect(adapter.requests.last.path, '/auth/me/avatar');
+      adapter.enqueue(200, {...profile, 'avatar_png': base64Encode(png)});
+      await notifier.load();
+      expect(notifier.state.profile!.avatar, png);
+      adapter.enqueue(204, '');
+      await notifier.saveAvatar(owner, null);
+      expect(adapter.requests.last.method, 'DELETE');
+      expect(notifier.state.profile!.avatar, isNull);
     },
   );
 
@@ -408,7 +569,7 @@ void main() {
       expect(container.read(profileNotifierProvider).deletionPending, isTrue);
       expect(await tester.runAsync(draft.exists), isTrue);
       expect(await harness.storage.getToken(), isNotNull);
-      await tester.tap(find.byType(NavigationDestination).at(2));
+      await tester.tap(find.byKey(const ValueKey('shell-tab-2')));
       await tester.pumpAndSettle();
       expect(router.routeInformationProvider.value.uri.path, '/profile');
       adapter.enqueue(200, {'status': 'deleted'});
@@ -426,7 +587,7 @@ void main() {
       }
       await tester.pumpAndSettle();
       expect(router.routeInformationProvider.value.uri.path, '/login');
-      expect(find.text('Sign In'), findsNWidgets(2));
+      expect(find.text('Welcome'), findsOneWidget);
       expect(await harness.storage.getToken(), isNull);
       expect(await tester.runAsync(draft.exists), isFalse);
       expect(tester.takeException(), isNull);

@@ -19,6 +19,7 @@ final class ResultsState {
     this.page = const AsyncLoading(),
     this.uploads = const AsyncLoading(),
     this.pageNumber = 1,
+    this.workspace = '',
     this.dates,
     this.sending = const {},
     this.deleting = const {},
@@ -30,6 +31,7 @@ final class ResultsState {
   final AsyncValue<ResultsPageDto> page;
   final AsyncValue<PendingUploadListing> uploads;
   final int pageNumber;
+  final String workspace;
   final ResultsDateFilter? dates;
   final Set<String> sending;
   final Set<String> deleting;
@@ -42,6 +44,7 @@ final class ResultsState {
     AsyncValue<PendingUploadListing>? uploads,
     int? pageNumber,
     ResultsDateFilter? dates,
+    String? workspace,
     bool clearDates = false,
     Set<String>? sending,
     Set<String>? deleting,
@@ -53,6 +56,7 @@ final class ResultsState {
     page: page ?? this.page,
     uploads: uploads ?? this.uploads,
     pageNumber: pageNumber ?? this.pageNumber,
+    workspace: workspace ?? this.workspace,
     dates: clearDates ? null : dates ?? this.dates,
     sending: sending ?? this.sending,
     deleting: deleting ?? this.deleting,
@@ -90,7 +94,7 @@ final class ResultsNotifier extends StateNotifier<ResultsState> {
   late final void Function() _removeDeletionListener;
   late final void Function() _removeUnavailableListener;
   CancelToken? _pageRequest;
-  final _deletions = <CancelToken>{};
+  final _mutations = <CancelToken>{};
   final _pruning = <String>{};
   int _journalRequest = 0;
   bool _hasOpened = false;
@@ -127,6 +131,12 @@ final class ResultsNotifier extends StateNotifier<ResultsState> {
     await _readPage();
   }
 
+  Future<void> setWorkspace(String workspace) async {
+    if (!_current || workspace == state.workspace) return;
+    state = state.copyWith(workspace: workspace, pageNumber: 1);
+    await _readPage();
+  }
+
   Future<void> setDates(ResultsDateFilter? dates) async {
     if (!_current) return;
     if (dates != null && dates.end.isBefore(dates.start)) return;
@@ -138,14 +148,16 @@ final class ResultsNotifier extends StateNotifier<ResultsState> {
     await _readPage();
   }
 
-  Future<void> _readPage() async {
+  Future<void> _readPage({bool retainPage = false}) async {
     if (!_current) return;
     _pageRequest?.cancel();
     final request = CancelToken();
     _pageRequest = request;
     final dates = state.dates;
     var pageNumber = state.pageNumber;
-    state = state.copyWith(page: const AsyncLoading());
+    if (!retainPage || state.page.asData == null) {
+      state = state.copyWith(page: const AsyncLoading());
+    }
 
     bool current() => _current && identical(_pageRequest, request);
     // R01 uses inclusive RFC3339 bounds. Local calendar midnight (including
@@ -161,6 +173,7 @@ final class ResultsNotifier extends StateNotifier<ResultsState> {
             dates.end.day + 1,
           ).subtract(const Duration(microseconds: 1));
     Future<ResultsPageDto> fetch(int page) => _api.getResultsPage(
+      workspace: state.workspace,
       startDate: start,
       endDate: end,
       page: page,
@@ -350,10 +363,37 @@ final class ResultsNotifier extends StateNotifier<ResultsState> {
     }
   }
 
+  final _renaming = <String>{};
+
+  Future<void> rename(String audioId, String title) async {
+    if (!_current ||
+        state.deleting.contains(audioId) ||
+        !_renaming.add(audioId))
+      return;
+    final token = CancelToken();
+    _mutations.add(token);
+    try {
+      await _api.renameResult(audioId, title, token);
+      if (_current) await _readPage();
+    } on AppException catch (error) {
+      if (_current)
+        state = state.copyWith(
+          actionMessage: error.message,
+          actionFailed: true,
+        );
+    } finally {
+      _mutations.remove(token);
+      _renaming.remove(audioId);
+    }
+  }
+
   Future<void> delete(String audioId) async {
-    if (!_current || state.deleting.contains(audioId)) return;
+    if (!_current ||
+        _renaming.contains(audioId) ||
+        state.deleting.contains(audioId))
+      return;
     final request = CancelToken();
-    _deletions.add(request);
+    _mutations.add(request);
     state = state.copyWith(
       deleting: Set.unmodifiable({...state.deleting, audioId}),
       clearAction: true,
@@ -362,13 +402,13 @@ final class ResultsNotifier extends StateNotifier<ResultsState> {
       await _api.deleteResult(audioId, cancelToken: request);
       if (!_current) return;
       await _confirmRemoved(audioId);
-      await refresh();
+      await Future.wait([_readPage(retainPage: true), _readJournal()]);
     } on AppException catch (error) {
       if (_current) {
         if (error is NotFoundException ||
             error is ApiFailure && error.kind == ApiFailureKind.notFound) {
           await _confirmRemoved(audioId);
-          await refresh();
+          await Future.wait([_readPage(retainPage: true), _readJournal()]);
         } else {
           state = state.copyWith(
             actionMessage: error.message,
@@ -377,7 +417,7 @@ final class ResultsNotifier extends StateNotifier<ResultsState> {
         }
       }
     } finally {
-      _deletions.remove(request);
+      _mutations.remove(request);
       if (_current) {
         state = state.copyWith(
           deleting: Set.unmodifiable(
@@ -446,7 +486,7 @@ final class ResultsNotifier extends StateNotifier<ResultsState> {
 
   void _cancelRequests() {
     _pageRequest?.cancel();
-    for (final request in _deletions) {
+    for (final request in _mutations) {
       request.cancel();
     }
   }

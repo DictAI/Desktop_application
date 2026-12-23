@@ -14,7 +14,7 @@ typedef LinuxProcessStarter =
 
 /// Captures one microphone and, optionally, the current output's monitor.
 /// Every child is observed until exit and its pipes are drained.
-final class LinuxAudioCapture implements AudioCapture {
+final class LinuxAudioCapture implements AudioCapture, MultiTrackAudioCapture {
   LinuxAudioCapture({
     required this.captureSystemAudio,
     LinuxProcessStarter? startProcess,
@@ -59,6 +59,13 @@ final class LinuxAudioCapture implements AudioCapture {
   bool get supportsPause => false;
   @override
   String? get sourcePath => _finished?.path ?? _microphone?.path;
+
+  @override
+  Iterable<String> get ownedTrackPaths => <String?>[
+    _microphone?.path,
+    if (captureSystemAudio) _system?.path,
+    _finished?.path,
+  ].whereType<String>();
   File? get _microphone =>
       _directory == null ? null : File('${_directory!.path}/microphone.wav');
   File? get _system =>

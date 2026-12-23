@@ -342,6 +342,7 @@ void main() {
     'missing workspace cannot start native capture or send an upload',
     () async {
       fixture.recorder.clearWorkspace();
+      fixture.recorder.setAnonymous(false);
       await fixture.recorder.startRecording();
       expect(fixture.captures, isEmpty);
       expect(fixture.state.status, RecordStatus.error);
@@ -412,19 +413,7 @@ void main() {
   testWidgets('ordinary Stop can be dismissed and then confirmed once', (
     tester,
   ) async {
-    fixture.transport
-      ..enqueue(200, {
-        'data': [
-          {
-            'workspace_id': _workspace,
-            'owner_user_id': _owner,
-            'name': 'Workspace fixture',
-            'created_at': '2026-10-24T09:00:00Z',
-          },
-        ],
-        'pagination': {'page': 1, 'limit': 20, 'total': 1, 'total_pages': 1},
-      })
-      ..accept();
+    fixture.transport.accept();
     reduceDecorativeMotion(tester);
     await tester.binding.setSurfaceSize(const Size(1280, 1000));
     addTearDown(() async {
@@ -442,22 +431,23 @@ void main() {
     );
     await tester.pumpAndSettle();
     await tester.runAsync(fixture.recorder.startRecording);
+    await fixture.recorder.togglePause();
     await tester.pump();
     final capture = fixture.captures.last;
-    await tester.tap(find.byIcon(Icons.stop_rounded));
+    await tester.tap(find.bySemanticsLabel('Stop recording'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
-    expect(find.text('Finish recording?'), findsOneWidget);
-    await tester.tap(find.text('Resume recording'));
+    expect(find.text('Done recording?'), findsOneWidget);
+    await tester.tapAt(const Offset(24, 24));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
     expect(capture.finishes, 0);
     expect(fixture.posts, isEmpty);
-    expect(fixture.state.status, RecordStatus.recording);
-    await tester.tap(find.byIcon(Icons.stop_rounded));
+    expect(fixture.state.status, RecordStatus.paused);
+    await tester.tap(find.bySemanticsLabel('Stop recording'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
-    await tester.tap(find.text('Finish and upload'));
+    await tester.tap(find.text('Send'));
     // Dialog futures use widget-test time. The real journal has filesystem
     // and isolate completions, so yield real I/O time between frames.
     for (

@@ -154,6 +154,7 @@ final class IosDocumentExporter extends ChangeNotifier {
     required IosExportKind kind,
     required SpeechStatusDto status,
     VoidCallback? onPresented,
+    bool currentSpeakerNames = false,
   }) {
     if (busy || _directory != null) {
       return Future.error(
@@ -175,6 +176,7 @@ final class IosDocumentExporter extends ChangeNotifier {
       jobId: jobId,
       kind: kind,
       onPresented: onPresented,
+      currentSpeakerNames: currentSpeakerNames,
     );
     _operation = operation;
     _publish();
@@ -186,6 +188,7 @@ final class IosDocumentExporter extends ChangeNotifier {
     required String jobId,
     required IosExportKind kind,
     VoidCallback? onPresented,
+    required bool currentSpeakerNames,
   }) async {
     var outcome = IosShareOutcome.cancelled;
     Object? failure;
@@ -206,6 +209,7 @@ final class IosDocumentExporter extends ChangeNotifier {
               jobId: jobId,
               temporaryDirectory: directory,
               cancelToken: token,
+              currentSpeakerNames: currentSpeakerNames,
             )
           : await _api.getOriginal(
               audioId,

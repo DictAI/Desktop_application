@@ -40,6 +40,63 @@ void main() {
   tearDown(() => dio.close(force: true));
 
   test(
+    'membership inbox decodes accepted avatar bytes and absent avatars',
+    () async {
+      final membership = {
+        'id': participantId,
+        'workspace_id': workspaceId,
+        'workspace_name': 'Demo',
+        'display_name': 'Member',
+        'role': 'member',
+      };
+      adapter.enqueue(200, [
+        {...membership, 'avatar_png': 'AAEC'},
+        {...membership, 'id': ownerId},
+      ]);
+      final members = await api.memberships();
+      expect(members.first.avatar, [0, 1, 2]);
+      expect(members.last.avatar, isNull);
+      expect(adapter.requests.single.path, '/workspaces/membership/inbox');
+    },
+  );
+
+  test(
+    'incoming sender profile and precise server expiry decode without assumptions',
+    () async {
+      adapter.enqueue(200, [
+        {
+          'id': participantId,
+          'workspace_id': workspaceId,
+          'workspace_name': 'Demo',
+          'display_name': 'Sender',
+          'role': 'pending',
+          'email': 'sender@example.invalid',
+          'avatar_png': 'AAEC',
+          'expires_at': '2026-12-22T12:00:00Z',
+          'server_time': '2026-12-22T11:59:58Z',
+        },
+        {
+          'id': ownerId,
+          'workspace_id': workspaceId,
+          'workspace_name': 'Demo',
+          'display_name': 'Owner',
+          'role': 'accepted',
+          'member_count': 3,
+        },
+      ]);
+      final data = await api.memberships();
+      expect(data.first.email, 'sender@example.invalid');
+      expect(data.first.avatar, [0, 1, 2]);
+      expect(
+        data.first.expiresAt!.difference(data.first.serverTime!),
+        const Duration(seconds: 2),
+      );
+      expect(data.last.memberCount, 3);
+      expect(data.last.email, isNull);
+    },
+  );
+
+  test(
     'all nine W01-W09 requests use the confirmed paths and bodies',
     () async {
       adapter

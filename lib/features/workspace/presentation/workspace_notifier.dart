@@ -79,7 +79,21 @@ class WorkspacesNotifier extends StateNotifier<WorkspacesState> {
     _removedDuringLoad.clear();
     state = state.copyWith(status: WorkspacesStatus.loading);
     try {
-      final list = await _api.getWorkspaces();
+      final found = <String, WorkspaceDto>{};
+      for (int page = 1; ; page++) {
+        final response = await _api.getWorkspacesPage(page: page);
+        if (!_current || epoch != _epoch) return;
+        if (response.pagination.page != page) {
+          throw const ValidationException('Unexpected workspace page.');
+        }
+        for (final ws in response.data) {
+          found[ws.workspaceId] = ws;
+        }
+        if (page >= response.pagination.totalPages || response.data.isEmpty) {
+          break;
+        }
+      }
+      final list = found.values.toList();
       if (!_current || epoch != _epoch) return;
       state = state.copyWith(
         status: WorkspacesStatus.loaded,
@@ -143,6 +157,19 @@ class WorkspacesNotifier extends StateNotifier<WorkspacesState> {
 
   void acceptWorkspace(WorkspaceDto ws) {
     if (!_current) return;
+    final old = state.workspaces
+        .where((w) => w.workspaceId == ws.workspaceId)
+        .firstOrNull;
+    if (old != null && ws.contactCount == null) {
+      ws = WorkspaceDto(
+        workspaceId: ws.workspaceId,
+        ownerUserId: ws.ownerUserId,
+        name: ws.name,
+        createdAt: ws.createdAt,
+        initials: old.initials,
+        contactCount: old.contactCount,
+      );
+    }
     if (_loading) {
       _updatedDuringLoad[ws.workspaceId] = ws;
       _removedDuringLoad.remove(ws.workspaceId);

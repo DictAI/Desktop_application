@@ -26,6 +26,7 @@ final class ResultsApi {
     DateTime? endDate,
     int page = 1,
     int limit = 20,
+    String workspace = '',
     CancelToken? cancelToken,
   }) => _perform(() async {
     if (page < 1 || limit < 1) {
@@ -37,6 +38,7 @@ final class ResultsApi {
       '/meetings/results',
       queryParameters: {
         'page': page,
+        if (workspace.isNotEmpty) 'workspace_id': workspace,
         // R01 resets limits above 100 to 20, rather than clamping to 100.
         'limit': limit > 100 ? 20 : limit,
         if (startDate != null)
@@ -50,6 +52,17 @@ final class ResultsApi {
     }
     return ResultsPageDto.fromJson(response.data! as Map<String, dynamic>);
   });
+
+  Future<void> renameResult(String audioId, String title, CancelToken token) =>
+      _perform(() async {
+        final response = await _dio.patch<Object?>(
+          '/meetings/results/${Uri.encodeComponent(audioId)}',
+          data: {'title': title},
+          cancelToken: token,
+        );
+        if (response.statusCode != 204)
+          throw const FormatException('Rename failed');
+      });
 
   Future<void> deleteResult(String audioId, {CancelToken? cancelToken}) =>
       _perform(() async {

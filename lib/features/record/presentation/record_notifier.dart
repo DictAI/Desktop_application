@@ -30,7 +30,7 @@ enum RecordStatus {
 class RecordState {
   const RecordState({
     this.status = RecordStatus.idle,
-    this.anonymous = false,
+    this.anonymous = true,
     this.captureSystemAudio = false,
     this.selectedWorkspaceId,
     this.selectedWorkspaceName,
@@ -43,6 +43,7 @@ class RecordState {
     this.accepted,
     this.canRetryUpload = false,
     this.discardPending = false,
+    this.recordingUpload = false,
   });
 
   final RecordStatus status;
@@ -58,6 +59,7 @@ class RecordState {
   final bool canRetryUpload;
   // A failed deletion still owns its source; only an explicit retry may clear it.
   final bool discardPending;
+  final bool recordingUpload;
 
   bool get isActive =>
       status == RecordStatus.recording || status == RecordStatus.paused;
@@ -86,6 +88,7 @@ class RecordState {
     UploadAcceptedDto? accepted,
     bool? canRetryUpload,
     bool? discardPending,
+    bool? recordingUpload,
     bool clearDevice = false,
     bool clearWorkspace = false,
     bool clearError = false,
@@ -110,6 +113,7 @@ class RecordState {
     canRetryUpload:
         canRetryUpload ?? (clearUpload ? false : this.canRetryUpload),
     discardPending: discardPending ?? this.discardPending,
+    recordingUpload: recordingUpload ?? this.recordingUpload,
   );
 }
 
@@ -152,22 +156,28 @@ class RecordNotifier extends StateNotifier<RecordState> {
   UploadOptions? _recordingOptions;
   BatchSession? _session;
   String? _pendingUploadId;
+  ({File file, UploadOptions options, Set<String> paths})? _unpreparedRecording;
   int _generation = 0;
   Future<void>? _pauseTransition;
   Future<bool>? _discarding;
-  File? _discardSource;
+  final _discardSources = <String>{};
   bool _refreshingDevices = false;
   final _ownedSources = <String>{};
   Future<void>? _revokingCapture;
   Future<Object?>? _preparingCopy;
 
-  bool get hasActiveOperation => state.controlsLocked;
+  bool get hasActiveOperation => state.controlsLocked || hasUnpreparedRecording;
+  bool get hasUnpreparedRecording =>
+      state.status == RecordStatus.error &&
+      _unpreparedRecording != null;
   bool get supportsPause => _capture?.supportsPause ?? false;
-  Object? get recordingIdentity => _recordingOptions;
+  UploadOptions? get recordingIdentity =>
+      _recordingOptions ?? _unpreparedRecording?.options;
   int get recordingRevision => _generation;
   bool get canDiscard =>
-      _recordingOptions != null &&
-      (state.isActive ||
+      recordingIdentity != null &&
+      (hasUnpreparedRecording ||
+          state.isActive ||
           state.discardPending && state.status == RecordStatus.error);
 
   bool _current(int generation) => mounted && _generation == generation;
@@ -231,6 +241,15 @@ class RecordNotifier extends StateNotifier<RecordState> {
     );
   }
 
+  /// An exclusive choice in the record screen; Auto explicitly clears Mixed.
+  void selectSpeechMode(UploadLanguage language, bool mixed) {
+    if (hasActiveOperation) return;
+    state = state.copyWith(
+      language: mixed ? UploadLanguage.auto : language,
+      mixed: mixed,
+    );
+  }
+
   void setMixed(bool mixed) {
     if (hasActiveOperation) return;
     state = state.copyWith(
@@ -242,6 +261,7 @@ class RecordNotifier extends StateNotifier<RecordState> {
   void setAnonymous(bool value) {
     if (hasActiveOperation || state.anonymous == value) return;
     _pendingUploadId = null;
+    _unpreparedRecording = null;
     state = state.copyWith(
       anonymous: value,
       status: RecordStatus.idle,
@@ -252,8 +272,11 @@ class RecordNotifier extends StateNotifier<RecordState> {
 
   bool selectWorkspace(String id, String name) {
     if (hasActiveOperation) return false;
-    final modeChanged = state.anonymous;
-    if (modeChanged) _pendingUploadId = null;
+    final modeChanged = state.anonymous || state.selectedWorkspaceId != id;
+    if (modeChanged) {
+      _pendingUploadId = null;
+      _unpreparedRecording = null;
+    }
     state = state.copyWith(
       anonymous: false,
       status: modeChanged ? RecordStatus.idle : null,
@@ -291,7 +314,12 @@ class RecordNotifier extends StateNotifier<RecordState> {
 
   void clearWorkspace() {
     if (hasActiveOperation) return;
-    state = state.copyWith(clearWorkspace: true, clearError: true);
+    if (!state.anonymous) setAnonymous(true);
+    state = state.copyWith(
+      anonymous: true,
+      clearWorkspace: true,
+      clearError: true,
+    );
   }
 
   UploadOptions _options(
@@ -314,10 +342,12 @@ class RecordNotifier extends StateNotifier<RecordState> {
     if (hasActiveOperation) return;
     final generation = ++_generation;
     _pendingUploadId = null;
+    _unpreparedRecording = null;
     final device = state.selectedDevice;
     final system = state.captureSystemAudio;
     state = state.copyWith(
       status: RecordStatus.starting,
+      recordingUpload: false,
       clearError: true,
       clearUpload: true,
     );
@@ -468,7 +498,11 @@ class RecordNotifier extends StateNotifier<RecordState> {
       }
     }
     _recordingOptions = null;
-    state = state.copyWith(status: RecordStatus.preparing, clearError: true);
+    state = state.copyWith(
+      status: RecordStatus.preparing,
+      recordingUpload: true,
+      clearError: true,
+    );
     try {
       if (!_currentSession(generation, session)) return;
       final file = await capture.finish(confirmed: true);
@@ -476,6 +510,11 @@ class RecordNotifier extends StateNotifier<RecordState> {
       if (!_current(generation)) {
         await _revokeCapture(capture);
         return;
+      }
+      if (file != null) {
+        final paths = {file.path, ..._capturePaths(capture)};
+        _ownedSources.addAll(paths);
+        _unpreparedRecording = (file: file, options: options, paths: paths);
       }
       await _releaseCapture();
       if (!_currentSession(generation, session)) return;
@@ -490,7 +529,7 @@ class RecordNotifier extends StateNotifier<RecordState> {
     }
   }
 
-  /// iOS sends only from a settled pause. Desktop keeps its explicit Stop flow.
+  /// Allows callers to send from a settled pause.
   Future<void> sendPausedRecording() async {
     if (state.status != RecordStatus.paused || _pauseTransition != null) return;
     await finishRecording(confirmed: true);
@@ -512,65 +551,64 @@ class RecordNotifier extends StateNotifier<RecordState> {
 
   Future<bool> _discardRecording() async {
     final generation = _generation;
-    final identity = _recordingOptions;
+    final identity = recordingIdentity;
     final capture = _capture;
     final session = _session;
     if (identity?.source is! RecordingUploadSource || session == null) {
       return false;
     }
-    final sourcePath = capture?.sourcePath;
-    if (_discardSource == null && sourcePath != null && sourcePath.isNotEmpty) {
-      _discardSource = File(sourcePath);
+    _discardSources.addAll(_capturePaths(capture));
+    if (_unpreparedRecording case final draft?) {
+      _discardSources.addAll(draft.paths);
     }
-    final source = _discardSource;
     // Reserve the operation before waiting for a pause/resume callback.
     state = state.copyWith(discardPending: true, clearError: true);
     try {
       await _pauseTransition;
-      if (!_current(generation) || !identical(identity, _recordingOptions)) {
+      if (!_current(generation) || !identical(identity, recordingIdentity)) {
         return false;
       }
       state = state.copyWith(status: RecordStatus.preparing);
       await _releaseCapture();
-      // A native dispose may report the final owned path after stopping.
-      final stoppedPath = capture?.sourcePath;
-      final owned =
-          source ??
-          (stoppedPath != null && stoppedPath.isNotEmpty
-              ? File(stoppedPath)
-              : null);
-      if (owned == null) {
+      if (!_current(generation)) return false;
+      // Native disposal can reveal a path after it acknowledges the stop.
+      _discardSources.addAll(_capturePaths(capture));
+      if (_discardSources.isEmpty) {
         throw const ServerException(
           'Could not identify the recording file to delete.',
         );
       }
-      if (_current(generation)) _discardSource = owned;
-      // Delete exactly the source, never a parent directory or an imported WAV.
-      final type = await FileSystemEntity.type(owned.path, followLinks: false);
-      if (type != FileSystemEntityType.notFound) {
-        if (type != FileSystemEntityType.file) {
-          throw const ServerException(
-            'Could not safely delete the recording file.',
-          );
+      // Only delete the explicit files owned by this capture.
+      for (final path in _discardSources.toList()) {
+        final type = await FileSystemEntity.type(path, followLinks: false);
+        if (type != FileSystemEntityType.notFound) {
+          if (type != FileSystemEntityType.file) {
+            throw const ServerException(
+              'Could not safely delete the recording file.',
+            );
+          }
+          await File(path).delete();
         }
-        await owned.delete();
+        _ownedSources.remove(path);
       }
       if (!_currentSession(generation, session) ||
-          !identical(identity, _recordingOptions)) {
+          !identical(identity, recordingIdentity)) {
         return false;
       }
       _recordingOptions = null;
-      _discardSource = null;
+      _discardSources.clear();
+      _unpreparedRecording = null;
       _pendingUploadId = null;
       state = state.copyWith(
         status: RecordStatus.idle,
         discardPending: false,
+        recordingUpload: false,
         clearError: true,
         clearUpload: true,
       );
       return true;
     } on Object catch (error) {
-      if (_current(generation) && identical(identity, _recordingOptions)) {
+      if (_current(generation) && identical(identity, recordingIdentity)) {
         state = state.copyWith(
           status: RecordStatus.error,
           discardPending: true,
@@ -591,8 +629,10 @@ class RecordNotifier extends StateNotifier<RecordState> {
     if (hasActiveOperation) return;
     final generation = ++_generation;
     _pendingUploadId = null;
+    _unpreparedRecording = null;
     state = state.copyWith(
       status: RecordStatus.preparing,
+      recordingUpload: false,
       clearError: true,
       clearUpload: true,
     );
@@ -631,9 +671,16 @@ class RecordNotifier extends StateNotifier<RecordState> {
     final pending = await preparing.whenComplete(() {
       if (identical(_preparingCopy, preparing)) _preparingCopy = null;
     });
-    if (appOwned) await _deleteOwnedSource(file.path);
     if (!_currentSession(generation, session)) return;
     _pendingUploadId = pending.localId;
+    if (appOwned) {
+      final paths = {file.path, ...?_unpreparedRecording?.paths};
+      _unpreparedRecording = null;
+      for (final path in paths) {
+        await _deleteOwnedSource(path);
+      }
+      if (!_currentSession(generation, session)) return;
+    }
     await _send(session, pending.localId, generation);
   }
 
@@ -664,16 +711,33 @@ class RecordNotifier extends StateNotifier<RecordState> {
   Future<void> retryUpload() async {
     final session = _session;
     final id = _pendingUploadId;
-    if (hasActiveOperation ||
+    final unprepared = _unpreparedRecording;
+    if (state.controlsLocked ||
         !state.canRetryUpload ||
-        id == null ||
+        (id == null && unprepared == null) ||
         session == null ||
         !session.isCurrent) {
       return;
     }
     final generation = ++_generation;
     try {
-      await _send(session, id, generation);
+      if (id != null) {
+        await _send(session, id, generation);
+      } else if (unprepared != null) {
+        state = state.copyWith(
+          status: RecordStatus.preparing,
+          clearError: true,
+        );
+        await _releaseCapture();
+        if (!_currentSession(generation, session)) return;
+        await _prepareAndSend(
+          unprepared.file,
+          unprepared.options,
+          session,
+          generation,
+          appOwned: true,
+        );
+      }
     } on AppException catch (error) {
       _fail(generation, error);
     }
@@ -686,9 +750,13 @@ class RecordNotifier extends StateNotifier<RecordState> {
       status: RecordStatus.error,
       errorMessage: error.message,
       canRetryUpload:
-          _pendingUploadId != null &&
-          error is ApiFailure &&
-          error.actions.contains(ApiRecoveryAction.replaySameUpload),
+          (_unpreparedRecording != null && error is ServerException) ||
+          (_pendingUploadId != null &&
+              (error is ServerException ||
+                  error is ApiFailure &&
+                      error.actions.contains(
+                        ApiRecoveryAction.replaySameUpload,
+                      ))),
     );
   }
 
@@ -698,6 +766,7 @@ class RecordNotifier extends StateNotifier<RecordState> {
       return;
     }
     _pendingUploadId = null;
+    _unpreparedRecording = null;
     state = state.copyWith(
       status: RecordStatus.idle,
       clearError: true,
@@ -705,23 +774,27 @@ class RecordNotifier extends StateNotifier<RecordState> {
     );
   }
 
+  Iterable<String> _capturePaths(AudioCapture? capture) sync* {
+    if (capture is MultiTrackAudioCapture) {
+      yield* (capture as MultiTrackAudioCapture).ownedTrackPaths.where(
+        (path) => path.isNotEmpty,
+      );
+    } else if (capture?.sourcePath case final path? when path.isNotEmpty) {
+      yield path;
+    }
+  }
+
   Future<void> _releaseCapture() {
     final capture = _capture;
     if (capture == null) return Future.value();
-    final sourcePath = capture.sourcePath;
-    if (sourcePath != null && sourcePath.isNotEmpty) {
-      _ownedSources.add(sourcePath);
-    }
+    _ownedSources.addAll(_capturePaths(capture));
     final events = _captureEvents;
     _captureEvents = null;
     return _releasing ??=
         Future<void>.sync(() async {
               await events?.cancel();
               await capture.dispose();
-              final stoppedPath = capture.sourcePath;
-              if (stoppedPath != null && stoppedPath.isNotEmpty) {
-                _ownedSources.add(stoppedPath);
-              }
+              _ownedSources.addAll(_capturePaths(capture));
             })
             .then((_) {
               if (identical(_capture, capture)) _capture = null;
@@ -753,17 +826,13 @@ class RecordNotifier extends StateNotifier<RecordState> {
   }
 
   Future<void> _revokeCapture(AudioCapture? capture) {
-    final path = capture?.sourcePath;
-    if (path != null && path.isNotEmpty) _ownedSources.add(path);
+    _ownedSources.addAll(_capturePaths(capture));
     if (_revokingCapture case final pending?) return pending;
     final work = () async {
       // Native release waits for a pending permission/start/finish callback.
       // Only after this acknowledgement may its source be removed safely.
       await _releaseCapture();
-      final stoppedPath = capture?.sourcePath;
-      if (stoppedPath != null && stoppedPath.isNotEmpty) {
-        _ownedSources.add(stoppedPath);
-      }
+      _ownedSources.addAll(_capturePaths(capture));
       try {
         await _preparingCopy;
       } catch (_) {
@@ -787,13 +856,14 @@ class RecordNotifier extends StateNotifier<RecordState> {
 
   void _invalidateSession() {
     final capture = _capture;
-    if (_discardSource case final source?) _ownedSources.add(source.path);
+    _ownedSources.addAll(_discardSources);
     _generation++;
     _session = null;
     _pendingUploadId = null;
+    _unpreparedRecording = null;
     _recordingOptions = null;
     _pauseTransition = null;
-    _discardSource = null;
+    _discardSources.clear();
     state = RecordState(inputDevices: state.inputDevices);
     unawaited(_revokeCapture(capture).catchError((Object _) {}));
   }

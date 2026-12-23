@@ -124,6 +124,8 @@ class _DetailAdapter extends ScriptedAdapter {
         contentType: summaryCode == 200 ? 'text/plain' : 'application/json',
       );
     }
+    if (options.path.endsWith('/speakers'))
+      return ScriptedAdapter.reply(200, {'speakers': {}, 'segments': {}});
     if (options.path == '/meetings/results') {
       return ScriptedAdapter.reply(200, {
         'data': [
@@ -769,7 +771,9 @@ void main() {
     'narrow scaled detail shows actual transcript despite failed summary',
     (tester) async {
       await mount(tester);
-      expect(find.text('The transcript is ready.'), findsOneWidget);
+      expect(find.text('Ready'), findsOneWidget);
+      await tester.tap(find.text('Transcript'));
+      await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
         find.text('Первая реплика.'),
         150,
@@ -782,6 +786,8 @@ void main() {
 
   testWidgets('no_speech is successful empty transcript UI', (tester) async {
     final h = await mount(tester, noSpeech: true);
+    await tester.tap(find.text('Transcript'));
+    await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.text('No speech detected.'),
       150,
@@ -795,6 +801,86 @@ void main() {
           .canonical!
           .speechState,
       CanonicalSpeechState.noSpeech,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('section share follows the capsule and cancelled swipe', (
+    tester,
+  ) async {
+    await mount(tester, longContent: true);
+    final capsule = find.byKey(const ValueKey('result-active-section-pill'));
+    final summaryLabel = find.text('Summary');
+    final transcriptLabel = find.text('Transcript');
+    final summaryShare = find.byTooltip('Share summary');
+    final transcriptShare = find.byTooltip('Share transcript');
+    final initial = tester.getRect(capsule);
+    final summaryCenter = tester.getCenter(summaryLabel);
+    final transcriptCenter = tester.getCenter(transcriptLabel);
+
+    void expectShareInCapsule(Finder share) {
+      expect(share, findsOneWidget);
+      final button = tester.getRect(share);
+      final pill = tester.getRect(capsule);
+      expect(pill.contains(button.topLeft), isTrue);
+      expect(pill.contains(button.bottomRight), isTrue);
+      expect(button.center.dy, closeTo(pill.center.dy, 1));
+    }
+
+    double opacityOf(Finder share) => tester
+        .widget<Opacity>(
+          find.ancestor(of: share, matching: find.byType(Opacity)).first,
+        )
+        .opacity;
+
+    expectShareInCapsule(summaryShare);
+    expect(transcriptShare, findsNothing);
+    expect(summaryCenter.dx, lessThan(initial.center.dx));
+    expect(transcriptCenter.dx, closeTo(initial.center.dx + initial.width, 1));
+    expect(
+      tester.getRect(summaryLabel).right,
+      lessThan(tester.getRect(summaryShare).left),
+    );
+    final scrolling = find.byKey(const Key('result-summary-scroll'));
+    expect(tester.getRect(scrolling).top - initial.bottom, closeTo(11, 1));
+    final gesture = await tester.startGesture(tester.getCenter(scrolling));
+    await gesture.moveBy(const Offset(-64, 0));
+    await tester.pump(const Duration(milliseconds: 30));
+    final progress =
+        (tester.getRect(capsule).left - initial.left) / initial.width;
+    expect(progress, inExclusiveRange(0, .28));
+    expect(transcriptShare, findsNothing);
+    expect(tester.widget<Text>(summaryLabel).style?.color, isNot(Colors.black));
+    expect(
+      tester.widget<Text>(transcriptLabel).style?.color,
+      isNot(Colors.white),
+    );
+    expect(tester.getCenter(summaryLabel).dx, greaterThan(summaryCenter.dx));
+    expect(tester.getCenter(transcriptLabel).dx, lessThan(transcriptCenter.dx));
+    await gesture.cancel();
+    await tester.pumpAndSettle();
+    expect(tester.getRect(capsule), initial);
+    expect(tester.getCenter(summaryLabel), summaryCenter);
+    expect(tester.getCenter(transcriptLabel), transcriptCenter);
+    expectShareInCapsule(summaryShare);
+    expect(transcriptShare, findsNothing);
+
+    await tester.tap(transcriptLabel);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 240));
+    final tapProgress =
+        (tester.getRect(capsule).left - initial.left) / initial.width;
+    expect(tapProgress, inExclusiveRange(.8, 1));
+    expectShareInCapsule(transcriptShare);
+    expect(opacityOf(transcriptShare), closeTo(2 * tapProgress - 1, .001));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(capsule).size, initial.size);
+    expect(summaryShare, findsNothing);
+    expectShareInCapsule(transcriptShare);
+    expect(tester.getCenter(summaryLabel).dx, closeTo(initial.center.dx, 1));
+    expect(
+      tester.getRect(transcriptLabel).right,
+      lessThan(tester.getRect(transcriptShare).left),
     );
     expect(tester.takeException(), isNull);
   });
@@ -828,46 +914,49 @@ void main() {
           .first,
     );
 
-    final page = scrollState('result-detail-scroll').position;
+    final title = tester.getRect(find.text('Recording result'));
+    final audio = tester.getRect(
+      find.byKey(const ValueKey('result-audio-card')),
+    );
     final summary = scrollState('result-summary-scroll').position;
-    final transcript = scrollState('result-transcript-scroll').position;
-    for (final key in ['result-summary-scroll', 'result-transcript-scroll']) {
-      final view = find.byKey(Key(key));
-      final scrollbar = tester.widget<Scrollbar>(
-        find.ancestor(of: view, matching: find.byType(Scrollbar)).first,
-      );
-      expect(scrollbar.controller, isNotNull);
-      expect(scrollbar.controller!.positions.single, scrollState(key).position);
-    }
     expect(summary.maxScrollExtent, greaterThan(0));
-    expect(transcript.maxScrollExtent, greaterThan(0));
-
-    await tester.ensureVisible(find.byKey(const Key('result-summary-scroll')));
-    await tester.pumpAndSettle();
-    final pageBeforeSummary = page.pixels;
     await tester.drag(
       find.byKey(const Key('result-summary-scroll')),
       const Offset(0, -120),
     );
     await tester.pumpAndSettle();
-    expect(summary.pixels, greaterThan(0));
-    expect(transcript.pixels, 0);
-    expect(page.pixels, pageBeforeSummary);
-
-    await tester.ensureVisible(
-      find.byKey(const Key('result-transcript-scroll')),
+    final summaryBefore = summary.pixels;
+    expect(summaryBefore, greaterThan(0));
+    expect(tester.getRect(find.text('Recording result')), title);
+    expect(
+      tester.getRect(find.byKey(const ValueKey('result-audio-card'))),
+      audio,
     );
+    await tester.tap(find.text('Transcript'));
     await tester.pumpAndSettle();
-    final pageBeforeTranscript = page.pixels;
-    final summaryBeforeTranscript = summary.pixels;
+    final transcript = scrollState('result-transcript-scroll').position;
+    expect(transcript.maxScrollExtent, greaterThan(0));
     await tester.drag(
       find.byKey(const Key('result-transcript-scroll')),
       const Offset(0, -120),
     );
     await tester.pumpAndSettle();
-    expect(transcript.pixels, greaterThan(0));
-    expect(summary.pixels, summaryBeforeTranscript);
-    expect(page.pixels, pageBeforeTranscript);
+    final transcriptBefore = transcript.pixels;
+    expect(transcriptBefore, greaterThan(0));
+    expect(tester.getRect(find.text('Recording result')), title);
+    expect(
+      tester.getRect(find.byKey(const ValueKey('result-audio-card'))),
+      audio,
+    );
+    await tester.tap(find.text('Summary'));
+    await tester.pumpAndSettle();
+    expect(scrollState('result-summary-scroll').position.pixels, summaryBefore);
+    await tester.tap(find.text('Transcript'));
+    await tester.pumpAndSettle();
+    expect(
+      scrollState('result-transcript-scroll').position.pixels,
+      transcriptBefore,
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -933,7 +1022,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 20));
       }
       await tester.pumpAndSettle();
-      final recording = find.text('Recording ${_audio.substring(0, 12)}…');
+      final recording = find.byKey(const ValueKey('result-recording-$_audio'));
       await tester.ensureVisible(recording);
       await tester.tap(recording);
       await tester.pumpAndSettle();

@@ -1,3 +1,77 @@
+2026-12-22 · PLAN-FE-013 · TASK-FE-013.01–.02 · /root · user-selected Profile redesign · review
+Created PLAN-FE-013, TASK-FE-013.01, TASK-FE-013.02, REVIEW-FE-013.01-01. Host Flutter 114/115 checks PASS; one pre-existing authorization navigation timeout reproduced from backup. Independent review and re-review complete. Native iPhone 17 Pro Simulator fixture screenshots and 11.2s video PASS. Backup ../redesign/profile-before-20261222; evidence and patch ../redesign/profile-preview-20261222. Production account and physical device not exercised; backend untouched, no commit/push/deploy. User acceptance pending.
+
+2026-12-22 · PLAN-FE-012 · TASK-FE-012.01–.02 · /root · Recording result continuation · review
+Previous implementation retained; 133 previous host regressions PASS; repaired/extended combined test 1/1 PASS; previous PostgreSQL integration and native simulator fixture PASS. REVIEW-FE-012.02-01 narrow test review complete. Full joined-workspace roster unavailable through existing inbox; live combined backend session/physical-device process restart not verified. Evidence and local backups in ../redesign/recording-result-resume-evidence and ../redesign/recording-result-resume-before-20261222. No production code changes, commit, push or deploy. User acceptance pending.
+
+2026-12-22 · PLAN-FE-011 · TASK-FE-011.01 · /root · user-selected Results and shared picker · review
+Created PLAN-FE-011, TASK-FE-011.01, REVIEW-FE-011.01-01. Host regressions 120/120 PASS; new real-shell scenario 1/1 PASS, including successful rename/delete, filter combinations, keyboard inset, simulated iOS edge and session invalidation. Screenshots and video frames captured. Backend untouched. Native iOS unavailable. Backup: ../redesign/results-before-20261222. No commit/push/deploy.
+
+2026-12-22 · PLAN-FE-010 · TASK-FE-010.01 · /root · user-selected Workspace detail redesign · review
+Created PLAN-FE-010, TASK-FE-010.01, REVIEW-FE-010.01-01 (reviewer /root/review_workspace_focus); 120/120 host tests PASS, final focus guard 1/1 PASS, analyzer no errors/warnings, host screenshots and 10s MOV; native iOS unavailable. Backend unchanged; user acceptance pending. No commit/push/deploy.
+
+2026-12-22 · PLAN-FE-009 · TASK-FE-009.01 · /root · user-approved incoming invitations · review
+Created PLAN-FE-009, TASK-FE-009.01, REVIEW-FE-009.01-01. 109/109 focused Flutter host tests PASS including real shell, navigation, small iPhone/large text, server fixtures, failed retrieval/action, GET retry, scrolling, accept/decline/leave, expiry refresh, and reopening while a POST is in flight. Three host-preview PNGs inspected. Dart analyzer: no errors/warnings, existing Material deprecation infos. Native iOS/device not run in this task. No commit/push/deploy.
+
+2026-12-22 · PLAN-FE-008 · TASK-FE-008.01–.02 · /root · user-selected Workspaces redesign · review
+Created: PLAN-FE-008, TASK-FE-008.01, TASK-FE-008.02, REVIEW-FE-008.01-01. 108/108 focused host checks PASS; independent review complete; native iPhone 17 Pro Simulator isolated fixture PASS. Screenshot/video and backup saved locally. No commit/push/deploy.
+
+2026-12-22 · PLAN-FE-007 · TASK-FE-007.03 · /root · user-selected spacing and upload capsule · review
+Created: TASK-FE-007.03, REVIEW-FE-007.03-01. 53/53 focused host checks PASS; independent review complete.
+
+2026-12-22 · PLAN-FE-007 · TASK-FE-007.01–.02 · /root · user-selected recording screen redesign · review
+Created: PLAN-FE-007, TASK-FE-007.01, TASK-FE-007.02, REVIEW-FE-007.01-01.
+Host 122 pass/2 identical baseline failures; animation test 1/1 PASS; independent review complete. Native simulator not exercised.
+
+2026-12-21 · PLAN-FE-006 · TASK-FE-006.04 · /root · user-selected interactive tab swipes and filled icons · review
+Created IDs: TASK-FE-006.04, REVIEW-FE-006.04-01.
+83/83 host Flutter navigation/record/profile/result-notice tests PASS. Independent review PASS. Native simulator not exercised.
+
+2026-12-21 · PLAN-FE-006 · TASK-FE-006.03 · /root · user-selected dark vertical tab bar trial · review
+Created IDs: TASK-FE-006.03, REVIEW-FE-006.03-01.
+13/13 navigation checks and 1/1 host capture PASS; independent review PASS. Light backup ../redesign/backups/tab-bar-light-v1. Native simulator unavailable.
+
+2026-12-21 · PLAN-FE-006 · TASK-FE-006.02 · /root · user-selected light neutral tab bar palette · review
+Created IDs: TASK-FE-006.02, REVIEW-FE-006.02-01.
+13/13 navigation checks and 1/1 host capture PASS; independent review PASS. Native simulator not exercised. Mint backup ../redesign/backups/tab-bar-mint-v1.
+
+2026-12-21 · PLAN-FE-006 · TASK-FE-006.01 · /root · user-selected shell/tab redesign · review
+Created IDs: PLAN-FE-006, TASK-FE-006.01, REVIEW-FE-006.01-01.
+Host Flutter verification: 76/77 initial final run, boundary test corrected to await settled status, 13/13 targeted navigation rerun. No code change following initial final run; no native simulator access. Independent review complete. No commit/push/deploy.
+
+2026-12-21 · PLAN-FE-005 · TASK-FE-005.06 · /root · user-selected interior logo dispersion · review
+Created: TASK-FE-005.06, REVIEW-FE-005.06-01.
+76/76 automated host checks including actual widget capture; no blocking review findings. Previous variant preserved locally at ../redesign/backups/logo-radial-v1. No commit/push/deploy.
+
+2026-12-21 · PLAN-FE-005 · TASK-FE-005.05 · /root · user-selected radial logo motion · review
+Reserved/created IDs: TASK-FE-005.05, REVIEW-FE-005.05-01.
+75/75 host tests including capture; independent review complete, no blocking findings. Native device playback not run. No deployment, commit or push.
+
+2026-12-21 · PLAN-FE-005 · TASK-FE-005.04 · /root · approved active-email disclosure · created
+Reserved/created IDs: TASK-FE-005.04, REVIEW-FE-005.04-01.
+
+2026-12-21 · PLAN-FE-005 · TASK-FE-005.03 · /root · user-selected auth corrections · created
+Reserved/created IDs: TASK-FE-005.03, REVIEW-FE-005.03-01.
+
+2026-12-21 · PLAN-FE-005 · TASK-FE-005.01–.02 · /root · selected auth-only · review
+Reserved/created IDs: PLAN-FE-005, TASK-FE-005.01, TASK-FE-005.02, REVIEW-FE-005.01-01.
+
+PLAN-FE-004 · TASK-FE-004.01 · /root · redesign · 20.12.2026 · REVIEW-FE-004.01-01 reserved
+
+# Sobrano · этапы 0 и 1 · 2026-12-20
+
+Пользователь выбрал оба этапа. Отдельные ветки redesign, FE c1ee7ff, BE 35837fa.
+Координатор /root ведёт реестр, план, карточки и запись отчётов read-only review.
+Исходный .DS_Store исключён. Следующие этапы требуют подтверждения концепции.
+
+| ID | Owner | Path | Reservation |
+|---|---|---|---|
+| PLAN-FE-003 | /root | docs/ai/plans/PLAN-FE-003.md | created |
+| TASK-FE-003.01 | /root | docs/ai/tasks/TASK-FE-003.01.md | created |
+| REVIEW-FE-003.01-01 | /root/audit_review | docs/ai/reviews/REVIEW-FE-003.01-01.md | created |
+| TASK-FE-003.02 | /root | docs/ai/tasks/TASK-FE-003.02.md | created |
+| REVIEW-FE-003.02-01 | /root/design_review | docs/ai/reviews/REVIEW-FE-003.02-01.md | created |
+
 # ITMS-90683: исключение неиспользуемого media picker — 2026-12-08
 
 Scope явно выбран пользователем целиком. Coordinator/implementer /root, один writer.

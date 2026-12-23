@@ -16,6 +16,7 @@ void main() {
   ) async {
     tester.platformDispatcher.localeTestValue = const Locale('ru');
     addTearDown(tester.platformDispatcher.clearLocaleTestValue);
+    reduceDecorativeMotion(tester);
     final adapter = ScriptedAdapter();
     final container = await pumpTestApp(tester, adapter);
     final router = container.read(routerProvider);
@@ -33,9 +34,14 @@ void main() {
   testWidgets('form validation does not send an invalid request', (
     tester,
   ) async {
+    reduceDecorativeMotion(tester);
     final adapter = ScriptedAdapter();
     await pumpTestApp(tester, adapter);
-    await tester.tap(find.widgetWithText(ElevatedButton, 'Sign In'));
+    await tester.tap(find.text('Continue with Email'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Log in'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Log in'));
     await tester.pumpAndSettle();
     expect(find.text('Email is required'), findsOneWidget);
     expect(find.text('Password is required'), findsOneWidget);
@@ -45,9 +51,14 @@ void main() {
   testWidgets('delayed 401 reaches real auth state and login error UI', (
     tester,
   ) async {
+    reduceDecorativeMotion(tester);
     final adapter = ScriptedAdapter();
     final response = adapter.defer();
     final container = await pumpTestApp(tester, adapter);
+    await tester.tap(find.text('Continue with Email'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Log in'));
+    await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const ValueKey('auth-field-Email')),
       'person@example.invalid',
@@ -56,7 +67,7 @@ void main() {
       find.byKey(const ValueKey('auth-field-Password')),
       'synthetic-password',
     );
-    await tester.tap(find.widgetWithText(ElevatedButton, 'Sign In'));
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Log in'));
     await _pumpUntil(tester, () => adapter.requests.isNotEmpty);
     expect(container.read(authNotifierProvider).status, AuthStatus.loading);
     expect(find.byType(CircularProgressIndicator), findsOneWidget);

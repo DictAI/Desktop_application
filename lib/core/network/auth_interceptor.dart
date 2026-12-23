@@ -14,6 +14,8 @@ final class AuthInterceptor extends Interceptor {
   });
 
   static const _publicPaths = {
+    '/auth/apple',
+    '/auth/apple/challenge',
     '/auth/login',
     '/auth/register',
     '/auth/verify-email',

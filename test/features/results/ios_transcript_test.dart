@@ -82,14 +82,14 @@ void main() {
       final semantics = tester.ensureSemantics();
       await mount(tester, transcript, size: const Size(800, 1200));
       expect(find.text('Speaker 1'), findsOneWidget);
-      expect(find.text('speaker_1'), findsOneWidget);
+      expect(find.text('speaker_1'), findsNothing);
       expect(find.text('Speaker 2'), findsOneWidget);
-      expect(find.text('speaker_2'), findsOneWidget);
+      expect(find.text('speaker_2'), findsNothing);
       expect(find.text('UNKNOWN'), findsOneWidget);
       expect(find.text('Overlapping speech'), findsNWidgets(2));
-      expect(find.text('00:00:00.000000 — 00:00:10.000000'), findsOneWidget);
-      expect(find.text('00:00:01.000000 — 00:00:02.000000'), findsOneWidget);
-      expect(find.text('00:00:03.000000 — 00:00:04.000000'), findsOneWidget);
+      expect(find.text('00:00 – 00:10'), findsOneWidget);
+      expect(find.text('00:01 – 00:02'), findsOneWidget);
+      expect(find.text('00:03 – 00:04'), findsOneWidget);
       expect(
         tester
             .widgetList<SelectableText>(find.byType(SelectableText))
@@ -98,7 +98,7 @@ void main() {
       );
       expect(
         find.bySemanticsLabel(
-          RegExp(r'Speaker 1 \(speaker_1\).*00:00:10', dotAll: true),
+          RegExp(r'Speaker 1 \(speaker_1\).*00:10', dotAll: true),
         ),
         findsOneWidget,
       );
@@ -133,7 +133,7 @@ void main() {
     await mount(tester, transcript, size: const Size(800, 1200));
     expect(find.text('Speaker 1'), findsOneWidget);
     expect(find.text('Первая реплика. Вторая реплика.'), findsOneWidget);
-    expect(find.text('00:00:00.000000 — 00:00:02.000000'), findsOneWidget);
+    expect(find.text('00:00 – 00:02'), findsOneWidget);
     expect(find.text('Overlapping speech'), findsNothing);
     expect(transcript.segments, hasLength(2));
     expect(transcript.segments.first.text, 'Первая реплика.');
@@ -246,7 +246,7 @@ void main() {
   });
 
   testWidgets(
-    'microsecond offsets remain exact at the maximum schema integer',
+    'seconds display without rounding at the maximum schema integer',
     (tester) async {
       final transcript = CanonicalTranscriptDto.fromJson(
         _single(
@@ -256,10 +256,7 @@ void main() {
         ),
       );
       await mount(tester, transcript, size: const Size(320, 568), scale: 2);
-      expect(
-        find.text('2501999:47:33.506424 — 2501999:47:34.740991'),
-        findsOneWidget,
-      );
+      expect(find.text('2501999:47:33 – 2501999:47:34'), findsOneWidget);
       expect(find.text('Точное время.'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
@@ -275,7 +272,7 @@ void main() {
       expect(find.text('No speech detected.'), findsOneWidget);
       expect(find.byType(SelectableText), findsNothing);
       expect(find.text('UNKNOWN'), findsNothing);
-      expect(find.textContaining('00:00:'), findsNothing);
+      expect(find.textContaining('00:'), findsNothing);
     },
   );
 
@@ -352,7 +349,7 @@ void main() {
         isTrue,
       );
       expect(find.text('Continued'), findsOneWidget);
-      expect(find.text('00:00:00.000000 — 00:00:01.000000'), findsOneWidget);
+      expect(find.text('00:00 – 00:01'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

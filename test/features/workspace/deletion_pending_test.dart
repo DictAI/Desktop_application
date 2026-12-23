@@ -1,3 +1,7 @@
+import 'package:dict_ai/features/auth/presentation/auth_notifier.dart';
+import 'package:dict_ai/features/workspace/presentation/membership.dart';
+import 'package:dict_ai/features/auth/presentation/profile_notifier.dart';
+import 'package:dict_ai/features/auth/data/auth_api.dart';
 import 'dart:typed_data';
 import 'dart:convert';
 
@@ -263,7 +267,19 @@ void main() {
     (tester) async {
       final notifier = await controller(tester);
       final container = ProviderContainer(
-        overrides: [workspacesNotifierProvider.overrideWith((_) => notifier)],
+        overrides: [
+          workspacesNotifierProvider.overrideWith((_) => notifier),
+          membershipsProvider.overrideWith((_) async => []),
+          dioProvider.overrideWithValue(dio),
+          profileNotifierProvider.overrideWith(
+            (ref) => ProfileNotifier(
+              AuthApi(dio),
+              storage,
+              ref.read(authNotifierProvider.notifier),
+              clearLocalData: (_, __) async {},
+            ),
+          ),
+        ],
       );
       addTearDown(container.dispose);
       await tester.pumpWidget(
@@ -292,6 +308,8 @@ void main() {
       await tester.tap(find.text('Check deletion again'));
       await flush(tester);
       expect(notifier.state.workspaces.single.workspaceId, otherId);
+      await tester
+          .pumpAndSettle(); // Allow the confirmed row removal to finish.
       expect(find.text('Remove me'), findsNothing);
       expect(find.text('Keep me'), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());

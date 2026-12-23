@@ -1,9 +1,9 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:dict_ai/core/theme/app_colors.dart';
 import 'package:dict_ai/core/theme/app_theme.dart';
-import 'package:dict_ai/core/theme/glass_widgets.dart';
+
+import 'package:dict_ai/features/record/data/dto/upload_options.dart';
 import 'package:dict_ai/features/record/presentation/finish_recording_dialog.dart';
 import 'package:dict_ai/features/record/presentation/record_button.dart';
 import 'package:dict_ai/features/record/presentation/record_notifier.dart';
@@ -28,8 +28,11 @@ class _Record extends RecordNotifier {
 
   var refreshes = 0;
 
-  void snapshot(RecordStatus status, {String? error}) =>
-      state = RecordState(status: status, anonymous: true, errorMessage: error);
+  void snapshot(RecordStatus status, {String? error}) => state = state.copyWith(
+    status: status,
+    errorMessage: error,
+    clearError: error == null,
+  );
 
   @override
   bool get supportsPause => true;
@@ -100,7 +103,7 @@ void main() {
   }
 
   testWidgets(
-    'microphone sweeps, morphs, and freezes with pause or reduced motion',
+    'idle, loop boundaries, phase interruption, and reduced motion render continuously',
     (tester) async {
       Future<void> show(RecordStatus status, {bool reduceMotion = false}) =>
           tester.pumpWidget(
@@ -138,66 +141,97 @@ void main() {
         return result!;
       }
 
-      int bubbleRadius(Uint8List frame, double angle) {
-        for (var radius = 110; radius >= 80; radius--) {
-          final x = (120 + radius * math.cos(angle)).round();
-          final y = (120 + radius * math.sin(angle)).round();
-          if (frame[(y * 240 + x) * 4 + 3] >= 250) return radius;
+      int pixelDelta(Uint8List a, Uint8List b) {
+        var difference = 0;
+        for (var i = 0; i < a.length; i++) {
+          difference += (a[i] - b[i]).abs();
         }
-        throw StateError('Missing bubble edge');
+        return difference;
       }
 
+      List<int> pixel(Uint8List frame, int dx, int dy) {
+        final size = math.sqrt(frame.length ~/ 4).round();
+        final center = size ~/ 2;
+        final index = ((center + dy) * size + center + dx) * 4;
+        return frame.sublist(index, index + 4);
+      }
+
+      final surface = find.byKey(const ValueKey('record-button-surface'));
       await show(RecordStatus.idle);
-      final context = tester.element(find.byType(RecordButton));
-      expect(Theme.of(context).textTheme.bodyMedium!.fontFamily, 'Manrope');
-      expect(Theme.of(context).textTheme.labelLarge!.fontFamily, 'Manrope');
+      final center = tester.getCenter(surface);
       final idle = await pixels();
-      await tester.pump(const Duration(milliseconds: 2730));
-      final sweeping = await pixels();
-      expect(listEquals(idle, sweeping), isFalse);
-      await tester.pump(const Duration(milliseconds: 70));
-      final nextTurn = await pixels();
-      // The arc is back at the top, but the palette moved within it.
-      const rimGreen = (26 * 240 + 120) * 4 + 1;
-      expect((idle[rimGreen] - nextTurn[rimGreen]).abs(), greaterThan(25));
-      expect(listEquals(sweeping, nextTurn), isFalse);
-      await tester.pump(const Duration(milliseconds: 150));
-      expect(listEquals(nextTurn, await pixels()), isFalse);
+      expect(pixel(idle, 94, 0).last, 255);
+      expect(pixel(idle, 98, 0).last, 0);
+      await tester.pump(const Duration(milliseconds: 5400));
+      expect(await pixels(), orderedEquals(idle));
 
       await show(RecordStatus.recording);
+      await tester.pump();
       await tester.pump(const Duration(milliseconds: 260));
-      final transitioning = await pixels();
-      await tester.pump(const Duration(milliseconds: 320));
-      final recording = await pixels();
-      expect(listEquals(sweeping, transitioning), isFalse);
-      expect(listEquals(transitioning, recording), isFalse);
-      expect(find.byIcon(Icons.pause_rounded), findsOneWidget);
-      await tester.pump(const Duration(milliseconds: 650));
-      final nextShape = await pixels();
-      var largestChange = 0;
-      for (var i = 0; i < 16; i++) {
-        final angle = i * math.pi / 8;
-        final firstRadius = bubbleRadius(recording, angle);
-        final nextRadius = bubbleRadius(nextShape, angle);
-        expect(firstRadius, inInclusiveRange(84, 103));
-        expect(nextRadius, inInclusiveRange(84, 103));
-        largestChange = math.max(
-          largestChange,
-          (firstRadius - nextRadius).abs(),
-        );
+      final wave = await pixels();
+      expect(pixel(wave, 26, 0), orderedEquals(pixel(idle, 26, 0)));
+      expect(pixel(wave, 45, 0)[1], greaterThan(pixel(idle, 45, 0)[1]));
+      await tester.pump(const Duration(milliseconds: 240));
+      final outside = await pixels();
+      expect(pixel(outside, 110, 0).last, greaterThan(0));
+      await tester.pump(const Duration(milliseconds: 180));
+      final live = await pixels();
+      expect(pixel(live, 110, 0).last, 0);
+      for (var cycle = 0; cycle < 2; cycle++) {
+        await tester.pump(const Duration(milliseconds: 2700));
+        expect(pixelDelta(live, await pixels()), greaterThan(100000));
+        await tester.pump(const Duration(milliseconds: 2700));
+        expect(pixelDelta(live, await pixels()), lessThan(2000));
       }
-      expect(largestChange, greaterThan(3));
+
+      Uint8List? previousGather, previousPause;
+      for (final offset in [100, 1460]) {
+        await tester.pump(Duration(milliseconds: offset));
+        final beforePause = await pixels();
+        await show(RecordStatus.paused);
+        expect(await pixels(), orderedEquals(beforePause));
+        await tester.pump(const Duration(milliseconds: 280));
+        final gathering = await pixels();
+        expect(pixelDelta(gathering, beforePause), greaterThan(100000));
+        if (previousGather != null) {
+          expect(pixelDelta(gathering, previousGather), greaterThan(100000));
+        }
+        previousGather = gathering;
+        await tester.pump(const Duration(milliseconds: 280));
+        final paused = await pixels();
+        if (previousPause != null) expect(paused, orderedEquals(previousPause));
+        previousPause = paused;
+        expect(tester.getCenter(surface), center);
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(await pixels(), orderedEquals(paused));
+        await show(RecordStatus.recording);
+        expect(await pixels(), orderedEquals(paused));
+        await tester.pump(const Duration(milliseconds: 290));
+        final resuming = await pixels();
+        expect(pixel(resuming, 110, 0).last, 0);
+        expect(pixelDelta(paused, resuming), greaterThan(100000));
+        await show(RecordStatus.paused);
+        expect(await pixels(), orderedEquals(resuming));
+        await tester.pump(const Duration(milliseconds: 560));
+        expect(await pixels(), orderedEquals(paused));
+        await show(RecordStatus.recording);
+        await tester.pump(const Duration(milliseconds: 580));
+      }
 
       await show(RecordStatus.paused);
-      final paused = await pixels();
-      await tester.pump(const Duration(milliseconds: 900));
-      expect(listEquals(paused, await pixels()), isTrue);
-      expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 580));
+      await show(RecordStatus.idle);
+      await tester.pump(const Duration(milliseconds: 180));
+      final returning = await pixels();
+      expect(pixel(returning, 110, 0).last, 0);
+      expect(pixel(returning, 51, 0), orderedEquals(pixel(idle, 51, 0)));
+      await tester.pump(const Duration(milliseconds: 480));
+      expect(await pixels(), orderedEquals(idle));
 
       await show(RecordStatus.recording, reduceMotion: true);
       final reduced = await pixels();
       await tester.pump(const Duration(milliseconds: 900));
-      expect(listEquals(reduced, await pixels()), isTrue);
+      expect(await pixels(), orderedEquals(reduced));
       await tester.pumpWidget(const SizedBox.shrink());
       expect(tester.takeException(), isNull);
     },
@@ -220,35 +254,43 @@ void main() {
           find.text('BlackHole detected — system audio will be captured'),
           findsNothing,
         );
-        expect(find.text('No workspace'), findsOneWidget);
-        final toggle = find.byKey(const Key('anonymous-recording-toggle'));
-        final track = find.descendant(
-          of: toggle,
-          matching: find.byWidgetPredicate(
-            (widget) => widget is GlassSurface && widget.height == 28,
-          ),
-        );
-        expect(tester.widget<GlassSurface>(track).highlight, isNull);
-        await tester.tap(toggle);
-        await tester.pumpAndSettle();
+        expect(find.text('No workspace'), findsNothing);
         expect(record.state.anonymous, isTrue);
-        expect(tester.widget<GlassSurface>(track).highlight, AppColors.success);
+        expect(find.text('Personal'), findsOneWidget);
+        expect(find.text('Save to'), findsOneWidget);
         expect(
-          find.descendant(
-            of: toggle,
-            matching: find.byIcon(Icons.check_rounded),
-          ),
-          findsNothing,
+          tester
+              .getSize(find.widgetWithText(OutlinedButton, 'Personal'))
+              .height,
+          closeTo(tester.getSize(find.byTooltip('Create workspace')).height, 1),
         );
         await tester.ensureVisible(find.text('Upload Audio'));
         await tester.pumpAndSettle();
-        expect(find.text('Mixed speech'), findsOneWidget);
+        expect(find.text('Mixed'), findsOneWidget);
+        final upload = find.widgetWithText(TextButton, 'Upload Audio');
+        expect(tester.getSize(upload).height, greaterThanOrEqualTo(48));
+        final style = tester.widget<TextButton>(upload).style!;
+        expect(style.backgroundColor!.resolve({}), Colors.white);
+        expect(style.foregroundColor!.resolve({}), Colors.black);
+        expect(style.shape!.resolve({}), isA<StadiumBorder>());
         expect(
-          tester
-              .getSize(find.widgetWithText(TextButton, 'Upload Audio'))
-              .height,
-          greaterThanOrEqualTo(48),
+          style.overlayColor!.resolve({WidgetState.pressed}),
+          Colors.transparent,
         );
+        expect(style.splashFactory, NoSplash.splashFactory);
+        expect(
+          tester.getRect(find.text('or')).right,
+          lessThanOrEqualTo(tester.getRect(upload).left),
+        );
+        if (textScale == 1) {
+          expect(
+            tester.getRect(find.text('Speech language')).top -
+                tester.getRect(upload).bottom,
+            greaterThanOrEqualTo(30),
+          );
+        }
+        await tester.ensureVisible(find.text('Save to'));
+        await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
       });
     }
@@ -291,47 +333,47 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('language options expand inline and update the chosen option', (
+  testWidgets('four exclusive modes retain Auto and Mixed wire semantics', (
     tester,
   ) async {
-    await mount(tester);
-    final selector = find.text('Language: Auto');
-    final mixed = find.text('Mixed speech');
-    await tester.ensureVisible(mixed);
-    final before = tester.getTopLeft(mixed).dy;
-    await tester.tap(selector);
-    await tester.pumpAndSettle();
-    final english = find.text('Language: English');
-    expect(english, findsOneWidget);
-    expect(tester.getTopLeft(mixed).dy, greaterThan(before));
-    expect(
-      tester.getBottomLeft(english).dy,
-      lessThan(tester.getTopLeft(mixed).dy),
-    );
-    await tester.ensureVisible(english);
-    await tester.tap(english);
-    await tester.pumpAndSettle();
-    expect(find.text('Language: Russian'), findsNothing);
-    expect(find.text('Language: English'), findsOneWidget);
-    await tester.ensureVisible(mixed);
-    await tester.tap(mixed);
-    await tester.pumpAndSettle();
-    expect(find.text('Language: Auto'), findsOneWidget);
+    final record = await mount(tester);
+    final dot = find.byKey(const ValueKey('speech-mode-dot'));
+    final centers = <double>[];
+    for (final (label, language, mixed) in [
+      ('Auto', UploadLanguage.auto, false),
+      ('Ru', UploadLanguage.ru, false),
+      ('En', UploadLanguage.en, false),
+      ('Mixed', UploadLanguage.auto, true),
+      ('Auto', UploadLanguage.auto, false),
+    ]) {
+      final choice = find.text(label);
+      await tester.ensureVisible(choice);
+      await tester.tap(choice);
+      await tester.pumpAndSettle();
+      expect(record.state.language, language);
+      expect(record.state.mixed, mixed);
+      expect(tester.getCenter(dot).dx, closeTo(tester.getCenter(choice).dx, 3));
+      centers.add(tester.getCenter(dot).dx);
+      expect(find.text('Mixed speech'), findsNothing);
+    }
+    expect(centers[0], lessThan(centers[1]));
+    expect(centers[1], lessThan(centers[2]));
+    expect(centers[2], lessThan(centers[3]));
+    expect(centers[0], centers[4]);
   });
 
   testWidgets(
     'elapsed active time pauses for interrupted capture and resumes',
     (tester) async {
       final record = await mount(tester);
-      final statusY = tester.getTopLeft(find.text('Ready to Record')).dy;
+      expect(find.text('New recording'), findsOneWidget);
       record.snapshot(RecordStatus.starting);
       await tester.pump();
       record.snapshot(RecordStatus.recording);
       await tester.pump();
       final timer = find.byKey(const Key('record-elapsed'));
       expect(timer, findsOneWidget);
-      expect(tester.getTopLeft(find.text('Recording...')).dy, statusY);
-      expect(tester.getBottomLeft(timer).dy, lessThan(statusY));
+      final timerY = tester.getTopLeft(timer).dy;
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 1100)),
       );
@@ -345,21 +387,11 @@ void main() {
         error: 'Запись прервана. Продолжите вручную.',
       );
       await tester.pump();
-      expect(tester.getTopLeft(find.text('Paused')).dy, statusY);
-      final pausedHint = find.text(
-        'Resume recording or send it for processing',
-      );
-      final send = find.byKey(const Key('send-paused-recording'));
-      final discard = find.byKey(const Key('discard-paused-recording'));
-      expect(
-        tester.getTopLeft(send).dy,
-        greaterThan(tester.getBottomLeft(pausedHint).dy),
-      );
-      expect(
-        tester.getTopLeft(discard).dy,
-        greaterThan(tester.getBottomLeft(pausedHint).dy),
-      );
-      expect(find.byTooltip('Delete recording'), findsNothing);
+      expect(tester.getTopLeft(timer).dy, timerY);
+      expect(find.text('Paused'), findsOneWidget);
+      expect(find.text('Speech language'), findsNothing);
+      expect(find.bySemanticsLabel('Stop recording'), findsOneWidget);
+      expect(find.text('Send'), findsNothing);
       expect(find.bySemanticsLabel('Resume recording'), findsOneWidget);
       final pausedElapsed = tester
           .widget<Text>(find.byKey(const Key('record-elapsed')))
@@ -415,7 +447,7 @@ void main() {
           home: Builder(
             builder: (context) => Scaffold(
               body: TextButton(
-                onPressed: () => showDialog<bool>(
+                onPressed: () => showDialog<FinishRecordingAction>(
                   context: context,
                   builder: (_) => const FinishRecordingDialog(),
                 ),
@@ -427,8 +459,8 @@ void main() {
       );
       await tester.tap(find.text('Stop'));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Resume recording'));
-      await tester.tap(find.text('Resume recording'));
+      await tester.ensureVisible(find.text('Delete'));
+      await tester.tap(find.text('Delete'));
       await tester.pumpAndSettle();
       expect(find.byType(FinishRecordingDialog), findsNothing);
       expect(tester.takeException(), isNull);

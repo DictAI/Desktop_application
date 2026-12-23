@@ -10,7 +10,7 @@ import 'package:dict_ai/core/storage/secure_storage.dart';
 import 'package:dict_ai/features/auth/presentation/auth_notifier.dart';
 import 'package:dict_ai/features/record/data/audio_capture.dart';
 import 'package:dict_ai/features/record/data/dto/upload_options.dart';
-import 'package:dict_ai/features/record/presentation/discard_recording_dialog.dart';
+import 'package:dict_ai/features/record/presentation/finish_recording_dialog.dart';
 import 'package:dict_ai/features/record/presentation/discard_recording_screen.dart';
 import 'package:dict_ai/features/record/presentation/record_notifier.dart';
 import 'package:dict_ai/features/workspace/data/dto/workspace_dto.dart';
@@ -74,12 +74,15 @@ String _jwt() {
   return '${encode({'alg': 'HS256'})}.${encode({'iss': 'dictai-auth-v2', 'aud': 'dictai-user', 'user_id': _owner, 'exp': DateTime.now().add(const Duration(hours: 2)).millisecondsSinceEpoch ~/ 1000})}.fixture';
 }
 
-class _Capture implements AudioCapture, AudioCaptureEvents {
+class _Capture
+    implements AudioCapture, AudioCaptureEvents, MultiTrackAudioCapture {
   _Capture(this.file);
   final File file;
+  File? systemTrack;
   final events = StreamController<CaptureEvent>.broadcast(sync: true);
   int starts = 0, pauses = 0, resumes = 0, finishes = 0, disposals = 0;
   bool failDispose = false;
+  int failNextDisposals = 0;
   Completer<void>? pauseGate, resumeGate, disposeGate, finishGate, startGate;
   @override
   CaptureStatus status = CaptureStatus.idle;
@@ -87,6 +90,11 @@ class _Capture implements AudioCapture, AudioCaptureEvents {
   Stream<CaptureEvent> get captureEvents => events.stream;
   @override
   String get sourcePath => file.path;
+  @override
+  Iterable<String> get ownedTrackPaths => [
+    file.path,
+    if (systemTrack case final system?) system.path,
+  ];
   @override
   bool get supportsPause => true;
   @override
@@ -114,7 +122,7 @@ class _Capture implements AudioCapture, AudioCaptureEvents {
 
   @override
   Future<File?> finish({required bool confirmed}) async {
-    expect(confirmed, isTrue);
+    expectSync(confirmed, isTrue);
     finishes++;
     await finishGate?.future;
     status = CaptureStatus.finished;
@@ -125,7 +133,8 @@ class _Capture implements AudioCapture, AudioCaptureEvents {
   Future<void> dispose() async {
     disposals++;
     await disposeGate?.future;
-    if (failDispose) {
+    if (failDispose || failNextDisposals > 0) {
+      if (failNextDisposals > 0) failNextDisposals--;
       throw const ServerException('Не удалось освободить микрофон.');
     }
     status = CaptureStatus.disposed;
@@ -140,6 +149,8 @@ class _Capture implements AudioCapture, AudioCaptureEvents {
 }
 
 class _Transport extends ScriptedAdapter {
+  int uploadFailures = 0;
+
   @override
   Future<ResponseBody> fetch(
     RequestOptions options,
@@ -148,13 +159,23 @@ class _Transport extends ScriptedAdapter {
   ) async {
     requests.add(options);
     if (options.method == 'POST') {
-      expect(options.path, '/ingest/v2/audio/upload');
+      expectSync(options.path, '/ingest/v2/audio/upload');
+      if (uploadFailures > 0) {
+        uploadFailures--;
+        return ScriptedAdapter.reply(503, {'error': 'service_unavailable'});
+      }
       return ScriptedAdapter.reply(202, {
         'audio_id': _audio,
         'session_id': null,
         'job_id': _job,
         'processing_version': 'fixture-v1',
         'status_url': '/meetings/results/$_audio/speech-status',
+      });
+    }
+    if (options.path == '/auth/me') {
+      return ScriptedAdapter.reply(200, {
+        'user_id': _owner,
+        'email': 'owner@example.invalid',
       });
     }
     if (options.path == '/protected') {
@@ -288,6 +309,62 @@ void main() {
       expect(fixture.posts, isEmpty);
       final session = await fixture.container.read(batchSessionProvider.future);
       expect((await session.uploads.list()).entries, isEmpty);
+    },
+  );
+
+  test('discard deletes each owned track and keeps unrelated audio', () async {
+    final system = File('${fixture.directory.path}/system.wav')
+      ..writeAsBytesSync(_wav());
+    fixture.capture.systemTrack = system;
+    await fixture.record.startRecording();
+    expect(await fixture.record.discardRecording(confirmed: true), isTrue);
+    expect(fixture.capture.file.existsSync(), isFalse);
+    expect(system.existsSync(), isFalse);
+    expect(fixture.unrelated.existsSync(), isTrue);
+    expect(fixture.posts, isEmpty);
+  });
+
+  test(
+    'temporary release failure retains an unprepared WAV for retry',
+    () async {
+      await fixture.record.startRecording();
+      await fixture.record.togglePause();
+      fixture.capture.failDispose = true;
+
+      await fixture.record.finishRecording(confirmed: true);
+      expect(fixture.state.status, RecordStatus.error);
+      expect(fixture.state.canRetryUpload, isTrue);
+      expect(fixture.record.hasActiveOperation, isTrue);
+      expect(fixture.record.canDiscard, isTrue);
+      expect(fixture.capture.file.existsSync(), isTrue);
+      expect(fixture.posts, isEmpty);
+      expect(fixture.record.selectWorkspace(_audio, 'Other space'), isFalse);
+
+      fixture.capture.failDispose = false;
+      await fixture.record.retryUpload();
+      expect(fixture.state.status, RecordStatus.accepted);
+      expect(fixture.capture.finishes, 1);
+      expect(fixture.posts, hasLength(1));
+      expect(fixture.capture.file.existsSync(), isFalse);
+    },
+  );
+
+  test(
+    'discard after a failed send also removes retained raw tracks',
+    () async {
+      final system = File('${fixture.directory.path}/system.wav')
+        ..writeAsBytesSync(_wav());
+      fixture.capture.systemTrack = system;
+      fixture.capture.failNextDisposals = 1;
+      await fixture.record.startRecording();
+      await fixture.record.finishRecording(confirmed: true);
+      expect(fixture.state.canRetryUpload, isTrue);
+      expect(fixture.record.supportsPause, isFalse);
+      expect(await fixture.record.discardRecording(confirmed: true), isTrue);
+      expect(fixture.capture.file.existsSync(), isFalse);
+      expect(system.existsSync(), isFalse);
+      expect(fixture.unrelated.existsSync(), isTrue);
+      expect(fixture.posts, isEmpty);
     },
   );
 
@@ -526,8 +603,8 @@ void main() {
       await tester.tap(find.bySemanticsLabel('Pause recording'));
       await _animate(tester);
       expect(fixture.state.status, RecordStatus.paused);
-      expect(find.text('Send'), findsOneWidget);
-      expect(find.byKey(const Key('discard-paused-recording')), findsOneWidget);
+      expect(find.text('Send'), findsNothing);
+      expect(find.bySemanticsLabel('Stop recording'), findsOneWidget);
       expect(fixture.capture.finishes, 0);
       await tester.tap(find.bySemanticsLabel('Resume recording'));
       await _animate(tester);
@@ -537,12 +614,16 @@ void main() {
       await _animate(tester);
       fixture.record.setLanguage(UploadLanguage.en);
       fixture.record.selectWorkspace(_audio, 'Must not replace');
+      await tester.tap(find.bySemanticsLabel('Stop recording'));
+      await _animate(tester);
       await tester.tap(find.text('Send'));
       await tester.tap(find.text('Send'), warnIfMissed: false);
       await _wait(tester, () => fixture.state.status == RecordStatus.accepted);
       expect(fixture.capture.starts, 1);
       expect(fixture.capture.finishes, 1);
       expect(fixture.posts, hasLength(1));
+      await _animate(tester);
+      expect(find.text('Recording uploaded'), findsOneWidget);
       final fields = Map.fromEntries(
         (fixture.posts.single.data as FormData).fields,
       );
@@ -551,12 +632,54 @@ void main() {
     },
   );
 
+  widgetTest('send failure keeps the recording and retries the same upload', (
+    tester,
+  ) async {
+    await mount(tester);
+    fixture.transport.uploadFailures = 1;
+    await start(tester, paused: true);
+    await tester.tap(find.bySemanticsLabel('Stop recording'));
+    await _animate(tester);
+    await tester.tap(find.text('Send'));
+    await _wait(tester, () => fixture.state.status == RecordStatus.error);
+    await _animate(tester);
+    expect(fixture.state.canRetryUpload, isTrue);
+    expect(find.text(fixture.state.errorMessage!), findsOneWidget);
+    expect(find.byKey(const ValueKey('auth-notice')), findsOneWidget);
+
+    expect(find.byType(FinishRecordingDialog), findsOneWidget);
+    await tester.tapAt(const Offset(6, 6));
+    await _animate(tester);
+    await tester.tap(find.text('Retry saved upload'));
+    await _animate(tester);
+    expect(find.byType(FinishRecordingDialog), findsOneWidget);
+    expect(
+      tester
+          .widget<OutlinedButton>(find.widgetWithText(OutlinedButton, 'Delete'))
+          .onPressed,
+      isNull,
+    );
+    await tester.tap(find.text('Send'));
+    await _wait(tester, () => fixture.state.status == RecordStatus.accepted);
+    await _animate(tester);
+    expect(find.text('Recording uploaded'), findsOneWidget);
+    expect(fixture.capture.finishes, 1);
+    expect(fixture.posts, hasLength(2));
+    final keys = fixture.posts.map(
+      (request) => request.headers['Idempotency-Key'],
+    );
+    expect(keys.first, isNotNull);
+    expect(keys.toSet(), hasLength(1));
+  });
+
   widgetTest('invalid WAV send stays on Record with an error and no POST', (
     tester,
   ) async {
     await mount(tester);
     fixture.capture.file.writeAsStringSync('invalid synthetic WAV');
     await start(tester, paused: true);
+    await tester.tap(find.bySemanticsLabel('Stop recording'));
+    await _animate(tester);
     await tester.tap(find.text('Send'));
     await _wait(tester, () => fixture.state.status == RecordStatus.error);
     expect(fixture.path, '/record');
@@ -587,19 +710,16 @@ void main() {
     await mount(tester);
     await start(tester, paused: true);
     fixture.capture.failDispose = true;
-    await tester.tap(find.byKey(const Key('discard-paused-recording')));
+    await tester.tap(find.bySemanticsLabel('Stop recording'));
     await _animate(tester);
     await tester.tap(find.text('Delete'));
     await _wait(tester, () => fixture.state.status == RecordStatus.error);
     await _animate(tester);
     expect(fixture.state.discardPending, isTrue);
-    expect(find.text('Send'), findsNothing);
+    final send = find.widgetWithText(FilledButton, 'Send');
+    expect(tester.widget<FilledButton>(send).onPressed, isNull);
+    expect(find.byType(FinishRecordingDialog), findsOneWidget);
     fixture.capture.failDispose = false;
-    await tester.ensureVisible(
-      find.byKey(const Key('discard-paused-recording')),
-    );
-    await tester.tap(find.byKey(const Key('discard-paused-recording')));
-    await _animate(tester);
     await tester.tap(find.text('Delete'));
     await _wait(tester, () => fixture.state.status == RecordStatus.idle);
     expect(fixture.capture.file.existsSync(), isFalse);
@@ -607,35 +727,37 @@ void main() {
   });
 
   widgetTest(
-    'delete cross cancel, Escape and Back preserve paused capture; confirm remains on Record',
+    'outside tap, Escape and Back preserve paused capture; confirm remains on Record',
     (tester) async {
       await mount(tester);
       await start(tester, paused: true);
       for (final close in <Future<void> Function()>[
-        () => tester.tap(find.text('Keep recording')),
+        () => tester.tapAt(const Offset(6, 6)),
         () => tester.sendKeyEvent(LogicalKeyboardKey.escape),
         () async {
           await Navigator.of(
-            tester.element(find.byType(DiscardRecordingDialog)),
+            tester.element(find.byType(FinishRecordingDialog)),
           ).maybePop();
         },
       ]) {
-        await tester.tap(find.byKey(const Key('discard-paused-recording')));
+        await tester.tap(find.bySemanticsLabel('Stop recording'));
         await _animate(tester);
-        expect(find.text('Delete recording?'), findsOneWidget);
+        expect(find.text('Done recording?'), findsOneWidget);
         await close();
         await _animate(tester);
         expect(fixture.state.status, RecordStatus.paused);
         expect(fixture.capture.disposals, 0);
         expect(fixture.capture.file.existsSync(), isTrue);
       }
-      await tester.tap(find.byKey(const Key('discard-paused-recording')));
+      await tester.tap(find.bySemanticsLabel('Stop recording'));
       await _animate(tester);
       await tester.tap(find.text('Delete'));
       await _wait(tester, () => fixture.state.status == RecordStatus.idle);
       expect(fixture.path, '/record');
       expect(fixture.capture.file.existsSync(), isFalse);
       expect(fixture.posts, isEmpty);
+      await _animate(tester);
+      expect(find.text('Recording deleted'), findsOneWidget);
     },
   );
 
@@ -646,7 +768,7 @@ void main() {
         await mount(tester);
         await start(tester, paused: paused);
         final leaveActions = <String, Future<void> Function()>{
-          'tab': () => tester.tap(find.byType(NavigationDestination).at(2)),
+          'tab': () => tester.tap(find.byKey(const ValueKey('shell-tab-2'))),
           'route': () async => fixture.router!.go('/workspaces?from=record'),
           'system Back': () async {
             unawaited(fixture.router!.routerDelegate.popRoute());
@@ -691,6 +813,7 @@ void main() {
       expect(find.byType(DiscardRecordingScreen), findsOneWidget);
       await tester.tap(find.text('Discard and leave'));
       await _wait(tester, () => fixture.path == '/workspaces');
+      await _animate(tester);
       expect(
         fixture.router!.routerDelegate.currentConfiguration.uri.queryParameters,
         {'source': 'record'},
@@ -729,7 +852,7 @@ void main() {
   ) async {
     await mount(tester);
     await start(tester, paused: true);
-    await tester.tap(find.byTooltip('Log out'));
+    await tester.tap(find.byTooltip('Open profile'));
     await _animate(tester);
     expect(find.byType(DiscardRecordingScreen), findsOneWidget);
     expect(await const SecureStorage().getToken(), isNotNull);
@@ -737,9 +860,13 @@ void main() {
     await _animate(tester);
     expect(await const SecureStorage().getToken(), isNotNull);
     expect(fixture.state.status, RecordStatus.paused);
-    await tester.tap(find.byTooltip('Log out'));
+    await tester.tap(find.byTooltip('Open profile'));
     await _animate(tester);
     await tester.tap(find.text('Discard and leave'));
+    await _wait(tester, () => fixture.path == '/profile');
+    await _animate(tester);
+    await tester.ensureVisible(find.text('Log out'));
+    await tester.tap(find.text('Log out'));
     await _wait(tester, () => fixture.path == '/login');
     expect(await const SecureStorage().getToken(), isNull);
     expect(fixture.capture.file.existsSync(), isFalse);
@@ -753,7 +880,7 @@ void main() {
         await mount(tester);
         await start(tester, paused: dialog);
         if (dialog) {
-          await tester.tap(find.byKey(const Key('discard-paused-recording')));
+          await tester.tap(find.bySemanticsLabel('Stop recording'));
         } else {
           fixture.router!.go('/results');
         }
@@ -766,7 +893,7 @@ void main() {
         await rejected;
         await _animate(tester);
         expect(find.byType(DiscardRecordingScreen), findsNothing);
-        expect(find.byType(DiscardRecordingDialog), findsNothing);
+        expect(find.byType(FinishRecordingDialog), findsNothing);
         expect(fixture.capture.disposals, 1);
         expect(fixture.capture.finishes, 0);
         expect(fixture.posts, isEmpty);
@@ -780,13 +907,11 @@ void main() {
     (tester) async {
       await mount(tester, size: const Size(320, 375), textScale: 2);
       await start(tester, paused: true);
-      await tester.ensureVisible(
-        find.byKey(const Key('discard-paused-recording')),
-      );
-      await tester.tap(find.byKey(const Key('discard-paused-recording')));
+      await tester.ensureVisible(find.bySemanticsLabel('Stop recording'));
+      await tester.tap(find.bySemanticsLabel('Stop recording'));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Keep recording'));
-      await tester.tap(find.text('Keep recording'));
+      await tester.ensureVisible(find.text('Delete'));
+      await tester.tapAt(const Offset(6, 6));
       await tester.pumpAndSettle();
       fixture.router!.go('/results');
       await _wait(
@@ -809,15 +934,19 @@ void main() {
       (tester) async {
         await mount(tester, size: Size(width, 812), textScale: 2);
         await start(tester, paused: true);
+        final resume = find.bySemanticsLabel('Resume recording');
+        await tester.ensureVisible(resume);
+        expect(tester.getSize(resume).height, greaterThanOrEqualTo(48));
+        final stop = find.bySemanticsLabel('Stop recording');
+        await tester.ensureVisible(stop);
+        await tester.tap(stop);
+        await tester.pumpAndSettle();
         await tester.ensureVisible(find.text('Send'));
         expect(
-          tester.getSize(find.byKey(const Key('send-paused-recording'))).height,
+          tester.getSize(find.widgetWithText(FilledButton, 'Send')).height,
           greaterThanOrEqualTo(48),
         );
-        await tester.tap(find.byKey(const Key('discard-paused-recording')));
-        await tester.pumpAndSettle();
-        await tester.ensureVisible(find.text('Keep recording'));
-        await tester.tap(find.text('Keep recording'));
+        await tester.tapAt(const Offset(6, 6));
         await tester.pumpAndSettle();
         fixture.router!.go('/results');
         await _wait(

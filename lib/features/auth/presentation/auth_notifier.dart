@@ -47,7 +47,7 @@ final class PendingVerification {
 
 class AuthState {
   final AuthStatus status;
-  final String? errorMessage;
+  final String? errorMessage, errorCode;
   final ApiFailureKind? failureKind;
   final bool deletingAccount;
   final PendingVerification? pending;
@@ -59,6 +59,7 @@ class AuthState {
   const AuthState({
     this.status = AuthStatus.idle,
     this.errorMessage,
+    this.errorCode,
     this.failureKind,
     this.deletingAccount = false,
     this.pending,
@@ -85,7 +86,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
   final SecureStorage _storage;
   final DateTime Function() _now;
   final String Function() _newRegistrationKey;
-  ({String email, String password, String key})? _registerRetry;
+  ({String email, String password, String displayName, String key})?
+  _registerRetry;
   Timer? _registrationExpiry;
   Timer? _renewal;
   Timer? _expiration;
@@ -203,12 +205,63 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
   }
 
+  Future<Map<String, String>> prepareApple() => _api.appleChallenge();
+
+  Future<void> appleLogin(
+    Map<String, String>? credential,
+    VoidCallback onSuccess,
+  ) async {
+    if (!mounted ||
+        state.pending != null ||
+        state.status == AuthStatus.loading ||
+        (state.retryUntil?.isAfter(_now()) ?? false))
+      return;
+    if (credential == null) {
+      state = const AuthState(
+        status: AuthStatus.error,
+        errorMessage: 'Could not sign in with Apple. Try again.',
+      );
+      return;
+    }
+    final operation = ++_operation;
+    state = const AuthState(status: AuthStatus.loading);
+    try {
+      final result = await _api.apple(credential);
+      if (!_current(operation)) return;
+      final claims = _claims(result.token);
+      if (claims == null || !claims.expiration.isAfter(_now())) {
+        throw const ValidationException(
+          'The server returned an invalid session.',
+        );
+      }
+      final saved = await _storage.saveSessionIfCurrent(
+        email: result.email,
+        token: result.token,
+        isCurrent: () => _current(operation),
+      );
+      if (!saved || !_current(operation)) return;
+    } on AppException catch (error) {
+      if (_current(operation))
+        state = AuthState(
+          status: AuthStatus.error,
+          errorMessage: error.message,
+          retryUntil: _retryDeadline(error),
+        );
+      return;
+    }
+    _locallySignedOut = false;
+    _deletingCredential = null;
+    state = const AuthState(status: AuthStatus.success);
+    onSuccess();
+  }
+
   Future<void> login({
     required String email,
     required String password,
     required VoidCallback onSuccess,
   }) async {
-    if (state.status == AuthStatus.loading ||
+    if (state.pending != null ||
+        state.status == AuthStatus.loading ||
         (state.retryUntil?.isAfter(_now()) ?? false)) {
       return;
     }
@@ -263,6 +316,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }
 
   Future<void> register({
+    String displayName = "",
     required String email,
     required String password,
     required VoidCallback onSuccess,
@@ -276,9 +330,17 @@ class AuthNotifier extends StateNotifier<AuthState> {
     final normalized = email.trim();
     final retry = _registerRetry;
     final request =
-        retry != null && retry.email == normalized && retry.password == password
+        retry != null &&
+            retry.displayName == displayName &&
+            retry.email == normalized &&
+            retry.password == password
         ? retry
-        : (email: normalized, password: password, key: _newRegistrationKey());
+        : (
+            email: normalized,
+            password: password,
+            displayName: displayName,
+            key: _newRegistrationKey(),
+          );
     _registerRetry = request;
     final operation = ++_operation;
     _locallySignedOut = true;
@@ -286,7 +348,11 @@ class AuthNotifier extends StateNotifier<AuthState> {
     state = const AuthState(status: AuthStatus.loading);
     try {
       final challenge = await _api.register(
-        RegisterRequest(email: normalized, password: password),
+        RegisterRequest(
+          email: normalized,
+          password: password,
+          displayName: displayName,
+        ),
         idempotencyKey: request.key,
       );
       if (!_current(operation)) {
@@ -326,6 +392,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
         editEmail: true,
         emailHint: normalized,
         failureKind: _kind(error),
+        errorCode: error is AuthFailure ? error.code : null,
         retryUntil: _retryDeadline(error),
         errorMessage: retryable && _kind(error) != ApiFailureKind.rateLimited
             ? 'Registration could not be confirmed. Retry with the same email and password to safely continue this request.'
@@ -492,6 +559,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
         phase: ActivationPhase.error,
         emailHint: pending.email,
         failureKind: _kind(error),
+        errorCode: error is AuthFailure ? error.code : null,
         errorMessage: _uncertain(_kind(error))
             ? 'The response was lost. Retry Resend code to recover the current code safely; this retry will not send a duplicate email.'
             : error.message,
@@ -556,6 +624,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
         phase: ActivationPhase.error,
         emailHint: pending.email,
         failureKind: _kind(error),
+        errorCode: error is AuthFailure ? error.code : null,
         errorMessage: _uncertain(_kind(error))
             ? 'Verification may have completed. Retry the same code to finish signing in.'
             : error.message,

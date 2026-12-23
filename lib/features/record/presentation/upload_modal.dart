@@ -7,12 +7,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/error/app_exception.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/glass_widgets.dart';
+import '../../../core/theme/sobrano.dart';
 import '../../../core/shell/system_notice.dart';
 import '../../../shared/providers/providers.dart';
 import '../../auth/presentation/auth_notifier.dart';
 import '../data/dto/upload_options.dart';
 import '../data/ios_wav_import.dart';
 import 'record_notifier.dart';
+import 'speech_controls.dart';
 
 class UploadModal extends ConsumerStatefulWidget {
   const UploadModal({super.key, this.importer});
@@ -326,12 +328,14 @@ class _UploadModalState extends ConsumerState<UploadModal> {
 class UploadLanguageControls extends StatelessWidget {
   const UploadLanguageControls({
     super.key,
+    this.pilot = sobranoPilot,
     required this.language,
     required this.mixed,
     required this.onLanguage,
     required this.onMixed,
   });
 
+  final bool pilot;
   final UploadLanguage language;
   final bool mixed;
   final ValueChanged<UploadLanguage>? onLanguage;
@@ -344,7 +348,19 @@ class UploadLanguageControls extends StatelessWidget {
   };
 
   @override
-  Widget build(BuildContext context) => Column(
+  Widget build(BuildContext context) {
+    if (pilot) {
+      return SpeechControls(
+        language: language,
+        mixed: mixed,
+        onLanguage: onLanguage,
+        onMixed: onMixed,
+      );
+    }
+    return _classic(context);
+  }
+
+  Widget _classic(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     mainAxisSize: MainAxisSize.min,
     children: [

@@ -1,7 +1,20 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/sobrano.dart';
 import '../data/dto/canonical_transcript_dto.dart';
+
+typedef TranscriptLabel = ({
+  String name,
+  String? membership,
+  String? participant,
+});
+typedef TranscriptEditTarget = ({
+  String speakerId,
+  int firstSegment,
+  int lastSegment,
+  String name,
+});
 
 /// A sliver for a validated canonical transcript. Only visible text is laid out;
 /// the original DTO owns the text, including for very large single segments.
@@ -9,10 +22,16 @@ class TranscriptView extends StatefulWidget {
   const TranscriptView({
     super.key,
     required this.transcript,
+    this.names = const {},
+    this.segmentLabels = const {},
+    this.edit,
     this.padding = const EdgeInsets.symmetric(horizontal: 16),
   });
 
   final CanonicalTranscriptDto transcript;
+  final Map<String, String> names;
+  final Map<int, TranscriptLabel> segmentLabels;
+  final ValueChanged<TranscriptEditTarget>? edit;
   final EdgeInsetsGeometry padding;
 
   /// A local layout bound, unrelated to the canonical artifact size limit.
@@ -24,6 +43,21 @@ class TranscriptView extends StatefulWidget {
 }
 
 class _TranscriptViewState extends State<TranscriptView> {
+  static const _palette = [
+    Color(0xff183932),
+    Color(0xff3d2c28),
+    Color(0xff293347),
+    Color(0xff3a2b3a),
+    Color(0xff3e3826),
+  ];
+
+  Color _speakerColor(String id) {
+    final ordinal = int.tryParse(id.substring('speaker_'.length)) ?? 1;
+    if (ordinal <= _palette.length) return _palette[ordinal - 1];
+    return HSLColor.fromAHSL(1, (ordinal * 137.508) % 360, .26, .18).toColor();
+  }
+
+  late Map<String, Color> _colors;
   late Map<String, String> _labels;
   late List<int> _rowStarts;
   late List<_SpeakerRun> _runs;
@@ -38,13 +72,19 @@ class _TranscriptViewState extends State<TranscriptView> {
   @override
   void didUpdateWidget(covariant TranscriptView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!identical(oldWidget.transcript, widget.transcript)) {
+    if (!identical(oldWidget.transcript, widget.transcript) ||
+        !mapEquals(oldWidget.segmentLabels, widget.segmentLabels)) {
       _indexTranscript();
     }
   }
 
   void _indexTranscript() {
     final transcript = widget.transcript;
+    _colors = {
+      for (final speaker in transcript.speakers)
+        speaker.speakerId: _speakerColor(speaker.speakerId),
+      CanonicalTranscriptDto.unknownSpeaker: InkTone.surface,
+    };
     _labels = {
       for (final speaker in transcript.speakers)
         speaker.speakerId: speaker.label,
@@ -61,7 +101,8 @@ class _TranscriptViewState extends State<TranscriptView> {
       final sameSpeaker =
           index > 0 &&
           segment.speakerId != CanonicalTranscriptDto.unknownSpeaker &&
-          segment.speakerId == segments[index - 1].speakerId;
+          segment.speakerId == segments[index - 1].speakerId &&
+          widget.segmentLabels[index] == widget.segmentLabels[index - 1];
       if (!sameSpeaker) {
         _runs.add(_SpeakerRun(index, segment.endUs));
       }
@@ -154,11 +195,14 @@ class _TranscriptViewState extends State<TranscriptView> {
     final chunk = row - _rowStarts[runIndex];
     final start = _boundary(run, chunk * TranscriptView.textChunkLength);
     final end = _boundary(run, (chunk + 1) * TranscriptView.textChunkLength);
-    final label = _labels[segment.speakerId]!;
+    final label =
+        widget.segmentLabels[segmentIndex]?.name ??
+        widget.names[segment.speakerId] ??
+        _labels[segment.speakerId]!;
     final identity = label == segment.speakerId
         ? label
         : '$label (${segment.speakerId})';
-    final interval = '${_time(segment.startUs)} — ${_time(run.endUs)}';
+    final interval = '${_time(segment.startUs)} – ${_time(run.endUs)}';
     final overlap = run.overlap;
     final lastChunk = row + 1 == _rowStarts[runIndex + 1];
     return Container(
@@ -166,12 +210,11 @@ class _TranscriptViewState extends State<TranscriptView> {
       margin: EdgeInsets.only(bottom: lastChunk ? 8 : 0),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFF211E32),
+        color: _colors[segment.speakerId],
         borderRadius: BorderRadius.vertical(
           top: Radius.circular(chunk == 0 ? 16 : 0),
           bottom: Radius.circular(lastChunk ? 16 : 0),
         ),
-        border: Border.all(color: const Color(0x338F7CCC)),
       ),
       child: Semantics(
         container: true,
@@ -182,47 +225,106 @@ class _TranscriptViewState extends State<TranscriptView> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            ExcludeSemantics(
-              child: Wrap(
-                spacing: 12,
-                runSpacing: 4,
-                crossAxisAlignment: WrapCrossAlignment.center,
+            if (chunk == 0)
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  if (chunk == 0)
-                    Text(
-                      label,
-                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                        color: const Color(0xFFD1C2FF),
-                        fontWeight: FontWeight.w700,
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (context, constraints) => Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxWidth: constraints.maxWidth,
+                            ),
+                            child: Text(
+                              label,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontFamily: 'Manrope',
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                          Text(
+                            interval,
+                            style: const TextStyle(
+                              fontFamily: 'Manrope',
+                              fontSize: 12,
+                              color: Color(0xffc7c7cb),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  if (chunk == 0 && label != segment.speakerId)
-                    Text(
-                      segment.speakerId,
-                      style: Theme.of(context).textTheme.labelMedium,
+                  ),
+                  if (widget.edit != null &&
+                      segment.speakerId !=
+                          CanonicalTranscriptDto.unknownSpeaker) ...[
+                    const SizedBox(width: 8),
+                    OutlinedButton(
+                      onPressed: () => widget.edit!((
+                        speakerId: segment.speakerId,
+                        firstSegment: run.firstSegment,
+                        lastSegment: run.lastSegment,
+                        name: label,
+                      )),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        side: const BorderSide(color: Colors.white),
+                        shape: const StadiumBorder(),
+                        minimumSize: const Size(64, 32),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        splashFactory: NoSplash.splashFactory,
+                        overlayColor: Colors.transparent,
+                        textStyle: const TextStyle(
+                          fontFamily: 'Manrope',
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      child: const Text('Rename'),
                     ),
-                  if (chunk == 0)
-                    Text(
-                      interval,
-                      style: Theme.of(context).textTheme.labelMedium,
-                    ),
-                  if (chunk == 0 && overlap)
-                    Text(
-                      'Overlapping speech',
-                      style: Theme.of(context).textTheme.labelMedium,
-                    ),
-                  if (chunk > 0)
-                    Text(
-                      'Continued',
-                      style: Theme.of(context).textTheme.labelMedium,
-                    ),
+                  ],
                 ],
               ),
-            ),
+            if (chunk == 0 && overlap)
+              const Text(
+                'Overlapping speech',
+                style: TextStyle(
+                  fontFamily: 'Manrope',
+                  fontSize: 12,
+                  color: Color(0xffc7c7cb),
+                ),
+              ),
+            if (chunk > 0)
+              const Text(
+                'Continued',
+                style: TextStyle(
+                  fontFamily: 'Manrope',
+                  fontSize: 12,
+                  color: Color(0xffc7c7cb),
+                ),
+              ),
             const SizedBox(height: 8),
             SelectableText(
               _slice(run, start, end),
-              style: const TextStyle(color: AppColors.textPrimary, height: 1.5),
+              style: const TextStyle(
+                fontFamily: 'Manrope',
+                fontSize: 15,
+                height: 1.5,
+                color: Colors.white,
+              ),
             ),
           ],
         ),
@@ -258,15 +360,13 @@ class _SpeakerRun {
   bool overlap = false;
 }
 
-// Integer microseconds stay exact all the way to the UI, including large
-// offsets. Never round through double, fabricate zero, or infer word timing.
+// Truncate only the displayed time. Original offsets remain in the DTO.
 String _time(int microseconds) {
-  final hours = microseconds ~/ 3600000000;
-  final minutes = microseconds ~/ 60000000 % 60;
-  final seconds = microseconds ~/ 1000000 % 60;
-  final remainder = microseconds % 1000000;
-  return '${hours.toString().padLeft(2, '0')}:'
-      '${minutes.toString().padLeft(2, '0')}:'
-      '${seconds.toString().padLeft(2, '0')}.'
-      '${remainder.toString().padLeft(6, '0')}';
+  final seconds = microseconds ~/ Duration.microsecondsPerSecond;
+  String padded(int n) => n.toString().padLeft(2, '0');
+  return [
+    if (seconds >= 3600) padded(seconds ~/ 3600),
+    padded(seconds ~/ 60 % 60),
+    padded(seconds % 60),
+  ].join(':');
 }

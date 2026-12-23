@@ -1,6 +1,15 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../../core/theme/sobrano_controls.dart';
+import '../../../core/theme/sobrano.dart';
+import '../../../core/theme/sobrano_graphics.dart';
+import '../../workspace/presentation/workspace_notifier.dart';
+import '../../workspace/presentation/workspace_picker.dart';
+import '../../../core/theme/swipe_action_card.dart';
+import 'recording_card.dart';
 
 import '../../../core/error/app_exception.dart';
 import '../../../core/theme/app_colors.dart';
@@ -35,7 +44,7 @@ class ResultsScreen extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const SectionTitle('Results'),
+            const _ResultsHeading(),
             Expanded(
               child: session.hasError
                   ? _Message(
@@ -47,7 +56,7 @@ class ResultsScreen extends ConsumerWidget {
                           : 'Could not open results.',
                       onRetry: () => ref.invalidate(batchSessionProvider),
                     )
-                  : const Center(child: CircularProgressIndicator()),
+                  : const Center(child: SobranoMark(loading: true)),
             ),
           ],
         ),
@@ -69,6 +78,29 @@ class _Library extends ConsumerStatefulWidget {
 class _LibraryState extends ConsumerState<_Library>
     with WidgetsBindingObserver {
   bool _wasAway = false;
+  final _openCard = ValueNotifier<String?>(null);
+  final _scroll = ScrollController();
+  GoRouter? _router;
+
+  void _closeCard() => _openCard.value = null;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final router = GoRouter.maybeOf(context);
+    if (router != _router) {
+      _router?.routerDelegate.removeListener(_routeChanged);
+      _router = router;
+      router?.routerDelegate.addListener(_routeChanged);
+    }
+  }
+
+  void _routeChanged() {
+    if (_router?.routerDelegate.currentConfiguration.uri.path != '/results') {
+      _closeCard();
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -85,6 +117,9 @@ class _LibraryState extends ConsumerState<_Library>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _router?.routerDelegate.removeListener(_routeChanged);
+    _scroll.dispose();
+    _openCard.dispose();
     super.dispose();
   }
 
@@ -143,6 +178,19 @@ class _LibraryState extends ConsumerState<_Library>
     final listedAudio = rows.map((row) => row.audioId).toSet();
     final local =
         uploads?.entries.where((entry) {
+          if (state.workspace.isNotEmpty) {
+            final target = entry.options.anonymous
+                ? 'personal'
+                : entry.options.workspaceId;
+            if (state.workspace != target || entry.accepted != null)
+              return false;
+          }
+          if (dates != null) {
+            final day = DateUtils.dateOnly(entry.createdAt.toLocal());
+            if (day.isBefore(DateUtils.dateOnly(dates.start)) ||
+                day.isAfter(DateUtils.dateOnly(dates.end)))
+              return false;
+          }
           final receipt = entry.accepted;
           if (receipt == null) return true;
           final key = (audioId: receipt.audioId, jobId: receipt.jobId);
@@ -155,205 +203,368 @@ class _LibraryState extends ConsumerState<_Library>
         }).toList() ??
         const <PendingUpload>[];
 
+    final workspaceName = state.workspace.isEmpty
+        ? ''
+        : state.workspace == 'personal'
+        ? 'Personal workspace'
+        : ref
+                  .watch(workspacesNotifierProvider)
+                  .workspaces
+                  .where((w) => w.workspaceId == state.workspace)
+                  .firstOrNull
+                  ?.name ??
+              'Selected workspace';
+
     return LayoutBuilder(
       builder: (context, constraints) {
         final compact = SectionTitle.compact(context, constraints.maxWidth);
         final showActionIcons =
             constraints.maxWidth >= 370 &&
             MediaQuery.textScalerOf(context).scale(14) <= 18;
-        final refresh = IconButton(
-          tooltip: 'Refresh results',
-          onPressed: state.page.isLoading ? null : notifier.refresh,
-          icon: const Icon(Icons.refresh_rounded),
+        final padding = compact ? 16.0 : 32.0;
+        final tight = constraints.maxHeight < 440;
+        final gap = tight ? 4.0 : 12.0;
+        final rowHeight = math.max(
+          Rhythm.tap,
+          MediaQuery.textScalerOf(context).scale(14) * 1.5 + 16,
         );
-        return RefreshIndicator(
-          onRefresh: notifier.refresh,
-          child: ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: EdgeInsets.all(compact ? 16 : 32),
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Expanded(child: SectionTitle('Results')),
-                  refresh,
-                ],
-              ),
-              const SizedBox(height: 8),
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 460),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        flex: showActionIcons ? 1 : 5,
-                        child: GlassAction.icon(
-                          icon: showActionIcons
-                              ? Icons.date_range_outlined
-                              : null,
-                          label: 'Date range',
-                          highlight: dates == null ? null : AppColors.accent,
-                          onPressed: () =>
-                              _chooseDates(context, notifier, dates),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        flex: showActionIcons ? 1 : 6,
-                        child: GlassAction.icon(
-                          onPressed: () => context.go('/record'),
-                          icon: showActionIcons ? Icons.mic_none_rounded : null,
-                          label: 'New recording',
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              if (dates != null)
-                Wrap(
-                  spacing: 8,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Text(
-                      '${_date(dates.start)} — ${_date(dates.end)}',
-                      style: Theme.of(context).textTheme.bodyMedium,
+        return ColoredBox(
+          color: Colors.black,
+          child: GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onTap: _closeCard,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: math.max(
+                      0,
+                      constraints.maxHeight - (tight ? 48 : 100),
                     ),
-                    TextButton(
-                      onPressed: () => notifier.setDates(null),
-                      child: const Text('Clear dates'),
-                    ),
-                  ],
-                ),
-              if (state.actionMessage case final message? when notices == null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          message,
-                          style: TextStyle(
-                            color: state.actionFailed ? AppColors.error : null,
-                          ),
+                  ),
+                  child: FittedBox(
+                    alignment: Alignment.topLeft,
+                    fit: BoxFit.scaleDown,
+                    child: SizedBox(
+                      width: constraints.maxWidth,
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          padding,
+                          tight ? 4 : padding,
+                          padding,
+                          tight ? 4 : 16,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxHeight: math.max(
+                                  0,
+                                  constraints.maxHeight - rowHeight - 80,
+                                ),
+                              ),
+                              child: const FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: _ResultsHeading(),
+                              ),
+                            ),
+                            SizedBox(height: gap),
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 460),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: SizedBox(
+                                      height: rowHeight,
+                                      child: DateFilterButton(
+                                        value: dates == null
+                                            ? null
+                                            : DateTimeRange(
+                                                start: dates.start,
+                                                end: dates.end,
+                                              ),
+                                        firstDate: DateTime(1970),
+                                        lastDate: DateTime.now(),
+                                        label: 'Date range',
+                                        showIcon: showActionIcons,
+                                        showClear: false,
+                                        onChanged: (_) {},
+                                        onPressed: () {
+                                          _closeCard();
+                                          _chooseDates(
+                                            context,
+                                            notifier,
+                                            dates,
+                                          );
+                                        },
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: SizedBox(
+                                      height: rowHeight,
+                                      child: TextButton(
+                                        style: TextButton.styleFrom(
+                                          backgroundColor: Colors.white,
+                                          foregroundColor: Colors.black,
+                                          shape: const StadiumBorder(),
+                                          elevation: 0,
+                                          textStyle: SobranoType.smallLabel
+                                              .copyWith(fontFamily: 'Manrope'),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 14,
+                                            vertical: 8,
+                                          ),
+                                        ),
+                                        onPressed: () {
+                                          _closeCard();
+                                          _chooseWorkspace(
+                                            notifier,
+                                            state.workspace,
+                                          );
+                                        },
+                                        child: const Text(
+                                          'Filter',
+                                          textAlign: TextAlign.center,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            if (state.workspace.isNotEmpty || dates != null)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 6),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        [
+                                          if (state.workspace.isNotEmpty)
+                                            workspaceName,
+                                          if (dates != null)
+                                            '${_date(dates.start)} — ${_date(dates.end)}',
+                                        ].join(' · '),
+                                        style: SobranoType.caption,
+                                        overflow: TextOverflow.ellipsis,
+                                        maxLines: 2,
+                                      ),
+                                    ),
+                                    if (dates != null)
+                                      TextButton(
+                                        onPressed: () {
+                                          _closeCard();
+                                          notifier.setDates(null);
+                                        },
+                                        child: const Text('Clear dates'),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                          ],
                         ),
                       ),
-                      IconButton(
-                        tooltip: 'Dismiss message',
-                        onPressed: notifier.clearAction,
-                        icon: const Icon(Icons.close),
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: NotificationListener<ScrollStartNotification>(
+                    onNotification: (notification) {
+                      if (notification.dragDetails != null) _closeCard();
+                      return false;
+                    },
+                    child: RefreshIndicator(
+                      onRefresh: () {
+                        _closeCard();
+                        return notifier.refresh();
+                      },
+                      child: ListView(
+                        key: const PageStorageKey('results-list'),
+                        controller: _scroll,
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: EdgeInsets.fromLTRB(padding, 0, padding, 20),
+                        children: [
+                          if (state.actionMessage case final message?
+                              when notices == null)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      message,
+                                      style: TextStyle(
+                                        color: state.actionFailed
+                                            ? AppColors.error
+                                            : null,
+                                      ),
+                                    ),
+                                  ),
+                                  IconButton(
+                                    tooltip: 'Dismiss message',
+                                    onPressed: notifier.clearAction,
+                                    icon: const Icon(Icons.close),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          const SizedBox(height: 12),
+                          if (state.uploads.hasError)
+                            _Message(
+                              text: notices == null
+                                  ? _safeMessage(
+                                      state.uploads.error,
+                                      'Could not read saved uploads.',
+                                    )
+                                  : 'Could not read saved uploads.',
+                              onRetry: notifier.refresh,
+                            ),
+                          if (notices == null &&
+                              (uploads?.damagedEntries ?? 0) > 0)
+                            const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 8),
+                              child: Text(
+                                'Some saved uploads are damaged and cannot be recovered.',
+                              ),
+                            ),
+                          if (local.isNotEmpty) ...[
+                            const Text('Uploads saved on this device'),
+                            const SizedBox(height: 8),
+                            for (final entry in local)
+                              _UploadCard(
+                                entry: entry,
+                                sending: state.sending.contains(entry.localId),
+                                blockedReason:
+                                    state.blockedReplays[entry.localId],
+                                replay: () => notifier.replay(entry.localId),
+                                progress: entry.accepted == null
+                                    ? null
+                                    : jobs[(
+                                        audioId: entry.accepted!.audioId,
+                                        jobId: entry.accepted!.jobId,
+                                      )],
+                                onOpen: onOpen,
+                              ),
+                            const SizedBox(height: 16),
+                          ],
+                          if (state.page.isLoading)
+                            const Padding(
+                              padding: EdgeInsets.all(24),
+                              child: Center(child: SobranoMark(loading: true)),
+                            )
+                          else if (state.page.hasError)
+                            _Message(
+                              text: notices == null
+                                  ? _safeMessage(
+                                      state.page.error,
+                                      'Could not load results.',
+                                    )
+                                  : 'Could not load results.',
+                              onRetry: notifier.refresh,
+                            )
+                          else ...[
+                            _AnimatedResults(
+                              key: ValueKey((
+                                state.workspace,
+                                state.dates,
+                                state.pageNumber,
+                              )),
+                              rows: rows,
+                              buildRow: (row) => _ResultCard(
+                                key: ValueKey((row.audioId, row.resultId)),
+                                result: row,
+                                progress:
+                                    jobs[(
+                                      audioId: row.audioId,
+                                      jobId: row.resultId,
+                                    )],
+                                deleting: state.deleting.contains(row.audioId),
+                                onRename: (title) =>
+                                    notifier.rename(row.audioId, title),
+                                onDelete: () => notifier.delete(row.audioId),
+                                onOpen: onOpen,
+                                openCard: _openCard,
+                              ),
+                            ),
+                            if (rows.isEmpty)
+                              Padding(
+                                padding: const EdgeInsets.all(18),
+                                child: Text(
+                                  dates == null
+                                      ? 'No results yet.'
+                                      : 'No results for this date range.',
+                                ),
+                              ),
+                          ],
+                          if (page != null && page.pagination.totalPages > 1)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: Row(
+                                children: [
+                                  IconButton(
+                                    tooltip: 'Previous page',
+                                    onPressed:
+                                        state.pageNumber > 1 &&
+                                            !state.page.isLoading
+                                        ? () => notifier.goToPage(
+                                            state.pageNumber - 1,
+                                          )
+                                        : null,
+                                    icon: const Icon(Icons.chevron_left),
+                                  ),
+                                  Expanded(
+                                    child: Text(
+                                      'Page ${state.pageNumber} of ${page.pagination.totalPages}',
+                                      textAlign: TextAlign.center,
+                                    ),
+                                  ),
+                                  IconButton(
+                                    tooltip: 'Next page',
+                                    onPressed:
+                                        state.pageNumber <
+                                                page.pagination.totalPages &&
+                                            !state.page.isLoading
+                                        ? () => notifier.goToPage(
+                                            state.pageNumber + 1,
+                                          )
+                                        : null,
+                                    icon: const Icon(Icons.chevron_right),
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
-              const SizedBox(height: 12),
-              if (state.uploads.hasError)
-                _Message(
-                  text: notices == null
-                      ? _safeMessage(
-                          state.uploads.error,
-                          'Could not read saved uploads.',
-                        )
-                      : 'Could not read saved uploads.',
-                  onRetry: notifier.refresh,
-                ),
-              if (notices == null && (uploads?.damagedEntries ?? 0) > 0)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 8),
-                  child: Text(
-                    'Some saved uploads are damaged and cannot be recovered.',
-                  ),
-                ),
-              if (local.isNotEmpty) ...[
-                const Text('Uploads saved on this device'),
-                const SizedBox(height: 8),
-                for (final entry in local)
-                  _UploadCard(
-                    entry: entry,
-                    sending: state.sending.contains(entry.localId),
-                    blockedReason: state.blockedReplays[entry.localId],
-                    replay: () => notifier.replay(entry.localId),
-                    progress: entry.accepted == null
-                        ? null
-                        : jobs[(
-                            audioId: entry.accepted!.audioId,
-                            jobId: entry.accepted!.jobId,
-                          )],
-                    onOpen: onOpen,
-                  ),
-                const SizedBox(height: 16),
               ],
-              if (state.page.isLoading)
-                const Padding(
-                  padding: EdgeInsets.all(24),
-                  child: Center(child: CircularProgressIndicator()),
-                )
-              else if (state.page.hasError)
-                _Message(
-                  text: notices == null
-                      ? _safeMessage(
-                          state.page.error,
-                          'Could not load results.',
-                        )
-                      : 'Could not load results.',
-                  onRetry: notifier.refresh,
-                )
-              else if (rows.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.all(18),
-                  child: Text(
-                    dates == null
-                        ? 'No results yet.'
-                        : 'No results for this date range.',
-                  ),
-                )
-              else
-                for (final row in rows)
-                  _ResultCard(
-                    key: ValueKey((row.audioId, row.resultId)),
-                    result: row,
-                    progress: jobs[(audioId: row.audioId, jobId: row.resultId)],
-                    deleting: state.deleting.contains(row.audioId),
-                    onDelete: () => notifier.delete(row.audioId),
-                    onOpen: onOpen,
-                  ),
-              if (page != null && page.pagination.totalPages > 1)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Row(
-                    children: [
-                      IconButton(
-                        tooltip: 'Previous page',
-                        onPressed: state.pageNumber > 1 && !state.page.isLoading
-                            ? () => notifier.goToPage(state.pageNumber - 1)
-                            : null,
-                        icon: const Icon(Icons.chevron_left),
-                      ),
-                      Expanded(
-                        child: Text(
-                          'Page ${state.pageNumber} of ${page.pagination.totalPages}',
-                          textAlign: TextAlign.center,
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: 'Next page',
-                        onPressed:
-                            state.pageNumber < page.pagination.totalPages &&
-                                !state.page.isLoading
-                            ? () => notifier.goToPage(state.pageNumber + 1)
-                            : null,
-                        icon: const Icon(Icons.chevron_right),
-                      ),
-                    ],
-                  ),
-                ),
-            ],
+            ),
           ),
         );
       },
     );
+  }
+
+  Future<void> _chooseWorkspace(
+    ResultsNotifier notifier,
+    String current,
+  ) async {
+    final selection = await showWorkspacePicker(
+      context,
+      ref,
+      selectedId: current,
+      filter: true,
+    );
+    if (mounted && widget.session.isCurrent && selection != null) {
+      await notifier.setWorkspace(selection.id);
+    }
   }
 
   Future<void> _chooseDates(
@@ -367,14 +578,14 @@ class _LibraryState extends ConsumerState<_Library>
       lastDate: DateTime.now(),
       builder: (context, child) {
         final theme = Theme.of(context);
-        const glassTint = Color(0xFFA69AFF);
+        const glassTint = Color(0xFFA6F2E3);
         return Theme(
           data: theme.copyWith(
             colorScheme: theme.colorScheme.copyWith(primary: glassTint),
             datePickerTheme: theme.datePickerTheme.copyWith(
-              backgroundColor: const Color(0xFF262338),
-              rangePickerBackgroundColor: const Color(0xFF1C192D),
-              rangePickerHeaderBackgroundColor: const Color(0xFF302C45),
+              backgroundColor: const Color(0xFF19191B),
+              rangePickerBackgroundColor: const Color(0xFF060607),
+              rangePickerHeaderBackgroundColor: const Color(0xFF29292C),
               rangePickerHeaderForegroundColor: AppColors.textPrimary,
               rangePickerSurfaceTintColor: Colors.transparent,
               rangeSelectionBackgroundColor: glassTint.withValues(alpha: 0.20),
@@ -437,13 +648,13 @@ class _GlassCalendarDay extends StadiumBorder {
     const fill = LinearGradient(
       begin: Alignment.topCenter,
       end: Alignment.bottomCenter,
-      colors: [Color(0xD78071ED), Color(0xC14B3A9C)],
+      colors: [Color(0xFF21514B), Color(0xFF21514B)],
     );
     const rim = LinearGradient(
       begin: Alignment.topCenter,
       end: Alignment.bottomCenter,
       stops: [0, 0.50, 1],
-      colors: [Color(0xFFE2DCFF), Color(0x507F6AD5), Color(0xE0B7A4FF)],
+      colors: [Color(0xFFA6F2E3), Color(0x5080DCCA), Color(0xE0A6F2E3)],
     );
     canvas.drawPath(path, Paint()..shader = fill.createShader(rect));
     canvas.drawPath(
@@ -539,70 +750,260 @@ class _ResultCard extends StatelessWidget {
     required super.key,
     required this.result,
     required this.deleting,
+    required this.onRename,
     required this.onDelete,
+    required this.openCard,
     this.progress,
     this.onOpen,
   });
 
   final ResultDto result;
   final bool deleting;
-  final VoidCallback onDelete;
+  final Future<void> Function(String) onRename;
+  final Future<void> Function() onDelete;
+  final ValueNotifier<String?> openCard;
   final JobProgress? progress;
   final OpenResult? onOpen;
 
   @override
   Widget build(BuildContext context) {
+    final local = result.createdAt?.toLocal();
+    final title = result.title?.isNotEmpty == true
+        ? result.title!
+        : local == null
+        ? 'New recording'
+        : 'Recording · ${TimeOfDay.fromDateTime(local).format(context)}';
     final workspace = result.workspaceId.isEmpty
-        ? 'No workspace'
+        ? 'Personal workspace'
         : (result.workspaceName?.isNotEmpty ?? false)
         ? result.workspaceName!
         : 'Workspace ${_shortId(result.workspaceId)}';
-    final status =
-        _phaseLabel(progress) ??
-        switch (result.status) {
-          'pending' => 'Processing',
-          'done' => 'Transcript generated',
-          'failed' => 'Processing did not complete',
-          _ => 'Unknown status',
-        };
+    final status = result.status == 'pending'
+        ? switch (progress?.phase) {
+            ProcessingPhase.ready => 'done',
+            ProcessingPhase.failed => 'failed',
+            _ => result.status,
+          }
+        : result.status;
     void open() {
       if (context.mounted) onOpen?.call(result.audioId, result.resultId);
     }
 
-    return CatalogCard(
-      icon: Icons.description_outlined,
-      title: 'Recording ${_shortId(result.audioId)}',
-      metadata:
-          [
-            workspace,
-            status,
-            if (result.createdAt case final created?) _date(created.toLocal()),
-          ].join(' · ') +
-          (deleting ? '\nDeleting…' : ''),
-      onOpen: deleting || onOpen == null ? null : open,
-      trailing: GlassOverflowMenu(
-        label: 'Recording actions',
-        enabled: !deleting,
-        actions: [
-          if (onOpen != null)
-            (
-              label: 'Open',
-              icon: Icons.description_outlined,
-              destructive: false,
-              onPressed: open,
-            ),
-          (
-            label: 'Delete result',
-            icon: Icons.delete_outline_rounded,
-            destructive: true,
-            onPressed: () {
-              if (context.mounted) onDelete();
-            },
+    Future<void> rename() async {
+      final name = await showSobranoDialog<String>(context, (dialog) {
+        var draft = title;
+        return StatefulBuilder(
+          builder: (context, update) {
+            final valid =
+                draft.trim().isNotEmpty &&
+                draft.trim().runes.length <= 120 &&
+                draft.trim() != title;
+            void save() {
+              if (valid) Navigator.pop(dialog, draft.trim());
+            }
+
+            return SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Rename recording',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    autofocus: true,
+                    initialValue: title,
+                    maxLength: 120,
+                    textInputAction: TextInputAction.done,
+                    decoration: const InputDecoration(
+                      labelText: 'Recording title',
+                    ),
+                    onChanged: (value) => update(() => draft = value),
+                    onFieldSubmitted: (_) => save(),
+                  ),
+                  OverflowBar(
+                    children: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(dialog),
+                        child: const Text('Cancel'),
+                      ),
+                      FilledButton(
+                        onPressed: valid ? save : null,
+                        child: const Text('Save'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      });
+      if (context.mounted && name != null) await onRename(name);
+    }
+
+    Future<void> confirmDelete() async {
+      final confirmed = await showSobranoDialog<bool>(
+        context,
+        (dialog) => SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Delete recording?',
+                style: Theme.of(dialog).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 12),
+              Text('$title · $workspace'),
+              const Text('This action cannot be undone.'),
+              const SizedBox(height: 16),
+              Wrap(
+                children: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(dialog, false),
+                    child: const Text('Cancel'),
+                  ),
+                  TextButton(
+                    onPressed: () => Navigator.pop(dialog, true),
+                    child: const Text(
+                      'Delete result',
+                      style: TextStyle(color: AppColors.error),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
-        ],
+        ),
+      );
+      if (confirmed == true && context.mounted) await onDelete();
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: SwipeActionCard(
+        id: result.audioId,
+        openCard: openCard,
+        enabled: !deleting,
+        onEdit: rename,
+        onDelete: confirmDelete,
+        editTooltip: 'Rename recording',
+        deleteTooltip: 'Delete recording',
+        onOpen: deleting || onOpen == null ? null : open,
+        builder: (tap) => Semantics(
+          label: title,
+          child: RecordingCard(
+            tapKey: ValueKey('result-recording-${result.audioId}'),
+            createdAt: result.createdAt,
+            status: status,
+            workspaceName: workspace,
+            onTap: tap,
+            deleting: deleting,
+          ),
+        ),
       ),
     );
   }
+}
+
+class _ResultsHeading extends StatelessWidget {
+  const _ResultsHeading();
+  @override
+  Widget build(BuildContext context) => Semantics(
+    header: true,
+    child: const Text('Results', style: SobranoType.recordingHeading),
+  );
+}
+
+class _AnimatedResults extends StatefulWidget {
+  const _AnimatedResults({
+    super.key,
+    required this.rows,
+    required this.buildRow,
+  });
+  final List<ResultDto> rows;
+  final Widget Function(ResultDto) buildRow;
+
+  @override
+  State<_AnimatedResults> createState() => _AnimatedResultsState();
+}
+
+class _AnimatedResultsState extends State<_AnimatedResults> {
+  final _key = GlobalKey<AnimatedListState>();
+  late List<ResultDto> _rows = [...widget.rows];
+
+  @override
+  void didUpdateWidget(covariant _AnimatedResults oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final list = _key.currentState;
+    if (list == null) {
+      _rows = [...widget.rows];
+      return;
+    }
+    final ids = widget.rows.map((r) => r.audioId).toSet();
+    for (var i = _rows.length - 1; i >= 0; i--) {
+      if (!ids.contains(_rows[i].audioId)) {
+        final row = _rows.removeAt(i);
+        list.removeItem(
+          i,
+          (_, animation) => SizeTransition(
+            sizeFactor: animation,
+            child: FadeTransition(
+              opacity: animation,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: RecordingCard(
+                  createdAt: row.createdAt,
+                  status: row.status,
+                  workspaceName: row.workspaceId.isEmpty
+                      ? 'Personal workspace'
+                      : row.workspaceName ??
+                            'Workspace ${_shortId(row.workspaceId)}',
+                ),
+              ),
+            ),
+          ),
+          duration: Pulse.time(context, Pulse.select),
+        );
+      }
+    }
+    for (var i = 0; i < widget.rows.length; i++) {
+      final row = widget.rows[i];
+      if (i < _rows.length && _rows[i].audioId == row.audioId) {
+        _rows[i] = row;
+      } else {
+        final old = _rows.indexWhere((r) => r.audioId == row.audioId);
+        if (old >= 0) {
+          _rows.removeAt(old);
+          list.removeItem(
+            old,
+            (_, _) => const SizedBox.shrink(),
+            duration: Duration.zero,
+          );
+        }
+        _rows.insert(i, row);
+        list.insertItem(i, duration: Pulse.time(context, Pulse.select));
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedList(
+    key: _key,
+    shrinkWrap: true,
+    physics: const NeverScrollableScrollPhysics(),
+    padding: EdgeInsets.zero,
+    initialItemCount: _rows.length,
+    itemBuilder: (_, index, animation) => SizeTransition(
+      sizeFactor: animation,
+      child: widget.buildRow(_rows[index]),
+    ),
+  );
 }
 
 class _Message extends StatelessWidget {
